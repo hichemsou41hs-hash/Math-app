@@ -2,9 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>المناقشة البيانية</title>
+    <meta name="description" content="تطبيق تعليمي لدراسة تغيرات دالة والمناقشة البيانية لتلاميذ البكالوريا — الأستاذ سوايسية هشام">
     <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <!-- iPhone / iPad: «Add to Home Screen» opens the app full screen, with its own icon and name -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -12,38 +14,92 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="theme-color" content="#0f172a">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="preconnect" href="https://math-app-j7fok3x2dqendpjbpxygzy.streamlit.app">
     <style>
         body, html {
             margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #0f172a;
+            font-family: -apple-system, "Segoe UI", Tahoma, sans-serif;
         }
-        iframe {
-            border: none; width: 100%; height: 100%;
+        iframe { border: none; width: 100%; height: 100%; display: block; }
+
+        /* branded loading screen, shown until the app inside the frame has loaded */
+        #splash {
+            position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 18px; background: radial-gradient(circle at 50% 40%, #1c3352 0%, #0f172a 70%); color: #f8fafc;
+            transition: opacity .5s ease, visibility .5s ease;
         }
-        /* install hint: shown only in Safari on iPhone/iPad, never once installed */
-        #ios-hint {
-            display: none; position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 10;
+        #splash.hide { opacity: 0; visibility: hidden; }
+        #splash img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 0 28px rgba(255, 215, 0, .35);
+                      animation: float 2.6s ease-in-out infinite; }
+        #splash h1 { margin: 0; font-size: 24px; color: #ffd700; }
+        #splash p { margin: 0; font-size: 15px; color: #cbd5e1; min-height: 1.6em; text-align: center; padding: 0 20px; }
+        .curve { width: 180px; height: 60px; }
+        .curve path { fill: none; stroke: #38bdf8; stroke-width: 3; stroke-linecap: round;
+                      stroke-dasharray: 260; stroke-dashoffset: 260; animation: draw 1.8s ease-in-out infinite; }
+        .curve circle { fill: #ffe14d; animation: dot 1.8s ease-in-out infinite; offset-path: path("M5 50 C 50 -10, 90 70, 130 20 S 170 10, 175 30"); }
+        @keyframes draw { 0% { stroke-dashoffset: 260; } 60%, 100% { stroke-dashoffset: 0; } }
+        @keyframes dot { 0% { offset-distance: 0%; } 60%, 100% { offset-distance: 100%; } }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        @media (prefers-reduced-motion: reduce) { #splash img, .curve path, .curve circle { animation: none; stroke-dashoffset: 0; } }
+
+        /* banners: no connection / install hint on iPhone */
+        .banner {
+            display: none; position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30;
             background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 14px;
-            padding: 14px 16px 14px 44px; font: 16px/1.6 -apple-system, "Segoe UI", Tahoma, sans-serif;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+            padding: 14px 16px 14px 44px; font-size: 16px; line-height: 1.6; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
         }
-        #ios-hint b { color: #38bdf8; }
-        #ios-hint button {
+        .banner b { color: #38bdf8; }
+        .banner button {
             position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; border: 0; border-radius: 50%;
             background: #334155; color: #f8fafc; font-size: 18px; line-height: 30px; cursor: pointer;
         }
+        #offline { top: calc(12px + env(safe-area-inset-top)); bottom: auto; border-color: #ef4444; padding-left: 16px; text-align: center; }
     </style>
 </head>
 <body>
-    <!-- لاحظ إضافة ?embed=true في نهاية الرابط لمنع الشاشة الرمادية -->
-    <iframe src="https://math-app-j7fok3x2dqendpjbpxygzy.streamlit.app/?embed=true"></iframe>
+    <div id="splash" role="status" aria-live="polite">
+        <img src="icon-192.png" alt="">
+        <h1>المناقشة البيانية</h1>
+        <svg class="curve" viewBox="0 0 180 60" aria-hidden="true">
+            <path d="M5 50 C 50 -10, 90 70, 130 20 S 170 10, 175 30"/>
+            <circle r="5"/>
+        </svg>
+        <p id="splash-msg">جارٍ تحميل التطبيق…</p>
+    </div>
 
-    <div id="ios-hint" role="dialog" aria-label="تثبيت التطبيق">
+    <!-- clipboard-write: the «copy» button of the order message works inside the frame -->
+    <iframe id="app" title="المناقشة البيانية — الأستاذ سوايسية هشام"
+            src="https://math-app-j7fok3x2dqendpjbpxygzy.streamlit.app/?embed=true"
+            allow="clipboard-write; clipboard-read; fullscreen"></iframe>
+
+    <div id="offline" class="banner" role="alert">📡 لا يوجد اتصال بالإنترنت — التطبيق يعود تلقائيًا عند رجوع الاتصال.</div>
+
+    <div id="ios-hint" class="banner" role="dialog" aria-label="تثبيت التطبيق">
         <button type="button" aria-label="إغلاق" onclick="closeHint()">×</button>
         📲 <b>لتثبيت التطبيق على iPhone:</b><br>
         اضغط زر المشاركة <b>⬆️</b> أسفل الشاشة، ثم اختر <b>«إضافة إلى الشاشة الرئيسية»</b> <bdi dir="ltr" style="white-space:nowrap">(Add to Home Screen)</bdi>.
     </div>
     <script>
         (function () {
+            // loading screen: hide when the frame has loaded; explain a slow first start (the server wakes up)
+            var splash = document.getElementById("splash"), msg = document.getElementById("splash-msg");
+            var frame = document.getElementById("app"), shownAt = Date.now();
+            function hideSplash() { setTimeout(function () { splash.className = "hide"; }, Math.max(0, 700 - (Date.now() - shownAt))); }
+            frame.addEventListener("load", hideSplash);
+            setTimeout(function () { msg.textContent = "الخادم يستيقظ… لحظات من فضلك ⏳"; }, 8000);
+            setTimeout(hideSplash, 45000);
+
+            // no connection: banner; when the connection returns, reload the frame only if it had failed
+            var off = document.getElementById("offline"), wasOffline = false;
+            function net() {
+                if (navigator.onLine) {
+                    off.style.display = "none";
+                    if (wasOffline) { wasOffline = false; frame.src = frame.src; }
+                } else { off.style.display = "block"; wasOffline = true; }
+            }
+            window.addEventListener("online", net); window.addEventListener("offline", net); net();
+
+            // iPhone install hint: only in Safari, never once installed or closed
             var ua = navigator.userAgent || "";
             var iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
             var installed = window.navigator.standalone === true ||
@@ -52,6 +108,11 @@
             try { dismissed = localStorage.getItem("iosHintClosed") === "1"; } catch (e) {}
             if (iOS && !installed && !dismissed) {
                 document.getElementById("ios-hint").style.display = "block";
+            }
+
+            // service worker: app shell opens instantly and the app can be installed on Android
+            if ("serviceWorker" in navigator) {
+                window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
             }
         })();
         function closeHint() {

@@ -37,6 +37,11 @@ CSS = """<style>
            border-radius: 14px; color: #fff !important; text-decoration: none !important; font-size: 18px; font-weight: bold;
            box-shadow: 0 3px 10px rgba(0,0,0,.35); }
 .lib-btn:hover { filter: brightness(1.1); }
+div.st-key-lib_open_btn button { background: linear-gradient(135deg,#B8860B,#FFD700,#B8860B) !important; border: 0 !important;
+           min-height: 56px; border-radius: 14px !important; animation: libGlow 2.4s ease-in-out infinite; }
+div.st-key-lib_open_btn button p { color: #0F172A !important; font-size: 16px !important; white-space: normal !important; font-weight: 800 !important; }
+@keyframes libGlow { 0%,100% { box-shadow: 0 0 0 rgba(255,215,0,0); } 50% { box-shadow: 0 0 18px rgba(255,215,0,.55); } }
+@media (prefers-reduced-motion: reduce) { div.st-key-lib_open_btn button { animation: none; } }
 .lib-note { direction: rtl; text-align: right; color: #94A3B8; font-size: 14px; }
 </style>"""
 
@@ -142,10 +147,40 @@ def _library():
     _order(level, stream if len(level["streams"]) > 1 else None, cat)
 
 
+def _restore():
+    """after a reload (phone killed the page in the background) come back to the same place, from the URL"""
+    if st.session_state.get("lib_restored"):
+        return
+    st.session_state.lib_restored = True
+    qp = st.query_params
+    if qp.get("lib") == "1":
+        st.session_state.lib_open = True
+        lv = qp.get("lv")
+        if lv and any(l["id"] == lv for l in catalog().get("levels", [])):
+            st.session_state.lib_level = lv
+
+
+def _remember():
+    """keep the place in the URL (lib / lv)"""
+    try:
+        if st.session_state.get("lib_open"):
+            st.query_params["lib"] = "1"
+            if st.session_state.get("lib_level"):
+                st.query_params["lv"] = st.session_state.lib_level
+        else:
+            for k in ("lib", "lv"):
+                if k in st.query_params:
+                    del st.query_params[k]
+    except Exception:
+        pass
+
+
 def render():
     """The library button; when open, the library replaces the rest of the page (st.stop)."""
     if not catalog():
         return
+    _restore()
+    _remember()
     st.markdown(CSS, unsafe_allow_html=True)
     if not st.session_state.get("lib_open"):
         if st.button("📚 مكتبة الأستاذ سوايسية هشام — اطلب من هنا", key="lib_open_btn", width="stretch"):
