@@ -170,3 +170,10 @@ def test_tangency_is_a_double_root(f, g, m_val):
         points = points[:1]
     for r in points:
         assert "مضاعف" in r[1], r
+
+
+@pytest.mark.parametrize("f,points", [("abs(x+1)+x", [-1.0]), ("abs(x+1)+abs(x-1)", [-1.0, 1.0]), ("abs(x-2)-x", [2.0])])
+def test_variation_table_of_constant_pieces(f, points):
+    """No fake point (scan edge −30, plateau middle 0) in the variation table of a function constant on an interval."""
+    xs = [v for v in ctx(f)["var_x_points"] if math.isfinite(v)]
+    assert xs == points, xs

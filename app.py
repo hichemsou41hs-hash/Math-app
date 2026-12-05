@@ -756,8 +756,8 @@ def safe_solve_real(expr, x_sym, scan_limit=30.0):
             if np.isfinite(ys[i]) and np.isfinite(ys[i+1]):
                 if abs(ys[i]) < 1e-9:
                     if i == 0:
-                        if ys[i] != 0:
-                            continue
+                        if ys[i] != 0 or abs(ys[i+1]) < 1e-9:
+                            continue   # the scan edge inside an interval where the expression is 0 is not a root
                     elif not (abs(ys[i]) <= abs(ys[i+1]) and abs(ys[i]) <= abs(ys[i-1])):
                         continue
                     if 0 < i and abs(ys[i-1]) < 1e-9 and abs(ys[i+1]) < 1e-9:
@@ -1572,6 +1572,13 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     nx = float(seg_x[p_idx])
                     if is_periodic_f and abs(nx) > 6.5:
                         continue
+                    try:   # middle of a plateau (f constant around nx): not an extremum point of the table
+                        with np.errstate(all='ignore'):
+                            f_c3 = [float(f_func(nx + d)) for d in (-0.05, 0.0, 0.05)]
+                        if all(np.isfinite(f_c3)) and max(f_c3) - min(f_c3) < 1e-9 * (1 + abs(f_c3[1])):
+                            continue
+                    except Exception:
+                        pass
                     if not any(abs(p['val'] - nx) < 0.1 for p in pts_var_exact):
                         try:
                             sym_nx = sp.Float(round(nx, 2))
@@ -2630,7 +2637,14 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 left, right = pts_var_exact[i]['val'], pts_var_exact[i+1]['val']
                 mid = 0 if (left == -np.inf and right == np.inf) else (right - 1 if left == -np.inf else (left + 1 if right == np.inf else (left + right) / 2.0))
                 try:
-                    signs.append(None if not np.isfinite(float(f_func(mid))) else ("+" if f_func(mid + 1e-5) > f_func(mid) else "-"))
+                    f_m0, f_m1 = float(f_func(mid)), float(f_func(mid + 1e-5))
+                    f_m2 = float(f_func(mid - 1e-5))
+                    if not np.isfinite(f_m0):
+                        signs.append(None)
+                    elif abs(f_m1 - f_m0) < 1e-12 * (1 + abs(f_m0)) and abs(f_m2 - f_m0) < 1e-12 * (1 + abs(f_m0)):
+                        signs.append("0")   # f constant on this interval: f'(x) = 0, horizontal arrow
+                    else:
+                        signs.append("+" if f_m1 > f_m0 else "-")
                 except Exception:
                     signs.append(None)
                     
@@ -2655,7 +2669,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     if not valid_intervals[i]:
                         ax_v.add_patch(plt.Rectangle((xc_line, 0), seg_w_v, 5, facecolor='#CBD5E1', alpha=0.6))
                     else:
-                        ax_v.text(x_ic, 4.4, f"${signs[i]}$", ha='center', va='center', fontsize=22, color='#9B2226' if signs[i]=='-' else '#1B6B3A', fontweight='bold')
+                        ax_v.text(x_ic, 4.4, f"${signs[i]}$", ha='center', va='center', fontsize=22, color='#9B2226' if signs[i]=='-' else ('#1F2937' if signs[i]=='0' else '#1B6B3A'), fontweight='bold')
                 if p['type'] == 'inf':
                     try:
                         lim = cached_limit(f_expr, p['sym'])
@@ -2705,8 +2719,14 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 s_info, e_info = right_node.get(idx_v), left_node.get(j_end + 1)
                 xs_n = s_info[0] if s_info else get_v_label_x(idx_v)
                 xe_n = e_info[0] if e_info else get_v_label_x(j_end + 1)
-                ys_n = 0.65 if sgn_chain == '+' else 3.15
-                ye_n = 3.15 if sgn_chain == '+' else 0.65
+                if sgn_chain == '0':   # constant piece: horizontal arrow at the level of its neighbours' common value
+                    nxt = next((sg for sg in signs[j_end + 1:] if sg), None)
+                    prv = next((sg for sg in reversed(signs[:idx_v]) if sg), None)
+                    lvl = 0.65 if (nxt == '+' or prv == '-') else (3.15 if (nxt == '-' or prv == '+') else 1.9)
+                    ys_n = ye_n = lvl
+                else:
+                    ys_n = 0.65 if sgn_chain == '+' else 3.15
+                    ye_n = 3.15 if sgn_chain == '+' else 0.65
                 if s_info:
                     ax_v.text(xs_n, ys_n, f"${s_info[1]}$", ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', zorder=5)
                 if e_info:
@@ -2888,6 +2908,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'plot_x_bound': plot_x_bound, 'plot_y_min': plot_y_min, 'plot_y_max': plot_y_max,
             'unique_asymptotes': unique_asymptotes, 'holes': holes,
             'm_critical_num': m_critical_num, 'final_table': final_table,
+            'var_x_points': [p_v['val'] for p_v in pts_var_exact],
             'domain_latex_st': domain_latex_st, 'limits_data_detailed': limits_data_detailed,
             'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe,
             'var_table_bytes': var_table_bytes,
