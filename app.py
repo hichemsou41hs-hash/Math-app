@@ -1031,7 +1031,20 @@ def get_sol_color_pdf(sol_text):
         return "#9B2226"
     return "#1F3A5F"
 
+AR_COUNT = {3: 'ثلاثة', 4: 'أربعة', 5: 'خمسة', 6: 'ستة', 7: 'سبعة', 8: 'ثمانية'}
+
+def split_sol_condition(sol_text):
+    """'ما لا نهاية من الحلول (x ≤ −1)' -> ('ما لا نهاية من الحلول', 'x ≤ −1'); other texts -> (text, '')."""
+    m_c = re.match(r'^(.*?)\s*\((x [^()]*|[^()]* x(?: [^()]*)?)\)$', sol_text)
+    return (m_c.group(1), m_c.group(2)) if m_c else (sol_text, '')
+
+def sol_text_html(sol_text):
+    ar_txt, cond_txt = split_sol_condition(sol_text)
+    return f"{ar_txt} : <bdi dir='ltr' style='white-space:nowrap'>{cond_txt}</bdi>" if cond_txt else sol_text
+
 def get_sol_color_html(sol_text):
+    if "ما لا نهاية" in sol_text:
+        return "#FBBF24"
     if "لا توجد" in sol_text or "ليس لها" in sol_text:
         return "#EF4444"
     if "مضاعف" in sol_text or "عظمى" in sol_text or "صغرى" in sol_text:
@@ -2150,8 +2163,15 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     dm_l = float(dm_func(xv - 1e-3))
                     dm_r = float(dm_func(xv + 1e-3))
                     dm_c = float(dm_func(xv))
+                    dm_l2 = float(dm_func(xv - 0.02))
+                    dm_r2 = float(dm_func(xv + 0.02))
                 if np.isfinite(dm_l) and np.isfinite(dm_r) and np.isfinite(dm_c):
                     if dm_l * dm_r < 0 and abs(dm_c) < 0.05 and abs(dm_r - dm_l) < 0.5:
+                        double_root_x_vals.add(round(xv, 4))
+                    # extremum of m(x) found numerically (x rounded to 0.01): m' changes sign close by,
+                    # so the line is tangent there -> double root
+                    elif np.isfinite(dm_l2) and np.isfinite(dm_r2) and dm_l2 * dm_r2 < 0 and \
+                            abs(dm_c) <= max(abs(dm_l2), abs(dm_r2)):
                         double_root_x_vals.add(round(xv, 4))
             except Exception:
                 pass
@@ -2249,7 +2269,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     'm_low': m_low,
                     'm_high': m_high,
                     'sign': branch_sign,
-                    'is_const': abs(m_high - m_low) < 1e-5
+                    'is_const': abs(m_high - m_low) < 1e-5,
+                    'x_l': l_v, 'x_r': r_v
                 })
             except Exception:
                 continue
@@ -2317,6 +2338,48 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         def get_roots_text_exact(m_test):
             pos_s, neg_s, zero_s = 0, 0, 0
             pos_d, neg_d, zero_d = 0, 0, 0
+
+            # f constant on a whole interval: the line y = m lies ON the curve there
+            for br in monotonic_branches:
+                if br['is_const'] and abs(m_test - (br['m_low'] + br['m_high']) / 2.0) < 1e-4:
+                    m_c = (br['m_low'] + br['m_high']) / 2.0
+                    same = [b for b in monotonic_branches if b['is_const'] and abs((b['m_low'] + b['m_high']) / 2.0 - m_c) < 1e-4]
+                    x_l, x_r = min(b['x_l'] for b in same), max(b['x_r'] for b in same)
+                    try:   # exact set where f = m (e.g. |x+1| + x = -1 for x <= -1)
+                        sol_set = sp.solveset(sp.Eq(f_expr, sp.nsimplify(m_c, rational=True)), x_sym, sp.S.Reals)
+                        pieces = sol_set.args if isinstance(sol_set, sp.Union) else [sol_set]
+                        ivs = [pc for pc in pieces if isinstance(pc, sp.Interval)]
+                        if len(ivs) == 1:
+                            iv = ivs[0]
+                            def _n(v):
+                                e = sanitize_latex(v)
+                                return e if re.match(r'^-?\d+$', e) else f"{float(v):.2f}"
+                            if iv.end == sp.oo and iv.start != -sp.oo:   # x ≥ a reads better than a ≤ x
+                                cond = f"x {'>' if iv.left_open else '≥'} {_n(iv.start)}"
+                            else:
+                                cond = ("" if iv.start == -sp.oo else f"{_n(iv.start)} {'<' if iv.left_open else '≤'} ") + "x" + \
+                                       ("" if iv.end == sp.oo else f" {'<' if iv.right_open else '≤'} {_n(iv.end)}")
+                            return f"ما لا نهاية من الحلول ({cond.replace('-', '−')})"
+                    except Exception:
+                        pass
+                    def _num(v):
+                        e = exactify_value(float(v))
+                        return e if re.match(r'^-?\d+(\.\d+)?$', e) else f"{float(v):.2f}"
+                    def _closed(v):
+                        try:
+                            return bool(np.isfinite(float(f_func(v))))
+                        except Exception:
+                            return False
+                    parts = []
+                    if np.isfinite(x_l) and abs(x_l) < scan_x_bound - 1e-6 and not (np.isfinite(x_r) and abs(x_r) < scan_x_bound - 1e-6):
+                        return f"ما لا نهاية من الحلول (x {'≥' if _closed(x_l) else '>'} {_num(x_l)})".replace("-", "−")
+                    if np.isfinite(x_l) and abs(x_l) < scan_x_bound - 1e-6:
+                        parts.append(f"{_num(x_l)} {'≤' if _closed(x_l) else '<'} ")
+                    parts.append("x")
+                    if np.isfinite(x_r) and abs(x_r) < scan_x_bound - 1e-6:
+                        parts.append(f" {'≤' if _closed(x_r) else '<'} {_num(x_r)}")
+                    cond = "".join(parts).replace("-", "−")
+                    return f"ما لا نهاية من الحلول ({cond})" if cond != "x" else "ما لا نهاية من الحلول"
 
             for piv in pivot_roots:
                 if piv['sign'] == 'pos':
@@ -2413,11 +2476,11 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 if pos_d == 1:
                     desc.append("حل مضاعف موجب")
                 elif pos_d > 1:
-                    desc.append(f"{pos_d} حلول مضاعفة موجبة")
+                    desc.append(f"{AR_COUNT.get(pos_d, pos_d)} حلول مضاعفة موجبة")
                 if neg_d == 1:
                     desc.append("حل مضاعف سالب")
                 elif neg_d > 1:
-                    desc.append(f"{neg_d} حلول مضاعفة سالبة")
+                    desc.append(f"{AR_COUNT.get(neg_d, neg_d)} حلول مضاعفة سالبة")
                 if zero_d == 1:
                     desc.append("حل مضاعف معدوم")
 
@@ -2426,14 +2489,14 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             elif pos_s == 2:
                 desc.append("حلان موجبان")
             elif pos_s > 2:
-                desc.append(f"{pos_s} حلول موجبة")
+                desc.append(f"{AR_COUNT.get(pos_s, pos_s)} حلول موجبة")
 
             if neg_s == 1:
                 desc.append("حل سالب")
             elif neg_s == 2:
                 desc.append("حلان سالبان")
             elif neg_s > 2:
-                desc.append(f"{neg_s} حلول سالبة")
+                desc.append(f"{AR_COUNT.get(neg_s, neg_s)} حلول سالبة")
 
             if zero_s == 1:
                 desc.append("حل معدوم")
@@ -2443,7 +2506,11 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             if pos_s == 1 and neg_s == 2 and pos_d == 0 and neg_d == 0 and zero_s == 0:
                 return "ثلاثة حلول: حل موجب وحلان سالبان"
 
-            return " و ".join(desc) if desc else f"{total_roots} حلول"
+            if not desc:
+                return f"{AR_COUNT.get(total_roots, total_roots)} حلول"
+            if total_roots >= 3:   # the total first, in words: «أربعة حلول: حل موجب وثلاثة حلول سالبة»
+                return f"{AR_COUNT.get(total_roots, total_roots)} حلول: " + " و".join(desc)
+            return " و".join(desc)
 
         atomic_items = []
         if m_critical_num:
@@ -2800,7 +2867,12 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             ax_dt.text(8, nrows * 0.7 + 0.35, fix_arabic_mpl("المجال / القيمة المضبوطة"), color='white', fontsize=13, fontweight='bold', ha='center', va='center')
             for i, (m_latex, sol_text, L, H) in enumerate(final_table):
                 y_center = (nrows - i - 1) * 0.7 + 0.35
-                ax_dt.text(3, y_center, fix_arabic_mpl(sol_text), fontsize=14 if len(sol_text) > 35 else 15.5, ha='center', va='center', color=get_sol_color_pdf(sol_text), fontweight='bold')
+                ar_txt, cond_txt = split_sol_condition(sol_text)
+                if cond_txt:   # Arabic words and the condition drawn apart: mixed RTL/LTR text gets reversed
+                    ax_dt.text(3, y_center + 0.13, fix_arabic_mpl(ar_txt), fontsize=14, ha='center', va='center', color=get_sol_color_pdf(sol_text), fontweight='bold')
+                    ax_dt.text(3, y_center - 0.17, "$" + cond_txt.replace('≤', r'\leq ').replace('≥', r'\geq ').replace('−', '-') + "$", fontsize=13, ha='center', va='center', color=get_sol_color_pdf(sol_text))
+                else:
+                    ax_dt.text(3, y_center, fix_arabic_mpl(sol_text), fontsize=14 if len(sol_text) > 35 else 15.5, ha='center', va='center', color=get_sol_color_pdf(sol_text), fontweight='bold')
                 try:
                     ax_dt.text(8, y_center, f"${m_latex}$", fontsize=15.5, ha='center', va='center', color='#1F3A5F')
                 except Exception:
@@ -2971,10 +3043,10 @@ else:
         for idx, (m_latex, sol_text, L, H) in enumerate(cache['final_table']):
             c_text = get_sol_color_html(sol_text)
             if idx == active_idx:
-                text_cell = f"<span style='display:inline-block; width:90%; background-color:#334155; border:2px solid #FFD700; padding:4px; border-radius:6px; color:{c_text}; font-weight:bold; font-size:17px;'>{sol_text}</span>"
+                text_cell = f"<span style='display:inline-block; width:90%; background-color:#334155; border:2px solid #FFD700; padding:4px; border-radius:6px; color:{c_text}; font-weight:bold; font-size:17px;'>{sol_text_html(sol_text)}</span>"
                 math_cell = f"<span style='display:inline-block; width:90%; background-color:#334155; border:2px solid #FFD700; padding:4px; border-radius:6px; white-space:nowrap; font-size:16px;'>**${m_latex}$**</span>"
             else:
-                text_cell = f"<span style='color:{c_text}; font-weight:bold; font-size:17px;'>{sol_text}</span>"
+                text_cell = f"<span style='color:{c_text}; font-weight:bold; font-size:17px;'>{sol_text_html(sol_text)}</span>"
                 math_cell = f"<span style='white-space:nowrap; font-size:16px;'>${m_latex}$</span>"
             md += f"| {text_cell} | {math_cell} |\n"
         return md
