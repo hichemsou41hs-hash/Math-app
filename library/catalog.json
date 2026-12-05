@@ -11,8 +11,8 @@
    "name": "أولى ثانوي",
    "price": 1000,
    "sample": [
-    "previews/sample_1as-1.jpg",
-    "previews/sample_1as-2.jpg"
+    "previews/sample_1as-1.webp",
+    "previews/sample_1as-2.webp"
    ],
    "streams": [
     {
@@ -32,8 +32,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_03_1as-1.jpg",
-        "previews/molakhas_03_1as-2.jpg"
+        "previews/molakhas_03_1as-1.webp",
+        "previews/molakhas_03_1as-2.webp"
        ]
       },
       {
@@ -49,8 +49,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_omomiyat_dawal_1as-1.jpg",
-        "previews/molakhas_omomiyat_dawal_1as-2.jpg"
+        "previews/molakhas_omomiyat_dawal_1as-1.webp",
+        "previews/molakhas_omomiyat_dawal_1as-2.webp"
        ]
       },
       {
@@ -66,8 +66,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_hisab_shoaai_1as-1.jpg",
-        "previews/molakhas_hisab_shoaai_1as-2.jpg"
+        "previews/molakhas_hisab_shoaai_1as-1.webp",
+        "previews/molakhas_hisab_shoaai_1as-2.webp"
        ]
       },
       {
@@ -83,8 +83,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_dawal_marjiiya_1as-1.jpg",
-        "previews/molakhas_dawal_marjiiya_1as-2.jpg"
+        "previews/molakhas_dawal_marjiiya_1as-1.webp",
+        "previews/molakhas_dawal_marjiiya_1as-2.webp"
        ]
       },
       {
@@ -100,8 +100,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ibarat_jabriya_1as-1.jpg",
-        "previews/molakhas_ibarat_jabriya_1as-2.jpg"
+        "previews/molakhas_ibarat_jabriya_1as-1.webp",
+        "previews/molakhas_ibarat_jabriya_1as-2.webp"
        ]
       },
       {
@@ -117,8 +117,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_handasa_mostawiya_1as-1.jpg",
-        "previews/molakhas_handasa_mostawiya_1as-2.jpg"
+        "previews/molakhas_handasa_mostawiya_1as-1.webp",
+        "previews/molakhas_handasa_mostawiya_1as-2.webp"
        ]
       },
       {
@@ -134,8 +134,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_fadaa_1as-1.jpg",
-        "previews/molakhas_fadaa_1as-2.jpg"
+        "previews/molakhas_fadaa_1as-1.webp",
+        "previews/molakhas_fadaa_1as-2.webp"
        ]
       },
       {
@@ -151,8 +151,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ihsaa_1as-1.jpg",
-        "previews/molakhas_ihsaa_1as-2.jpg"
+        "previews/molakhas_ihsaa_1as-1.webp",
+        "previews/molakhas_ihsaa_1as-2.webp"
        ]
       }
      ],
@@ -161,56 +161,56 @@
        "name": "فروض الفصل الأول",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_1as-1.jpg",
-        "previews/furud_fasl1_1as-2.jpg"
+        "previews/furud_fasl1_1as-1.webp",
+        "previews/furud_fasl1_1as-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_1as-1.jpg",
-        "previews/ikhtibarat_fasl1_1as-2.jpg"
+        "previews/ikhtibarat_fasl1_1as-1.webp",
+        "previews/ikhtibarat_fasl1_1as-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_1as-1.jpg",
-        "previews/furud_fasl2_1as-2.jpg"
+        "previews/furud_fasl2_1as-1.webp",
+        "previews/furud_fasl2_1as-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_1as-1.jpg",
-        "previews/ikhtibarat_fasl2_1as-2.jpg"
+        "previews/ikhtibarat_fasl2_1as-1.webp",
+        "previews/ikhtibarat_fasl2_1as-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_1as-1.jpg",
-        "previews/furud_fasl3_1as-2.jpg"
+        "previews/furud_fasl3_1as-1.webp",
+        "previews/furud_fasl3_1as-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثالث",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_1as-1.jpg",
-        "previews/ikhtibarat_fasl3_1as-2.jpg"
+        "previews/ikhtibarat_fasl3_1as-1.webp",
+        "previews/ikhtibarat_fasl3_1as-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "8 مذكرات",
        "preview": [
-        "previews/modhakira_wahda1_1as-1.jpg",
-        "previews/modhakira_wahda1_1as-2.jpg"
+        "previews/modhakira_wahda1_1as-1.webp",
+        "previews/modhakira_wahda1_1as-2.webp"
        ]
       }
      ]
@@ -222,8 +222,8 @@
    "name": "ثانية ثانوي",
    "price": 1500,
    "sample": [
-    "previews/sample_2as-1.jpg",
-    "previews/sample_2as-2.jpg"
+    "previews/sample_2as-1.webp",
+    "previews/sample_2as-2.webp"
    ],
    "streams": [
     {
@@ -243,8 +243,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_2as_wahda1-1.jpg",
-        "previews/molakhas_2as_wahda1-2.jpg"
+        "previews/molakhas_2as_wahda1-1.webp",
+        "previews/molakhas_2as_wahda1-2.webp"
        ]
       },
       {
@@ -260,8 +260,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ishtiqaq_2as-1.jpg",
-        "previews/molakhas_ishtiqaq_2as-2.jpg"
+        "previews/molakhas_ishtiqaq_2as-1.webp",
+        "previews/molakhas_ishtiqaq_2as-2.webp"
        ]
       },
       {
@@ -277,8 +277,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ihtimalat_2as-1.jpg",
-        "previews/molakhas_ihtimalat_2as-2.jpg"
+        "previews/molakhas_ihtimalat_2as-1.webp",
+        "previews/molakhas_ihtimalat_2as-2.webp"
        ]
       },
       {
@@ -294,8 +294,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_morajjih_2as-1.jpg",
-        "previews/molakhas_morajjih_2as-2.jpg"
+        "previews/molakhas_morajjih_2as-1.webp",
+        "previews/molakhas_morajjih_2as-2.webp"
        ]
       },
       {
@@ -311,8 +311,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_nihayat_2as-1.jpg",
-        "previews/molakhas_nihayat_2as-2.jpg"
+        "previews/molakhas_nihayat_2as-1.webp",
+        "previews/molakhas_nihayat_2as-2.webp"
        ]
       },
       {
@@ -328,8 +328,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_zawaya_2as-1.jpg",
-        "previews/molakhas_zawaya_2as-2.jpg"
+        "previews/molakhas_zawaya_2as-1.webp",
+        "previews/molakhas_zawaya_2as-2.webp"
        ]
       },
       {
@@ -345,8 +345,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_tahaki_2as-1.jpg",
-        "previews/molakhas_tahaki_2as-2.jpg"
+        "previews/molakhas_tahaki_2as-1.webp",
+        "previews/molakhas_tahaki_2as-2.webp"
        ]
       },
       {
@@ -362,8 +362,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_jidaa_salmi_2as-1.jpg",
-        "previews/molakhas_jidaa_salmi_2as-2.jpg"
+        "previews/molakhas_jidaa_salmi_2as-1.webp",
+        "previews/molakhas_jidaa_salmi_2as-2.webp"
        ]
       },
       {
@@ -379,8 +379,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_motataliat_2as-1.jpg",
-        "previews/molakhas_motataliat_2as-2.jpg"
+        "previews/molakhas_motataliat_2as-1.webp",
+        "previews/molakhas_motataliat_2as-2.webp"
        ]
       }
      ],
@@ -389,56 +389,56 @@
        "name": "فروض الفصل الأول",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_2as_st-1.jpg",
-        "previews/furud_fasl1_2as_st-2.jpg"
+        "previews/furud_fasl1_2as_st-1.webp",
+        "previews/furud_fasl1_2as_st-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_2as_st-1.jpg",
-        "previews/ikhtibarat_fasl1_2as_st-2.jpg"
+        "previews/ikhtibarat_fasl1_2as_st-1.webp",
+        "previews/ikhtibarat_fasl1_2as_st-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_2as_st-1.jpg",
-        "previews/furud_fasl2_2as_st-2.jpg"
+        "previews/furud_fasl2_2as_st-1.webp",
+        "previews/furud_fasl2_2as_st-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_2as_st-1.jpg",
-        "previews/ikhtibarat_fasl2_2as_st-2.jpg"
+        "previews/ikhtibarat_fasl2_2as_st-1.webp",
+        "previews/ikhtibarat_fasl2_2as_st-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_2as_st-1.jpg",
-        "previews/furud_fasl3_2as_st-2.jpg"
+        "previews/furud_fasl3_2as_st-1.webp",
+        "previews/furud_fasl3_2as_st-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثالث",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_2as_st-1.jpg",
-        "previews/ikhtibarat_fasl3_2as_st-2.jpg"
+        "previews/ikhtibarat_fasl3_2as_st-1.webp",
+        "previews/ikhtibarat_fasl3_2as_st-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "10 مذكرات",
        "preview": [
-        "previews/modhakira_wahda3_2as-1.jpg",
-        "previews/modhakira_wahda3_2as-2.jpg"
+        "previews/modhakira_wahda3_2as-1.webp",
+        "previews/modhakira_wahda3_2as-2.webp"
        ]
       }
      ]
@@ -460,8 +460,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_2as_wahda1-1.jpg",
-        "previews/molakhas_2as_wahda1-2.jpg"
+        "previews/molakhas_2as_wahda1-1.webp",
+        "previews/molakhas_2as_wahda1-2.webp"
        ]
       },
       {
@@ -477,8 +477,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ishtiqaq_2as-1.jpg",
-        "previews/molakhas_ishtiqaq_2as-2.jpg"
+        "previews/molakhas_ishtiqaq_2as-1.webp",
+        "previews/molakhas_ishtiqaq_2as-2.webp"
        ]
       },
       {
@@ -494,8 +494,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ihtimalat_2as-1.jpg",
-        "previews/molakhas_ihtimalat_2as-2.jpg"
+        "previews/molakhas_ihtimalat_2as-1.webp",
+        "previews/molakhas_ihtimalat_2as-2.webp"
        ]
       },
       {
@@ -511,8 +511,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_morajjih_2as-1.jpg",
-        "previews/molakhas_morajjih_2as-2.jpg"
+        "previews/molakhas_morajjih_2as-1.webp",
+        "previews/molakhas_morajjih_2as-2.webp"
        ]
       },
       {
@@ -528,8 +528,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_nihayat_2as-1.jpg",
-        "previews/molakhas_nihayat_2as-2.jpg"
+        "previews/molakhas_nihayat_2as-1.webp",
+        "previews/molakhas_nihayat_2as-2.webp"
        ]
       },
       {
@@ -545,8 +545,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_zawaya_2as-1.jpg",
-        "previews/molakhas_zawaya_2as-2.jpg"
+        "previews/molakhas_zawaya_2as-1.webp",
+        "previews/molakhas_zawaya_2as-2.webp"
        ]
       },
       {
@@ -562,8 +562,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_tahaki_2as-1.jpg",
-        "previews/molakhas_tahaki_2as-2.jpg"
+        "previews/molakhas_tahaki_2as-1.webp",
+        "previews/molakhas_tahaki_2as-2.webp"
        ]
       },
       {
@@ -579,8 +579,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_jidaa_salmi_2as-1.jpg",
-        "previews/molakhas_jidaa_salmi_2as-2.jpg"
+        "previews/molakhas_jidaa_salmi_2as-1.webp",
+        "previews/molakhas_jidaa_salmi_2as-2.webp"
        ]
       },
       {
@@ -596,8 +596,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_motataliat_2as-1.jpg",
-        "previews/molakhas_motataliat_2as-2.jpg"
+        "previews/molakhas_motataliat_2as-1.webp",
+        "previews/molakhas_motataliat_2as-2.webp"
        ]
       }
      ],
@@ -606,56 +606,56 @@
        "name": "فروض الفصل الأول",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_2as_st-1.jpg",
-        "previews/furud_fasl1_2as_st-2.jpg"
+        "previews/furud_fasl1_2as_st-1.webp",
+        "previews/furud_fasl1_2as_st-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_2as_st-1.jpg",
-        "previews/ikhtibarat_fasl1_2as_st-2.jpg"
+        "previews/ikhtibarat_fasl1_2as_st-1.webp",
+        "previews/ikhtibarat_fasl1_2as_st-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_2as_st-1.jpg",
-        "previews/furud_fasl2_2as_st-2.jpg"
+        "previews/furud_fasl2_2as_st-1.webp",
+        "previews/furud_fasl2_2as_st-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_2as_st-1.jpg",
-        "previews/ikhtibarat_fasl2_2as_st-2.jpg"
+        "previews/ikhtibarat_fasl2_2as_st-1.webp",
+        "previews/ikhtibarat_fasl2_2as_st-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_2as_st-1.jpg",
-        "previews/furud_fasl3_2as_st-2.jpg"
+        "previews/furud_fasl3_2as_st-1.webp",
+        "previews/furud_fasl3_2as_st-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثالث",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_2as_st-1.jpg",
-        "previews/ikhtibarat_fasl3_2as_st-2.jpg"
+        "previews/ikhtibarat_fasl3_2as_st-1.webp",
+        "previews/ikhtibarat_fasl3_2as_st-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "10 مذكرات",
        "preview": [
-        "previews/modhakira_wahda3_2as-1.jpg",
-        "previews/modhakira_wahda3_2as-2.jpg"
+        "previews/modhakira_wahda3_2as-1.webp",
+        "previews/modhakira_wahda3_2as-2.webp"
        ]
       }
      ]
@@ -677,8 +677,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_2as_wahda1-1.jpg",
-        "previews/molakhas_2as_wahda1-2.jpg"
+        "previews/molakhas_2as_wahda1-1.webp",
+        "previews/molakhas_2as_wahda1-2.webp"
        ]
       },
       {
@@ -694,8 +694,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ishtiqaq_2as-1.jpg",
-        "previews/molakhas_ishtiqaq_2as-2.jpg"
+        "previews/molakhas_ishtiqaq_2as-1.webp",
+        "previews/molakhas_ishtiqaq_2as-2.webp"
        ]
       },
       {
@@ -711,8 +711,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ihtimalat_2as-1.jpg",
-        "previews/molakhas_ihtimalat_2as-2.jpg"
+        "previews/molakhas_ihtimalat_2as-1.webp",
+        "previews/molakhas_ihtimalat_2as-2.webp"
        ]
       },
       {
@@ -728,8 +728,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_morajjih_2as-1.jpg",
-        "previews/molakhas_morajjih_2as-2.jpg"
+        "previews/molakhas_morajjih_2as-1.webp",
+        "previews/molakhas_morajjih_2as-2.webp"
        ]
       },
       {
@@ -745,8 +745,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_nihayat_2as-1.jpg",
-        "previews/molakhas_nihayat_2as-2.jpg"
+        "previews/molakhas_nihayat_2as-1.webp",
+        "previews/molakhas_nihayat_2as-2.webp"
        ]
       },
       {
@@ -762,8 +762,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_zawaya_2as-1.jpg",
-        "previews/molakhas_zawaya_2as-2.jpg"
+        "previews/molakhas_zawaya_2as-1.webp",
+        "previews/molakhas_zawaya_2as-2.webp"
        ]
       },
       {
@@ -779,8 +779,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_tahaki_2as-1.jpg",
-        "previews/molakhas_tahaki_2as-2.jpg"
+        "previews/molakhas_tahaki_2as-1.webp",
+        "previews/molakhas_tahaki_2as-2.webp"
        ]
       },
       {
@@ -796,8 +796,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_jidaa_salmi_2as-1.jpg",
-        "previews/molakhas_jidaa_salmi_2as-2.jpg"
+        "previews/molakhas_jidaa_salmi_2as-1.webp",
+        "previews/molakhas_jidaa_salmi_2as-2.webp"
        ]
       },
       {
@@ -813,8 +813,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_motataliat_2as-1.jpg",
-        "previews/molakhas_motataliat_2as-2.jpg"
+        "previews/molakhas_motataliat_2as-1.webp",
+        "previews/molakhas_motataliat_2as-2.webp"
        ]
       }
      ],
@@ -823,56 +823,56 @@
        "name": "فروض الفصل الأول",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_2as_m-1.jpg",
-        "previews/furud_fasl1_2as_m-2.jpg"
+        "previews/furud_fasl1_2as_m-1.webp",
+        "previews/furud_fasl1_2as_m-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_2as_m-1.jpg",
-        "previews/ikhtibarat_fasl1_2as_m-2.jpg"
+        "previews/ikhtibarat_fasl1_2as_m-1.webp",
+        "previews/ikhtibarat_fasl1_2as_m-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_2as_m-1.jpg",
-        "previews/furud_fasl2_2as_m-2.jpg"
+        "previews/furud_fasl2_2as_m-1.webp",
+        "previews/furud_fasl2_2as_m-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_2as_m-1.jpg",
-        "previews/ikhtibarat_fasl2_2as_m-2.jpg"
+        "previews/ikhtibarat_fasl2_2as_m-1.webp",
+        "previews/ikhtibarat_fasl2_2as_m-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "5 فروض + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_2as_m-1.jpg",
-        "previews/furud_fasl3_2as_m-2.jpg"
+        "previews/furud_fasl3_2as_m-1.webp",
+        "previews/furud_fasl3_2as_m-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثالث",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_2as_m-1.jpg",
-        "previews/ikhtibarat_fasl3_2as_m-2.jpg"
+        "previews/ikhtibarat_fasl3_2as_m-1.webp",
+        "previews/ikhtibarat_fasl3_2as_m-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "10 مذكرات",
        "preview": [
-        "previews/modhakira_wahda3_2as-1.jpg",
-        "previews/modhakira_wahda3_2as-2.jpg"
+        "previews/modhakira_wahda3_2as-1.webp",
+        "previews/modhakira_wahda3_2as-2.webp"
        ]
       }
      ]
@@ -884,8 +884,8 @@
    "name": "ثالثة ثانوي",
    "price": 3500,
    "sample": [
-    "previews/sample_3as-1.jpg",
-    "previews/sample_3as-2.jpg"
+    "previews/sample_3as-1.webp",
+    "previews/sample_3as-2.webp"
    ],
    "streams": [
     {
@@ -909,8 +909,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_exp_3as-1.jpg",
-        "previews/molakhas_exp_3as-2.jpg"
+        "previews/molakhas_exp_3as-1.webp",
+        "previews/molakhas_exp_3as-2.webp"
        ]
       },
       {
@@ -930,8 +930,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ln_3as-1.jpg",
-        "previews/molakhas_ln_3as-2.jpg"
+        "previews/molakhas_ln_3as-1.webp",
+        "previews/molakhas_ln_3as-2.webp"
        ]
       },
       {
@@ -951,8 +951,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_qiwa_3as-1.jpg",
-        "previews/molakhas_qiwa_3as-2.jpg"
+        "previews/molakhas_qiwa_3as-1.webp",
+        "previews/molakhas_qiwa_3as-2.webp"
        ]
       },
       {
@@ -972,8 +972,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_nihayat_3as-1.jpg",
-        "previews/molakhas_nihayat_3as-2.jpg"
+        "previews/molakhas_nihayat_3as-1.webp",
+        "previews/molakhas_nihayat_3as-2.webp"
        ]
       },
       {
@@ -985,8 +985,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_tazayud_3as-1.jpg",
-        "previews/molakhas_tazayud_3as-2.jpg"
+        "previews/molakhas_tazayud_3as-1.webp",
+        "previews/molakhas_tazayud_3as-2.webp"
        ]
       },
       {
@@ -1006,8 +1006,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_suites_3as-1.jpg",
-        "previews/molakhas_suites_3as-2.jpg"
+        "previews/molakhas_suites_3as-1.webp",
+        "previews/molakhas_suites_3as-2.webp"
        ]
       },
       {
@@ -1027,8 +1027,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_integ_3as-1.jpg",
-        "previews/molakhas_integ_3as-2.jpg"
+        "previews/molakhas_integ_3as-1.webp",
+        "previews/molakhas_integ_3as-2.webp"
        ]
       },
       {
@@ -1048,8 +1048,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_proba_3as-1.jpg",
-        "previews/molakhas_proba_3as-2.jpg"
+        "previews/molakhas_proba_3as-1.webp",
+        "previews/molakhas_proba_3as-2.webp"
        ]
       },
       {
@@ -1069,8 +1069,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_cplx_3as-1.jpg",
-        "previews/molakhas_cplx_3as-2.jpg"
+        "previews/molakhas_cplx_3as-1.webp",
+        "previews/molakhas_cplx_3as-2.webp"
        ]
       },
       {
@@ -1086,8 +1086,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_fadaa_3as-1.jpg",
-        "previews/molakhas_fadaa_3as-2.jpg"
+        "previews/molakhas_fadaa_3as-1.webp",
+        "previews/molakhas_fadaa_3as-2.webp"
        ]
       }
      ],
@@ -1096,56 +1096,56 @@
        "name": "فروض الفصل الأول",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_3as-1.jpg",
-        "previews/furud_fasl1_3as-2.jpg"
+        "previews/furud_fasl1_3as-1.webp",
+        "previews/furud_fasl1_3as-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "20 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_3as_sell-1.jpg",
-        "previews/ikhtibarat_fasl1_3as_sell-2.jpg"
+        "previews/ikhtibarat_fasl1_3as_sell-1.webp",
+        "previews/ikhtibarat_fasl1_3as_sell-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_3as_se-1.jpg",
-        "previews/furud_fasl2_3as_se-2.jpg"
+        "previews/furud_fasl2_3as_se-1.webp",
+        "previews/furud_fasl2_3as_se-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_3as_se-1.jpg",
-        "previews/ikhtibarat_fasl2_3as_se-2.jpg"
+        "previews/ikhtibarat_fasl2_3as_se-1.webp",
+        "previews/ikhtibarat_fasl2_3as_se-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_3as_se-1.jpg",
-        "previews/furud_fasl3_3as_se-2.jpg"
+        "previews/furud_fasl3_3as_se-1.webp",
+        "previews/furud_fasl3_3as_se-2.webp"
        ]
       },
       {
        "name": "بكالوريا تجريبية (الفصل الثالث)",
        "desc": "20 موضوعًا للبكالوريا التجريبية + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_3as_se-1.jpg",
-        "previews/ikhtibarat_fasl3_3as_se-2.jpg"
+        "previews/ikhtibarat_fasl3_3as_se-1.webp",
+        "previews/ikhtibarat_fasl3_3as_se-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "10 مذكرات",
        "preview": [
-        "previews/modhakira_wahda7_3as-1.jpg",
-        "previews/modhakira_wahda7_3as-2.jpg"
+        "previews/modhakira_wahda7_3as-1.webp",
+        "previews/modhakira_wahda7_3as-2.webp"
        ]
       }
      ]
@@ -1171,8 +1171,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_exp_3as-1.jpg",
-        "previews/molakhas_exp_3as-2.jpg"
+        "previews/molakhas_exp_3as-1.webp",
+        "previews/molakhas_exp_3as-2.webp"
        ]
       },
       {
@@ -1192,8 +1192,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ln_3as-1.jpg",
-        "previews/molakhas_ln_3as-2.jpg"
+        "previews/molakhas_ln_3as-1.webp",
+        "previews/molakhas_ln_3as-2.webp"
        ]
       },
       {
@@ -1213,8 +1213,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_qiwa_3as-1.jpg",
-        "previews/molakhas_qiwa_3as-2.jpg"
+        "previews/molakhas_qiwa_3as-1.webp",
+        "previews/molakhas_qiwa_3as-2.webp"
        ]
       },
       {
@@ -1234,8 +1234,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_nihayat_3as-1.jpg",
-        "previews/molakhas_nihayat_3as-2.jpg"
+        "previews/molakhas_nihayat_3as-1.webp",
+        "previews/molakhas_nihayat_3as-2.webp"
        ]
       },
       {
@@ -1247,8 +1247,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_tazayud_3as-1.jpg",
-        "previews/molakhas_tazayud_3as-2.jpg"
+        "previews/molakhas_tazayud_3as-1.webp",
+        "previews/molakhas_tazayud_3as-2.webp"
        ]
       },
       {
@@ -1268,8 +1268,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_suites_3as-1.jpg",
-        "previews/molakhas_suites_3as-2.jpg"
+        "previews/molakhas_suites_3as-1.webp",
+        "previews/molakhas_suites_3as-2.webp"
        ]
       },
       {
@@ -1289,8 +1289,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_integ_3as-1.jpg",
-        "previews/molakhas_integ_3as-2.jpg"
+        "previews/molakhas_integ_3as-1.webp",
+        "previews/molakhas_integ_3as-2.webp"
        ]
       },
       {
@@ -1310,8 +1310,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_arith_3as-1.jpg",
-        "previews/molakhas_arith_3as-2.jpg"
+        "previews/molakhas_arith_3as-1.webp",
+        "previews/molakhas_arith_3as-2.webp"
        ]
       },
       {
@@ -1331,8 +1331,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_proba_3as-1.jpg",
-        "previews/molakhas_proba_3as-2.jpg"
+        "previews/molakhas_proba_3as-1.webp",
+        "previews/molakhas_proba_3as-2.webp"
        ]
       },
       {
@@ -1352,8 +1352,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_cplx_3as-1.jpg",
-        "previews/molakhas_cplx_3as-2.jpg"
+        "previews/molakhas_cplx_3as-1.webp",
+        "previews/molakhas_cplx_3as-2.webp"
        ]
       },
       {
@@ -1369,8 +1369,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_fadaa_3as-1.jpg",
-        "previews/molakhas_fadaa_3as-2.jpg"
+        "previews/molakhas_fadaa_3as-1.webp",
+        "previews/molakhas_fadaa_3as-2.webp"
        ]
       }
      ],
@@ -1379,56 +1379,56 @@
        "name": "فروض الفصل الأول",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_3as-1.jpg",
-        "previews/furud_fasl1_3as-2.jpg"
+        "previews/furud_fasl1_3as-1.webp",
+        "previews/furud_fasl1_3as-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "20 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_3as_sell-1.jpg",
-        "previews/ikhtibarat_fasl1_3as_sell-2.jpg"
+        "previews/ikhtibarat_fasl1_3as_sell-1.webp",
+        "previews/ikhtibarat_fasl1_3as_sell-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_3as_mt-1.jpg",
-        "previews/furud_fasl2_3as_mt-2.jpg"
+        "previews/furud_fasl2_3as_mt-1.webp",
+        "previews/furud_fasl2_3as_mt-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_3as_mt-1.jpg",
-        "previews/ikhtibarat_fasl2_3as_mt-2.jpg"
+        "previews/ikhtibarat_fasl2_3as_mt-1.webp",
+        "previews/ikhtibarat_fasl2_3as_mt-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_3as_mt-1.jpg",
-        "previews/furud_fasl3_3as_mt-2.jpg"
+        "previews/furud_fasl3_3as_mt-1.webp",
+        "previews/furud_fasl3_3as_mt-2.webp"
        ]
       },
       {
        "name": "بكالوريا تجريبية (الفصل الثالث)",
        "desc": "20 موضوعًا للبكالوريا التجريبية + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_3as_mt-1.jpg",
-        "previews/ikhtibarat_fasl3_3as_mt-2.jpg"
+        "previews/ikhtibarat_fasl3_3as_mt-1.webp",
+        "previews/ikhtibarat_fasl3_3as_mt-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "11 مذكرة",
        "preview": [
-        "previews/modhakira_wahda7_3as-1.jpg",
-        "previews/modhakira_wahda7_3as-2.jpg"
+        "previews/modhakira_wahda7_3as-1.webp",
+        "previews/modhakira_wahda7_3as-2.webp"
        ]
       }
      ]
@@ -1454,8 +1454,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_exp_3as-1.jpg",
-        "previews/molakhas_exp_3as-2.jpg"
+        "previews/molakhas_exp_3as-1.webp",
+        "previews/molakhas_exp_3as-2.webp"
        ]
       },
       {
@@ -1475,8 +1475,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ln_3as-1.jpg",
-        "previews/molakhas_ln_3as-2.jpg"
+        "previews/molakhas_ln_3as-1.webp",
+        "previews/molakhas_ln_3as-2.webp"
        ]
       },
       {
@@ -1496,8 +1496,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_qiwa_3as-1.jpg",
-        "previews/molakhas_qiwa_3as-2.jpg"
+        "previews/molakhas_qiwa_3as-1.webp",
+        "previews/molakhas_qiwa_3as-2.webp"
        ]
       },
       {
@@ -1517,8 +1517,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_nihayat_3as-1.jpg",
-        "previews/molakhas_nihayat_3as-2.jpg"
+        "previews/molakhas_nihayat_3as-1.webp",
+        "previews/molakhas_nihayat_3as-2.webp"
        ]
       },
       {
@@ -1530,8 +1530,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_tazayud_3as-1.jpg",
-        "previews/molakhas_tazayud_3as-2.jpg"
+        "previews/molakhas_tazayud_3as-1.webp",
+        "previews/molakhas_tazayud_3as-2.webp"
        ]
       },
       {
@@ -1551,8 +1551,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_suites_3as-1.jpg",
-        "previews/molakhas_suites_3as-2.jpg"
+        "previews/molakhas_suites_3as-1.webp",
+        "previews/molakhas_suites_3as-2.webp"
        ]
       },
       {
@@ -1572,8 +1572,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_integ_3as-1.jpg",
-        "previews/molakhas_integ_3as-2.jpg"
+        "previews/molakhas_integ_3as-1.webp",
+        "previews/molakhas_integ_3as-2.webp"
        ]
       },
       {
@@ -1593,8 +1593,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_arith_3as-1.jpg",
-        "previews/molakhas_arith_3as-2.jpg"
+        "previews/molakhas_arith_3as-1.webp",
+        "previews/molakhas_arith_3as-2.webp"
        ]
       },
       {
@@ -1614,8 +1614,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_proba_3as-1.jpg",
-        "previews/molakhas_proba_3as-2.jpg"
+        "previews/molakhas_proba_3as-1.webp",
+        "previews/molakhas_proba_3as-2.webp"
        ]
       },
       {
@@ -1635,8 +1635,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_cplx_3as-1.jpg",
-        "previews/molakhas_cplx_3as-2.jpg"
+        "previews/molakhas_cplx_3as-1.webp",
+        "previews/molakhas_cplx_3as-2.webp"
        ]
       },
       {
@@ -1652,8 +1652,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_fadaa_3as-1.jpg",
-        "previews/molakhas_fadaa_3as-2.jpg"
+        "previews/molakhas_fadaa_3as-1.webp",
+        "previews/molakhas_fadaa_3as-2.webp"
        ]
       }
      ],
@@ -1662,72 +1662,72 @@
        "name": "فروض الفصل الأول",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_3as-1.jpg",
-        "previews/furud_fasl1_3as-2.jpg"
+        "previews/furud_fasl1_3as-1.webp",
+        "previews/furud_fasl1_3as-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "20 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_3as_sell-1.jpg",
-        "previews/ikhtibarat_fasl1_3as_sell-2.jpg"
+        "previews/ikhtibarat_fasl1_3as_sell-1.webp",
+        "previews/ikhtibarat_fasl1_3as_sell-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_3as_m-1.jpg",
-        "previews/furud_fasl2_3as_m-2.jpg"
+        "previews/furud_fasl2_3as_m-1.webp",
+        "previews/furud_fasl2_3as_m-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_3as_m-1.jpg",
-        "previews/ikhtibarat_fasl2_3as_m-2.jpg"
+        "previews/ikhtibarat_fasl2_3as_m-1.webp",
+        "previews/ikhtibarat_fasl2_3as_m-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_3as_m-1.jpg",
-        "previews/furud_fasl3_3as_m-2.jpg"
+        "previews/furud_fasl3_3as_m-1.webp",
+        "previews/furud_fasl3_3as_m-2.webp"
        ]
       },
       {
        "name": "بكالوريا تجريبية (الفصل الثالث)",
        "desc": "20 موضوعًا للبكالوريا التجريبية + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_3as_m-1.jpg",
-        "previews/ikhtibarat_fasl3_3as_m-2.jpg"
+        "previews/ikhtibarat_fasl3_3as_m-1.webp",
+        "previews/ikhtibarat_fasl3_3as_m-2.webp"
        ]
       },
       {
        "name": "سلسلة الدوال الأسية الوسيطية",
        "desc": "10 مسائل طويلة + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/silsila_exp_3as_m-1.jpg",
-        "previews/silsila_exp_3as_m-2.jpg"
+        "previews/silsila_exp_3as_m-1.webp",
+        "previews/silsila_exp_3as_m-2.webp"
        ]
       },
       {
        "name": "سلسلة الدوال اللوغاريتمية الوسيطية",
        "desc": "10 مسائل طويلة + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/silsila_ln_3as_m-1.jpg",
-        "previews/silsila_ln_3as_m-2.jpg"
+        "previews/silsila_ln_3as_m-1.webp",
+        "previews/silsila_ln_3as_m-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "11 مذكرة",
        "preview": [
-        "previews/modhakira_wahda7_3as-1.jpg",
-        "previews/modhakira_wahda7_3as-2.jpg"
+        "previews/modhakira_wahda7_3as-1.webp",
+        "previews/modhakira_wahda7_3as-2.webp"
        ]
       }
      ]
@@ -1749,8 +1749,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_mutataliyat_3as_ge-1.jpg",
-        "previews/molakhas_mutataliyat_3as_ge-2.jpg"
+        "previews/molakhas_mutataliyat_3as_ge-1.webp",
+        "previews/molakhas_mutataliyat_3as_ge-2.webp"
        ]
       },
       {
@@ -1766,8 +1766,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_dawal_3as_ge-1.jpg",
-        "previews/molakhas_dawal_3as_ge-2.jpg"
+        "previews/molakhas_dawal_3as_ge-1.webp",
+        "previews/molakhas_dawal_3as_ge-2.webp"
        ]
       },
       {
@@ -1783,8 +1783,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_takamol_3as_ge-1.jpg",
-        "previews/molakhas_takamol_3as_ge-2.jpg"
+        "previews/molakhas_takamol_3as_ge-1.webp",
+        "previews/molakhas_takamol_3as_ge-2.webp"
        ]
       },
       {
@@ -1800,8 +1800,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_log_3as_ge-1.jpg",
-        "previews/molakhas_log_3as_ge-2.jpg"
+        "previews/molakhas_log_3as_ge-1.webp",
+        "previews/molakhas_log_3as_ge-2.webp"
        ]
       },
       {
@@ -1817,8 +1817,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_exp_3as_ge-1.jpg",
-        "previews/molakhas_exp_3as_ge-2.jpg"
+        "previews/molakhas_exp_3as_ge-1.webp",
+        "previews/molakhas_exp_3as_ge-2.webp"
        ]
       },
       {
@@ -1838,8 +1838,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ihsa_3as_ge-1.jpg",
-        "previews/molakhas_ihsa_3as_ge-2.jpg"
+        "previews/molakhas_ihsa_3as_ge-1.webp",
+        "previews/molakhas_ihsa_3as_ge-2.webp"
        ]
       },
       {
@@ -1855,8 +1855,8 @@
         }
        ],
        "preview": [
-        "previews/molakhas_ihtimalat_3as_ge-1.jpg",
-        "previews/molakhas_ihtimalat_3as_ge-2.jpg"
+        "previews/molakhas_ihtimalat_3as_ge-1.webp",
+        "previews/molakhas_ihtimalat_3as_ge-2.webp"
        ]
       }
      ],
@@ -1865,56 +1865,56 @@
        "name": "فروض الفصل الأول",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl1_3as_ge-1.jpg",
-        "previews/furud_fasl1_3as_ge-2.jpg"
+        "previews/furud_fasl1_3as_ge-1.webp",
+        "previews/furud_fasl1_3as_ge-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الأول",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl1_3as_ge-1.jpg",
-        "previews/ikhtibarat_fasl1_3as_ge-2.jpg"
+        "previews/ikhtibarat_fasl1_3as_ge-1.webp",
+        "previews/ikhtibarat_fasl1_3as_ge-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثاني",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl2_3as_ge-1.jpg",
-        "previews/furud_fasl2_3as_ge-2.jpg"
+        "previews/furud_fasl2_3as_ge-1.webp",
+        "previews/furud_fasl2_3as_ge-2.webp"
        ]
       },
       {
        "name": "اختبارات الفصل الثاني",
        "desc": "15 اختبارًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl2_3as_ge-1.jpg",
-        "previews/ikhtibarat_fasl2_3as_ge-2.jpg"
+        "previews/ikhtibarat_fasl2_3as_ge-1.webp",
+        "previews/ikhtibarat_fasl2_3as_ge-2.webp"
        ]
       },
       {
        "name": "فروض الفصل الثالث",
        "desc": "15 فرضًا + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/furud_fasl3_3as_ge-1.jpg",
-        "previews/furud_fasl3_3as_ge-2.jpg"
+        "previews/furud_fasl3_3as_ge-1.webp",
+        "previews/furud_fasl3_3as_ge-2.webp"
        ]
       },
       {
        "name": "بكالوريا تجريبية (الفصل الثالث)",
        "desc": "20 موضوعًا للبكالوريا التجريبية + ملف الحلول المفصلة (PDF + Word)",
        "preview": [
-        "previews/ikhtibarat_fasl3_3as_ge-1.jpg",
-        "previews/ikhtibarat_fasl3_3as_ge-2.jpg"
+        "previews/ikhtibarat_fasl3_3as_ge-1.webp",
+        "previews/ikhtibarat_fasl3_3as_ge-2.webp"
        ]
       },
       {
        "name": "مذكرات الدروس",
        "desc": "8 مذكرات",
        "preview": [
-        "previews/modhakira_wahda8_3as_ge-1.jpg",
-        "previews/modhakira_wahda8_3as_ge-2.jpg"
+        "previews/modhakira_wahda8_3as_ge-1.webp",
+        "previews/modhakira_wahda8_3as_ge-2.webp"
        ]
       }
      ]
