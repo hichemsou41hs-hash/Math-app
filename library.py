@@ -17,7 +17,7 @@ MESSENGER = "https://m.me/102572536213973"   # page id given by the teacher (202
 FACEBOOK = "https://www.facebook.com/share/1CUVRHG69w/"   # order page given by the teacher (2026-12-05)
 INSTAGRAM_DM = "https://ig.me/m/prof_hicham_math"
 # WhatsApp (teacher 2026-12-05 «اضف واتساب»): international number without + or 0, e.g. "2136xxxxxxxx"; empty = button hidden
-WHATSAPP = ""
+WHATSAPP = "213699928024"
 
 CSS = """<style>
 .lib-head { direction: rtl; text-align: center; color: #FFD700; font-size: 24px; font-weight: bold; margin: 6px 0 2px 0; }
