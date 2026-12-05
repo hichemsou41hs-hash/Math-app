@@ -105,6 +105,8 @@ def _library():
             items = "".join(f"<li>{f['type']} <span>({f['pages']} صفحة)</span></li>" if f["pages"] > 10 else
                             f"<li>{f['type']} <span>({f['pages']} صفحات)</span></li>" for f in les["files"])
             st.markdown(f"<ul class='lib-files'>{items}</ul>", unsafe_allow_html=True)
+            if les.get("preview") and st.toggle("👁️ معاينة", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
+                _preview(les["preview"], les["name"])
 
     st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>🗂️ الفروض والاختبارات والسلاسل</h4>",
                 unsafe_allow_html=True)

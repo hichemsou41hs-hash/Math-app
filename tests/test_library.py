@@ -14,6 +14,11 @@ def test_catalog_previews_exist():
         assert len(lv["sample"]) == 2
         for s in lv["streams"]:
             assert s["lessons"] and s["packs"]
+            for les in s["lessons"]:      # every lesson has its own 2-page preview
+                assert len(les["preview"]) == 2
+                assert all(os.path.exists(os.path.join(lib, p)) for p in les["preview"])
+            plans = [pk for pk in s["packs"] if pk["name"] == "مذكرات الدروس"]
+            assert not plans or "wahda10" not in plans[0]["preview"][0]   # plans preview: never space geometry
             for pk in s["packs"]:
                 assert len(pk["preview"]) == 2
                 assert all(os.path.exists(os.path.join(lib, p)) for p in pk["preview"])
