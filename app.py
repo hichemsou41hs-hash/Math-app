@@ -1539,6 +1539,73 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
 
         deriv_steps_detailed = build_derivative_steps()
 
+        def build_abs_pieces():
+            """|u| functions: f(x) without absolute values on each interval, f'(x) on each open interval,
+            and the left/right derivative numbers at a corner where f is not differentiable."""
+            if not f_expr.has(sp.Abs) or f_expr.free_symbols - {x_sym}:
+                return None
+            corners = sorted({safe_float(c): c for c in abs_corner_syms if np.isfinite(safe_float(c))}.items())
+            if not corners or len(corners) > 4:
+                return None
+            try:
+                from sympy.calculus.util import continuous_domain
+                dom_f = continuous_domain(f_expr, x_sym, sp.S.Reals)
+            except Exception:
+                dom_f = sp.S.Reals
+            def _nice(e):   # rational: expanded numerator over factored denominator, as written in class
+                try:
+                    if e.is_rational_function(x_sym):
+                        n_e, d_e = sp.fraction(sp.cancel(sp.together(e)))
+                        if d_e.has(x_sym):
+                            return sp.Mul(sp.expand(n_e), sp.Pow(sp.factor(d_e), -1, evaluate=False), evaluate=False)
+                        return sp.expand(e)
+                except Exception:
+                    pass
+                return sp.simplify(e)
+            cs = [c for _, c in corners]
+            cf = [v for v, _ in corners]
+            bounds = [(-sp.oo, -np.inf)] + list(zip(cs, cf)) + [(sp.oo, np.inf)]
+            f_lines, df_lines, notes, piece_df = [], [], [], []
+            for k in range(len(bounds) - 1):
+                (a_s, a_f), (b_s, b_f) = bounds[k], bounds[k + 1]
+                t = (b_f - 1.0) if not np.isfinite(a_f) else ((a_f + 1.0) if not np.isfinite(b_f) else (a_f + b_f) / 2.0)
+                def _drop_abs(u, t=t):
+                    v_u = safe_float(u.subs(x_sym, t))
+                    return u if v_u >= 0 else -u
+                g_k = _nice(f_expr.replace(sp.Abs, _drop_abs))
+                if g_k.has(sp.Abs):
+                    return None
+                dg_k = _nice(sp.diff(g_k, x_sym))
+                piece_df.append(dg_k)
+                last = (k == len(bounds) - 2)
+                i_f = sp.Interval(a_s, b_s, left_open=True, right_open=last).intersect(dom_f)
+                i_d = sp.Interval(a_s, b_s, left_open=True, right_open=True).intersect(dom_f)
+                if i_f.is_empty:
+                    continue
+                f_lines.append(fr"f(x) = {sanitize_latex(g_k)} \quad , \quad x \in {interval_latex_dz(i_f)}")
+                if not i_d.is_empty:
+                    df_lines.append(fr"f'(x) = {sanitize_latex(dg_k)} \quad , \quad x \in {interval_latex_dz(i_d)}")
+            for k, c in enumerate(cs):
+                try:
+                    if not dom_f.contains(c) or not np.isfinite(safe_float(f_expr.subs(x_sym, c))):
+                        continue
+                    d_l = sp.simplify(sp.limit(piece_df[k], x_sym, c, '-'))
+                    d_r = sp.simplify(sp.limit(piece_df[k + 1], x_sym, c, '+'))
+                    if d_l.is_finite and d_r.is_finite and sp.simplify(d_l - d_r) != 0:
+                        cl = sanitize_latex(c)
+                        notes.append(fr"f'_g({cl}) = {sanitize_latex(d_l)} \neq f'_d({cl}) = {sanitize_latex(d_r)}")
+                except Exception:
+                    continue
+            if len(f_lines) < 2:
+                return None
+            unary = lambda ln: re.sub(r'([\]\[;])(-[^;\]\[]+)', r'\1{\2}', ln)   # ]{-\infty};{-1}] : unary minus, no binary spacing
+            return {'f_lines': [unary(l) for l in f_lines], 'df_lines': [unary(l) for l in df_lines], 'notes': notes}
+
+        try:
+            df_pieces = build_abs_pieces()
+        except Exception:
+            df_pieces = None
+
         pts_var_exact = [{'val': -np.inf, 'sym': -sp.oo, 'latex_x': r"-\infty", 'type': 'inf'}]
         for r in candidate_v_asymptotes:
             fl_r = safe_float(r)
@@ -2842,6 +2909,17 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 current_block = []
             current_block.append(('final_label', 'العبارة النهائية للمشتقة:', 0.60))
             current_block.append(('final_math', fr"f'(x) = {df_latex_str_safe}", 1.15))
+            if df_pieces:
+                b_img = render_rows_chunk_to_bytes(current_block)
+                if b_img:
+                    chunks_bytes.append(b_img)
+                current_block = [('deriv_label', 'كتابة f(x) دون رمز القيمة المطلقة:', 0.55)]
+                current_block += [('deriv_math', ln, 0.80) for ln in df_pieces['f_lines']]
+                current_block.append(('final_label', 'كتابة المشتقة على مجالات:', 0.60))
+                current_block += [('final_math', ln, 0.95) for ln in df_pieces['df_lines']]
+                if df_pieces['notes']:
+                    current_block.append(('deriv_label', 'العددان المشتقان على اليسار وعلى اليمين مختلفان: f غير قابلة للاشتقاق عند هذه القيمة', 0.55))
+                    current_block += [('deriv_math', ln, 0.80) for ln in df_pieces['notes']]
             if current_block:
                 b_img = render_rows_chunk_to_bytes(current_block)
                 if b_img:
@@ -2910,7 +2988,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'm_critical_num': m_critical_num, 'final_table': final_table,
             'var_x_points': [p_v['val'] for p_v in pts_var_exact],
             'domain_latex_st': domain_latex_st, 'limits_data_detailed': limits_data_detailed,
-            'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe,
+            'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe, 'df_pieces': df_pieces,
             'var_table_bytes': var_table_bytes,
             'limits_chunks_bytes': limits_chunks_bytes,
             'deriv_chunks_bytes': deriv_chunks_bytes,
@@ -3464,6 +3542,18 @@ else:
                     st.latex(fr"\color{{#F1F5F9}}{{{m_str}}}")
             st.markdown("<div class='step-box-final'>العبارة النهائية للمشتقة:</div>", unsafe_allow_html=True)
             st.latex(fr"\color{{#4ADE80}}{{f'(x) = {cache['df_latex_str_safe']}}}")
+            if cache.get('df_pieces'):
+                pcs = cache['df_pieces']
+                st.markdown("<div class='step-box-deriv'>كتابة f(x) دون رمز القيمة المطلقة:</div>", unsafe_allow_html=True)
+                for ln in pcs['f_lines']:
+                    st.latex(fr"\color{{#F1F5F9}}{{{ln}}}")
+                st.markdown("<div class='step-box-final'>كتابة المشتقة على مجالات:</div>", unsafe_allow_html=True)
+                for ln in pcs['df_lines']:
+                    st.latex(fr"\color{{#4ADE80}}{{{ln}}}")
+                if pcs['notes']:
+                    st.markdown("<div class='step-box-deriv'>العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن f غير قابلة للاشتقاق عند هذه القيمة (نقطة زاوية):</div>", unsafe_allow_html=True)
+                    for ln in pcs['notes']:
+                        st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
         
             st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>3. جدول التغيرات:</h4>", unsafe_allow_html=True)
             if cache.get('var_table_bytes'):

@@ -177,3 +177,13 @@ def test_variation_table_of_constant_pieces(f, points):
     """No fake point (scan edge −30, plateau middle 0) in the variation table of a function constant on an interval."""
     xs = [v for v in ctx(f)["var_x_points"] if math.isfinite(v)]
     assert xs == points, xs
+
+
+def test_abs_derivative_written_on_intervals():
+    """|x+1|+x: f = -1 then 2x+1; f' = 0 then 2; f'_g(-1) = 0 ≠ f'_d(-1) = 2 (corner)."""
+    p = ctx("abs(x+1)+x")["df_pieces"]
+    assert p["f_lines"][0].startswith("f(x) = -1") and r"]{-\infty};{-1}]" in p["f_lines"][0]
+    assert p["f_lines"][1].startswith("f(x) = 2 x + 1")
+    assert p["df_lines"][0].startswith("f'(x) = 0") and p["df_lines"][1].startswith("f'(x) = 2")
+    assert p["notes"] == [r"f'_g(-1) = 0 \neq f'_d(-1) = 2"]
+    assert ctx("x*abs(x)")["df_pieces"]["notes"] == []   # differentiable at 0: no corner note
