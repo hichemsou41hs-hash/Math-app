@@ -1,0 +1,39 @@
+"""«مكتبة الأستاذ سوايسية هشام»: open it, browse every level/stream, open a preview, close it (Streamlit AppTest)."""
+import json
+import os
+
+from streamlit.testing.v1 import AppTest
+
+APP = os.path.join(os.path.dirname(__file__), "..", "app.py")
+CAT = json.load(open(os.path.join(os.path.dirname(__file__), "..", "library", "catalog.json"), encoding="utf-8"))
+
+
+def test_catalog_previews_exist():
+    lib = os.path.join(os.path.dirname(APP), "library")
+    for lv in CAT["levels"]:
+        assert len(lv["sample"]) == 2
+        for s in lv["streams"]:
+            assert s["lessons"] and s["packs"]
+            for pk in s["packs"]:
+                assert len(pk["preview"]) == 2
+                assert all(os.path.exists(os.path.join(lib, p)) for p in pk["preview"])
+
+
+def test_library_browse():
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    at.button(key="lib_open_btn").click().run()
+    for lv in CAT["levels"]:
+        at.button(key=f"lib_lv_{lv['id']}").click().run()
+        assert not at.exception, at.exception
+        if len(lv["streams"]) > 1:
+            for s in lv["streams"]:
+                at.radio(key=f"lib_st_{lv['id']}").set_value(s["id"]).run()
+                assert not at.exception, at.exception
+        tg = [t for t in at.toggle if t.key.startswith(f"lib_pv_{lv['id']}")]
+        tg[0].set_value(True).run()
+        assert not at.exception, at.exception
+        assert "أريد شراء ملفات " + lv["name"] in at.code[0].value
+        assert not at.get("download_button")      # previews only, never a download
+    at.button(key="lib_close_btn").click().run()
+    assert any(b.key == "lib_open_btn" for b in at.button)
