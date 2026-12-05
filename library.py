@@ -13,7 +13,7 @@ import streamlit as st
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "library")
 # Messenger: m.me/<page username>; until the username is set, the Facebook page opens instead.
-MESSENGER = ""
+MESSENGER = "https://m.me/102572536213973"   # page id given by the teacher (2026-12-05)
 FACEBOOK = "https://www.facebook.com/share/1CUVRHG69w/"   # order page given by the teacher (2026-12-05)
 INSTAGRAM_DM = "https://ig.me/m/prof_hicham_math"
 
