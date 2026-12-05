@@ -756,8 +756,8 @@ def safe_solve_real(expr, x_sym, scan_limit=30.0):
             if np.isfinite(ys[i]) and np.isfinite(ys[i+1]):
                 if abs(ys[i]) < 1e-9:
                     if i == 0:
-                        if ys[i] != 0:
-                            continue
+                        if ys[i] != 0 or abs(ys[i+1]) < 1e-9:
+                            continue   # the scan edge inside an interval where the expression is 0 is not a root
                     elif not (abs(ys[i]) <= abs(ys[i+1]) and abs(ys[i]) <= abs(ys[i-1])):
                         continue
                     if 0 < i and abs(ys[i-1]) < 1e-9 and abs(ys[i+1]) < 1e-9:
@@ -1539,6 +1539,73 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
 
         deriv_steps_detailed = build_derivative_steps()
 
+        def build_abs_pieces():
+            """|u| functions: f(x) without absolute values on each interval, f'(x) on each open interval,
+            and the left/right derivative numbers at a corner where f is not differentiable."""
+            if not f_expr.has(sp.Abs) or f_expr.free_symbols - {x_sym}:
+                return None
+            corners = sorted({safe_float(c): c for c in abs_corner_syms if np.isfinite(safe_float(c))}.items())
+            if not corners or len(corners) > 4:
+                return None
+            try:
+                from sympy.calculus.util import continuous_domain
+                dom_f = continuous_domain(f_expr, x_sym, sp.S.Reals)
+            except Exception:
+                dom_f = sp.S.Reals
+            def _nice(e):   # rational: expanded numerator over factored denominator, as written in class
+                try:
+                    if e.is_rational_function(x_sym):
+                        n_e, d_e = sp.fraction(sp.cancel(sp.together(e)))
+                        if d_e.has(x_sym):
+                            return sp.Mul(sp.expand(n_e), sp.Pow(sp.factor(d_e), -1, evaluate=False), evaluate=False)
+                        return sp.expand(e)
+                except Exception:
+                    pass
+                return sp.simplify(e)
+            cs = [c for _, c in corners]
+            cf = [v for v, _ in corners]
+            bounds = [(-sp.oo, -np.inf)] + list(zip(cs, cf)) + [(sp.oo, np.inf)]
+            f_lines, df_lines, notes, piece_df = [], [], [], []
+            for k in range(len(bounds) - 1):
+                (a_s, a_f), (b_s, b_f) = bounds[k], bounds[k + 1]
+                t = (b_f - 1.0) if not np.isfinite(a_f) else ((a_f + 1.0) if not np.isfinite(b_f) else (a_f + b_f) / 2.0)
+                def _drop_abs(u, t=t):
+                    v_u = safe_float(u.subs(x_sym, t))
+                    return u if v_u >= 0 else -u
+                g_k = _nice(f_expr.replace(sp.Abs, _drop_abs))
+                if g_k.has(sp.Abs):
+                    return None
+                dg_k = _nice(sp.diff(g_k, x_sym))
+                piece_df.append(dg_k)
+                last = (k == len(bounds) - 2)
+                i_f = sp.Interval(a_s, b_s, left_open=True, right_open=last).intersect(dom_f)
+                i_d = sp.Interval(a_s, b_s, left_open=True, right_open=True).intersect(dom_f)
+                if i_f.is_empty:
+                    continue
+                f_lines.append(fr"f(x) = {sanitize_latex(g_k)} \quad , \quad x \in {interval_latex_dz(i_f)}")
+                if not i_d.is_empty:
+                    df_lines.append(fr"f'(x) = {sanitize_latex(dg_k)} \quad , \quad x \in {interval_latex_dz(i_d)}")
+            for k, c in enumerate(cs):
+                try:
+                    if not dom_f.contains(c) or not np.isfinite(safe_float(f_expr.subs(x_sym, c))):
+                        continue
+                    d_l = sp.simplify(sp.limit(piece_df[k], x_sym, c, '-'))
+                    d_r = sp.simplify(sp.limit(piece_df[k + 1], x_sym, c, '+'))
+                    if d_l.is_finite and d_r.is_finite and sp.simplify(d_l - d_r) != 0:
+                        cl = sanitize_latex(c)
+                        notes.append(fr"f'_g({cl}) = {sanitize_latex(d_l)} \neq f'_d({cl}) = {sanitize_latex(d_r)}")
+                except Exception:
+                    continue
+            if len(f_lines) < 2:
+                return None
+            unary = lambda ln: re.sub(r'([\]\[;])(-[^;\]\[]+)', r'\1{\2}', ln)   # ]{-\infty};{-1}] : unary minus, no binary spacing
+            return {'f_lines': [unary(l) for l in f_lines], 'df_lines': [unary(l) for l in df_lines], 'notes': notes}
+
+        try:
+            df_pieces = build_abs_pieces()
+        except Exception:
+            df_pieces = None
+
         pts_var_exact = [{'val': -np.inf, 'sym': -sp.oo, 'latex_x': r"-\infty", 'type': 'inf'}]
         for r in candidate_v_asymptotes:
             fl_r = safe_float(r)
@@ -1572,6 +1639,13 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     nx = float(seg_x[p_idx])
                     if is_periodic_f and abs(nx) > 6.5:
                         continue
+                    try:   # middle of a plateau (f constant around nx): not an extremum point of the table
+                        with np.errstate(all='ignore'):
+                            f_c3 = [float(f_func(nx + d)) for d in (-0.05, 0.0, 0.05)]
+                        if all(np.isfinite(f_c3)) and max(f_c3) - min(f_c3) < 1e-9 * (1 + abs(f_c3[1])):
+                            continue
+                    except Exception:
+                        pass
                     if not any(abs(p['val'] - nx) < 0.1 for p in pts_var_exact):
                         try:
                             sym_nx = sp.Float(round(nx, 2))
@@ -2630,7 +2704,14 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 left, right = pts_var_exact[i]['val'], pts_var_exact[i+1]['val']
                 mid = 0 if (left == -np.inf and right == np.inf) else (right - 1 if left == -np.inf else (left + 1 if right == np.inf else (left + right) / 2.0))
                 try:
-                    signs.append(None if not np.isfinite(float(f_func(mid))) else ("+" if f_func(mid + 1e-5) > f_func(mid) else "-"))
+                    f_m0, f_m1 = float(f_func(mid)), float(f_func(mid + 1e-5))
+                    f_m2 = float(f_func(mid - 1e-5))
+                    if not np.isfinite(f_m0):
+                        signs.append(None)
+                    elif abs(f_m1 - f_m0) < 1e-12 * (1 + abs(f_m0)) and abs(f_m2 - f_m0) < 1e-12 * (1 + abs(f_m0)):
+                        signs.append("0")   # f constant on this interval: f'(x) = 0, horizontal arrow
+                    else:
+                        signs.append("+" if f_m1 > f_m0 else "-")
                 except Exception:
                     signs.append(None)
                     
@@ -2655,7 +2736,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     if not valid_intervals[i]:
                         ax_v.add_patch(plt.Rectangle((xc_line, 0), seg_w_v, 5, facecolor='#CBD5E1', alpha=0.6))
                     else:
-                        ax_v.text(x_ic, 4.4, f"${signs[i]}$", ha='center', va='center', fontsize=22, color='#9B2226' if signs[i]=='-' else '#1B6B3A', fontweight='bold')
+                        ax_v.text(x_ic, 4.4, f"${signs[i]}$", ha='center', va='center', fontsize=22, color='#9B2226' if signs[i]=='-' else ('#1F2937' if signs[i]=='0' else '#1B6B3A'), fontweight='bold')
                 if p['type'] == 'inf':
                     try:
                         lim = cached_limit(f_expr, p['sym'])
@@ -2705,8 +2786,14 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 s_info, e_info = right_node.get(idx_v), left_node.get(j_end + 1)
                 xs_n = s_info[0] if s_info else get_v_label_x(idx_v)
                 xe_n = e_info[0] if e_info else get_v_label_x(j_end + 1)
-                ys_n = 0.65 if sgn_chain == '+' else 3.15
-                ye_n = 3.15 if sgn_chain == '+' else 0.65
+                if sgn_chain == '0':   # constant piece: horizontal arrow at the level of its neighbours' common value
+                    nxt = next((sg for sg in signs[j_end + 1:] if sg), None)
+                    prv = next((sg for sg in reversed(signs[:idx_v]) if sg), None)
+                    lvl = 0.65 if (nxt == '+' or prv == '-') else (3.15 if (nxt == '-' or prv == '+') else 1.9)
+                    ys_n = ye_n = lvl
+                else:
+                    ys_n = 0.65 if sgn_chain == '+' else 3.15
+                    ye_n = 3.15 if sgn_chain == '+' else 0.65
                 if s_info:
                     ax_v.text(xs_n, ys_n, f"${s_info[1]}$", ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', zorder=5)
                 if e_info:
@@ -2822,6 +2909,17 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 current_block = []
             current_block.append(('final_label', 'العبارة النهائية للمشتقة:', 0.60))
             current_block.append(('final_math', fr"f'(x) = {df_latex_str_safe}", 1.15))
+            if df_pieces:
+                b_img = render_rows_chunk_to_bytes(current_block)
+                if b_img:
+                    chunks_bytes.append(b_img)
+                current_block = [('deriv_label', 'كتابة f(x) دون رمز القيمة المطلقة:', 0.55)]
+                current_block += [('deriv_math', ln, 0.80) for ln in df_pieces['f_lines']]
+                current_block.append(('final_label', 'كتابة المشتقة على مجالات:', 0.60))
+                current_block += [('final_math', ln, 0.95) for ln in df_pieces['df_lines']]
+                if df_pieces['notes']:
+                    current_block.append(('deriv_label', 'العددان المشتقان على اليسار وعلى اليمين مختلفان: f غير قابلة للاشتقاق عند هذه القيمة', 0.55))
+                    current_block += [('deriv_math', ln, 0.80) for ln in df_pieces['notes']]
             if current_block:
                 b_img = render_rows_chunk_to_bytes(current_block)
                 if b_img:
@@ -2888,8 +2986,9 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'plot_x_bound': plot_x_bound, 'plot_y_min': plot_y_min, 'plot_y_max': plot_y_max,
             'unique_asymptotes': unique_asymptotes, 'holes': holes,
             'm_critical_num': m_critical_num, 'final_table': final_table,
+            'var_x_points': [p_v['val'] for p_v in pts_var_exact],
             'domain_latex_st': domain_latex_st, 'limits_data_detailed': limits_data_detailed,
-            'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe,
+            'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe, 'df_pieces': df_pieces,
             'var_table_bytes': var_table_bytes,
             'limits_chunks_bytes': limits_chunks_bytes,
             'deriv_chunks_bytes': deriv_chunks_bytes,
@@ -3443,6 +3542,18 @@ else:
                     st.latex(fr"\color{{#F1F5F9}}{{{m_str}}}")
             st.markdown("<div class='step-box-final'>العبارة النهائية للمشتقة:</div>", unsafe_allow_html=True)
             st.latex(fr"\color{{#4ADE80}}{{f'(x) = {cache['df_latex_str_safe']}}}")
+            if cache.get('df_pieces'):
+                pcs = cache['df_pieces']
+                st.markdown("<div class='step-box-deriv'>كتابة f(x) دون رمز القيمة المطلقة:</div>", unsafe_allow_html=True)
+                for ln in pcs['f_lines']:
+                    st.latex(fr"\color{{#F1F5F9}}{{{ln}}}")
+                st.markdown("<div class='step-box-final'>كتابة المشتقة على مجالات:</div>", unsafe_allow_html=True)
+                for ln in pcs['df_lines']:
+                    st.latex(fr"\color{{#4ADE80}}{{{ln}}}")
+                if pcs['notes']:
+                    st.markdown("<div class='step-box-deriv'>العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن f غير قابلة للاشتقاق عند هذه القيمة (نقطة زاوية):</div>", unsafe_allow_html=True)
+                    for ln in pcs['notes']:
+                        st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
         
             st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>3. جدول التغيرات:</h4>", unsafe_allow_html=True)
             if cache.get('var_table_bytes'):
