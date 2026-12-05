@@ -16,6 +16,8 @@ DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "library")
 MESSENGER = "https://m.me/102572536213973"   # page id given by the teacher (2026-12-05)
 FACEBOOK = "https://www.facebook.com/share/1CUVRHG69w/"   # order page given by the teacher (2026-12-05)
 INSTAGRAM_DM = "https://ig.me/m/prof_hicham_math"
+# WhatsApp (teacher 2026-12-05 «اضف واتساب»): international number without + or 0, e.g. "2136xxxxxxxx"; empty = button hidden
+WHATSAPP = ""
 
 CSS = """<style>
 .lib-head { direction: rtl; text-align: center; color: #FFD700; font-size: 24px; font-weight: bold; margin: 6px 0 2px 0; }
@@ -58,13 +60,15 @@ def _order(level, stream, cat):
     msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد شراء ملفات {lv_txt} "
            f"({level['price']} دج). كيف أدفع وأستلم الملفات؟")
     st.markdown("<div class='lib-card'>🛒 <b>طريقة الطلب:</b> انسخ الرسالة ثم أرسلها إلى الأستاذ في "
-                "<b>Messenger</b> أو <b>Instagram</b>، والأستاذ يرد عليك بنفسه ويرسل لك الملفات بعد الدفع.</div>",
+                "<b>Messenger</b> أو <b>Instagram</b>" + (" أو <b>WhatsApp</b>" if WHATSAPP else "") + "، والأستاذ يرد عليك بنفسه ويرسل لك الملفات بعد الدفع.</div>",
                 unsafe_allow_html=True)
     st.code(msg, language=None, wrap_lines=True)
     fb = (MESSENGER.rstrip("/") + "?text=" + urllib.parse.quote(msg)) if MESSENGER else FACEBOOK
-    c1, c2 = st.columns(2)
-    c1.link_button("💬 Messenger", fb, width="stretch")
-    c2.link_button("📷 Instagram", INSTAGRAM_DM, width="stretch")
+    cols = st.columns(3 if WHATSAPP else 2)
+    cols[0].link_button("💬 Messenger", fb, width="stretch")
+    cols[1].link_button("📷 Instagram", INSTAGRAM_DM, width="stretch")
+    if WHATSAPP:
+        cols[2].link_button("🟢 WhatsApp", f"https://wa.me/{WHATSAPP}?text=" + urllib.parse.quote(msg), width="stretch")
     st.markdown(f"<div class='lib-note'>كامل الملفات لكل المستويات: <b>{cat['prices']['all']} دج</b>.</div>",
                 unsafe_allow_html=True)
 
