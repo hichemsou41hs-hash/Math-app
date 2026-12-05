@@ -1,0 +1,4 @@
+[server]
+# Keep a user's session alive while the phone has the app in the background (default 120 s):
+# coming back reconnects to the same session instead of restarting the app (teacher 2026-12-05).
+disconnectedSessionTTL = 21600
