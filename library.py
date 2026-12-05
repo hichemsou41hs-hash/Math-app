@@ -5,6 +5,7 @@ Free preview = 2 page images with a burnt-in «معاينة» strip, NO download
 the teacher sends them himself after the order (Messenger / Instagram DM, no WhatsApp, no automated replies).
 Catalogue + previews are generated in math-docs by documents/tools/app_library.py.
 """
+import html
 import json
 import os
 import urllib.parse
@@ -31,8 +32,23 @@ CSS = """<style>
 .lib-files { direction: rtl; text-align: right; color: #E2E8F0; font-size: 15px; line-height: 2; margin: 0; padding-right: 18px; }
 .lib-files span { color: #94A3B8; }
 .lib-body div[data-testid="stExpander"] summary, div[data-testid="stExpander"] details summary { direction: rtl; text-align: right; }
+.lib-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 6px 0 10px 0; }
+.lib-btn { flex: 1 1 150px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 14px;
+           border-radius: 14px; color: #fff !important; text-decoration: none !important; font-size: 18px; font-weight: bold;
+           box-shadow: 0 3px 10px rgba(0,0,0,.35); }
+.lib-btn:hover { filter: brightness(1.1); }
 .lib-note { direction: rtl; text-align: right; color: #94A3B8; font-size: 14px; }
 </style>"""
+
+
+@st.cache_data
+def _icon(name):
+    """white brand logo (Simple Icons, CC0) as inline SVG"""
+    try:
+        with open(os.path.join(DIR, "icons", name + ".svg"), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
 
 
 @st.cache_data
@@ -64,11 +80,13 @@ def _order(level, stream, cat):
                 unsafe_allow_html=True)
     st.code(msg, language=None, wrap_lines=True)
     fb = (MESSENGER.rstrip("/") + "?text=" + urllib.parse.quote(msg)) if MESSENGER else FACEBOOK
-    cols = st.columns(3 if WHATSAPP else 2)
-    cols[0].link_button("💬 Messenger", fb, width="stretch")
-    cols[1].link_button("📷 Instagram", INSTAGRAM_DM, width="stretch")
+    btns = [("messenger", "Messenger", fb, "linear-gradient(135deg,#0099FF,#A033FF,#FF5280)")]
     if WHATSAPP:
-        cols[2].link_button("🟢 WhatsApp", f"https://wa.me/{WHATSAPP}?text=" + urllib.parse.quote(msg), width="stretch")
+        btns.append(("whatsapp", "WhatsApp", f"https://wa.me/{WHATSAPP}?text=" + urllib.parse.quote(msg), "#25D366"))
+    btns.append(("instagram", "Instagram", INSTAGRAM_DM, "linear-gradient(45deg,#F58529,#DD2A7B,#8134AF,#515BD4)"))
+    st.markdown("<div class='lib-btns'>" + "".join(
+        f"<a class='lib-btn' href='{html.escape(url, quote=True)}' target='_blank' rel='noopener' style='background:{bg}'>"
+        f"{_icon(ic)}<span>{name}</span></a>" for ic, name, url, bg in btns) + "</div>", unsafe_allow_html=True)
     st.markdown(f"<div class='lib-note'>كامل الملفات لكل المستويات: <b>{cat['prices']['all']} دج</b>.</div>",
                 unsafe_allow_html=True)
 
