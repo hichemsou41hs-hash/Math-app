@@ -189,12 +189,20 @@ st.markdown("""
     
     .footer-social { margin-top: 35px; padding: 15px; background-color: #1E293B; border: 1px solid #334155; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 15px; direction: rtl; }
     .footer-text { color: #FFD700 !important; font-size: 17px !important; font-weight: bold !important; margin: 0 !important; }
-    .social-links-group { display: flex; gap: 12px; direction: ltr; }
+    .social-links-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; direction: ltr; }
     .social-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 30px; color: white !important; text-decoration: none !important; font-weight: bold; font-size: 15px; transition: transform 0.2s, box-shadow 0.2s; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
     .social-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.4); color: white !important; }
     .fb-btn { background: #1877F2; border: 1px solid #3b82f6; }
     .ig-btn { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); border: 1px solid #ec4899; }
 
+    @media (max-width: 640px) {
+        .title-dis { font-size: 27px; }
+        .title-hes { font-size: 22px; }
+        .teacher-photo { width: 96px !important; height: 96px !important; }
+        .social-btn { padding: 8px 12px; font-size: 14px; }
+    }
+    .social-btn svg { width: 18px; height: 18px; fill: #fff; }
+    .wa-btn { background: #25D366; border: 1px solid #4ADE80; }
     .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0 6px 0; }
     @media (max-width: 640px) { .katex-display > .katex { font-size: 1.02em; } }
     .step-box-lim { text-align: right; direction: rtl; color: #94A3B8 !important; font-size: 15px !important; font-weight: 600 !important; margin-top: 5px; margin-bottom: -8px; }
@@ -254,7 +262,7 @@ if os.path.exists(_photo):
         _ph64 = base64.b64encode(_ph.read()).decode()
     st.markdown(
         "<div style='text-align:center; direction:rtl; margin:4px 0 22px 0;'>"
-        f"<img src='data:image/jpeg;base64,{_ph64}' alt='الأستاذ سوايسية هشام' style='width:120px; height:120px; "
+        f"<img class='teacher-photo' src='data:image/jpeg;base64,{_ph64}' alt='الأستاذ سوايسية هشام' style='width:120px; height:120px; "
         "border-radius:50%; object-fit:cover; border:3px solid #FFD700; box-shadow:0 0 18px rgba(255,215,0,0.35);'>"
         "<div class='title-hes' style='margin:8px 0 0 0;'>الأستاذ سوايسية هشام</div>"
         "<div style='color:#CBD5E1; font-size:16px;'>أستاذ الرياضيات — ولاية سوق أهراس</div></div>",
@@ -3462,14 +3470,11 @@ else:
             st.session_state.pdf_data = None
             st.error("⚠️ تعذّر تجهيز ملف PDF هذه المرة. أعد الضغط على «تجهيز ملف PDF».")
 
-st.markdown("""
-<div class='footer-social'>
-    <span class='footer-text'>رابط صفحتي في كل من الفايسبوك والانستغرام:</span>
-    <div class='social-links-group'>
-        <a href="https://www.facebook.com/share/1KHcAq6bVm/" target="_blank" class="social-btn fb-btn"><span>Facebook</span></a>
-        <a href="https://www.instagram.com/prof_hicham_math?stkn=dzh0OWgxZ2ltb3Uw" target="_blank" class="social-btn ig-btn"><span>Instagram</span></a>
-    </div>
-</div>
-""", unsafe_allow_html=True)
-# ==================== نهاية الجزء (4/4) ====================
+st.markdown(
+    "<div class='footer-social'><span class='footer-text'>تابعني وتواصل معي:</span><div class='social-links-group'>"
+    f"<a href='https://www.facebook.com/share/1KHcAq6bVm/' target='_blank' rel='noopener' class='social-btn fb-btn'>{library._icon('facebook')}<span>Facebook</span></a>"
+    f"<a href='https://www.instagram.com/prof_hicham_math' target='_blank' rel='noopener' class='social-btn ig-btn'>{library._icon('instagram')}<span>Instagram</span></a>"
+    + (f"<a href='https://wa.me/{library.WHATSAPP}' target='_blank' rel='noopener' class='social-btn wa-btn'>{library._icon('whatsapp')}<span>WhatsApp</span></a>"
+       if library.WHATSAPP else "")
+    + "</div></div>", unsafe_allow_html=True)
 # ==================== نهاية الجزء (4/4) ====================
