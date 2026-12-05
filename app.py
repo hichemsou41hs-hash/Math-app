@@ -248,7 +248,21 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.markdown("<div class='title-dis'>المناقشة البيانية ودراسة تغيرات دالة</div>", unsafe_allow_html=True)
-st.markdown("<div class='title-hes'>الأستاذ سوايسية هشام</div>", unsafe_allow_html=True)
+_photo = os.path.join(_APP_DIR, "teacher.jpg")   # teacher's photo (2026-12-05); without it: name only
+if os.path.exists(_photo):
+    with open(_photo, "rb") as _ph:
+        _ph64 = base64.b64encode(_ph.read()).decode()
+    st.markdown(
+        "<div style='text-align:center; direction:rtl; margin:4px 0 22px 0;'>"
+        f"<img src='data:image/jpeg;base64,{_ph64}' alt='الأستاذ سوايسية هشام' style='width:120px; height:120px; "
+        "border-radius:50%; object-fit:cover; border:3px solid #FFD700; box-shadow:0 0 18px rgba(255,215,0,0.35);'>"
+        "<div class='title-hes' style='margin:8px 0 0 0;'>الأستاذ سوايسية هشام</div>"
+        "<div style='color:#CBD5E1; font-size:16px;'>أستاذ الرياضيات — ولاية سوق أهراس</div></div>",
+        unsafe_allow_html=True)
+else:
+    st.markdown("<div class='title-hes' style='margin-bottom:4px;'>الأستاذ سوايسية هشام</div>"
+                "<div style='text-align:center; direction:rtl; color:#CBD5E1; font-size:16px; margin-bottom:22px;'>"
+                "أستاذ الرياضيات — ولاية سوق أهراس</div>", unsafe_allow_html=True)
 
 import library
 library.render()
