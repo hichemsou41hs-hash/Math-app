@@ -1,0 +1,81 @@
+/* Professional theme of the app (teacher 2026-12-07). Loaded by app.py after its base CSS. */
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&display=swap');
+:root { --bg0:#0B1622; --bg1:#132A40; --glass:rgba(17,35,54,.78); --line:rgba(143,214,232,.22); --cy:#8FD6E8; --cyB:#5CC8E6;
+        --gold:#E8B56A; --goldB:#F2C177; --ink:#E9F1F4; --mut:#9FB3C4; --ok:#4ADE80; --r:16px; }
+/* page */
+.stApp { background: radial-gradient(120% 70% at 50% 0%, #1C3352 0%, #12263A 45%, var(--bg0) 100%) fixed !important; color: var(--ink); }
+.stApp::before { content:''; position:fixed; inset:0; pointer-events:none; opacity:.55;
+  background-image: linear-gradient(rgba(143,214,232,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(143,214,232,.05) 1px, transparent 1px); background-size: 28px 28px; }
+header[data-testid="stHeader"], div[data-testid="stToolbar"], footer, #MainMenu { display:none !important; }
+.block-container { padding-top: 1.2rem !important; padding-bottom: 3rem !important; }
+.stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li, .stApp td, .stApp th, .stApp input, .title-dis, .title-hes, .lib-head, .lib-sub, .lib-card, .lib-price, .footer-text, .social-btn { font-family: 'Tajawal', sans-serif !important; }
+.katex, .katex * { font-family: KaTeX_Main, 'Times New Roman', serif !important; }
+
+/* hero */
+.title-dis { font-family:'Tajawal'; font-weight:900 !important; font-size:30px !important; line-height:1.25; padding-top:6px;
+  background: linear-gradient(180deg, #FFE2A8, var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent !important; }
+div:has(> img.teacher-photo) { background: var(--glass); border:1px solid var(--line); border-radius: 22px; padding: 18px 12px 16px !important;
+  margin: 10px 0 18px 0 !important; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05); position:relative; }
+img.teacher-photo { border: 3px solid var(--gold) !important; box-shadow: 0 0 0 6px rgba(232,181,106,.15), 0 0 28px rgba(232,181,106,.35) !important; }
+.title-hes { font-weight:800 !important; font-size:22px !important; color: var(--ink) !important; }
+
+/* cards (expanders) */
+div[data-testid="stExpander"] { border:0 !important; }
+div[data-testid="stExpander"] details { background: var(--glass) !important; border:1px solid var(--line) !important; border-radius: var(--r) !important;
+  box-shadow: 0 6px 18px rgba(0,0,0,.28); overflow:hidden; }
+div[data-testid="stExpander"] details summary, div[data-testid="stExpander"] details[open] summary { background: transparent !important; border-radius:0 !important;
+  padding: 14px 16px !important; border-bottom: 1px solid transparent; }
+div[data-testid="stExpander"] details[open] summary { border-bottom: 1px solid var(--line) !important; background: rgba(143,214,232,.06) !important; }
+div[data-testid="stExpander"] details summary p { font-weight:800 !important; font-size:16px !important; color: var(--ink) !important; }
+div[data-testid="stExpander"] details summary svg { color: var(--gold) !important; fill: var(--gold) !important; }
+
+/* section titles of the study */
+[data-testid="stMarkdownContainer"] h4 { color: var(--cy) !important; font-weight:800 !important; font-size:19px !important; border-right: 5px solid var(--gold) !important;
+  padding: 8px 14px 8px 8px !important; margin-top: 24px !important; background: linear-gradient(270deg, rgba(232,181,106,.20), rgba(17,35,54,.6) 80%) !important; border-radius: 10px; }
+h3[style*="#FFD700"] { color: var(--goldB) !important; font-weight:900 !important; }
+
+/* labels and inputs */
+label, div[data-testid="stRadio"] p, div[data-testid="stTextInput"] label p { color: var(--cy) !important; font-size:15px !important; font-weight:800 !important; }
+.stTextInput > div > div, div[data-baseweb="select"] > div, div[data-testid="stNumberInput"] > div > div { background: rgba(8,18,28,.75) !important;
+  border: 1px solid var(--line) !important; border-radius: 12px !important; }
+.stTextInput > div > div:focus-within { border-color: var(--cyB) !important; box-shadow: 0 0 0 3px rgba(92,200,230,.18) !important; }
+.stTextInput > div > div > input { background: transparent !important; border: 0 !important; color: var(--ink) !important; font-size: 17px !important; }
+
+/* buttons */
+button[kind="primary"] { background: linear-gradient(135deg, #F2C177, #D99A45) !important; box-shadow: 0 6px 18px rgba(232,181,106,.35) !important;
+  border-radius: 14px !important; height: 52px !important; }
+button[kind="primary"] p { color: #0B1622 !important; font-weight: 900 !important; font-size: 18px !important; }
+button[kind="primary"]:active { transform: translateY(2px) !important; box-shadow: 0 2px 8px rgba(232,181,106,.3) !important; }
+div[data-testid="stButton"]:not(.st-key-lib_open_btn *) button[kind="secondary"], .stButton:not(.st-key-lib_open_btn) button[kind="secondary"] { background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.45) !important;
+  border-radius: 12px !important; min-height: 44px; transition: all .15s; }
+div[data-testid="stButton"] button[kind="secondary"]:hover { border-color: var(--cyB) !important; box-shadow: 0 0 14px rgba(92,200,230,.25); }
+div[data-testid="stButton"] button[kind="secondary"] p { color: var(--ink) !important; font-weight: 800 !important; }
+div[data-testid="stDownloadButton"] button { background: linear-gradient(135deg,#34D399,#16A34A) !important; border-radius: 14px !important; min-height: 50px; }
+
+/* alerts = dark glass notes instead of pale boxes */
+div[data-testid="stAlert"] { background: transparent !important; }
+div[data-testid="stAlert"] > div { background: rgba(8,18,28,.7) !important; border: 1px solid var(--line) !important; border-right: 4px solid var(--cyB) !important;
+  border-radius: 12px !important; color: var(--ink) !important; }
+div[data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) > div { border-right-color: var(--ok) !important; background: rgba(10,40,28,.65) !important; }
+div[data-testid="stAlert"] p, div[data-testid="stAlert"] span:not(.katex *) { color: var(--ink) !important; font-size: 15.5px !important; }
+div[data-testid="stAlertContentSuccess"] p { color: #D1FAE5 !important; }
+
+/* tables */
+[data-testid="stMarkdownContainer"] table { border-collapse: separate !important; border-spacing:0 !important; border: 1px solid var(--line) !important;
+  border-radius: 14px !important; overflow: hidden; background: rgba(8,18,28,.55); }
+[data-testid="stMarkdownContainer"] th { background: rgba(232,181,106,.14) !important; color: var(--goldB) !important; font-size: 16px !important;
+  font-weight: 900 !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; }
+[data-testid="stMarkdownContainer"] td { border: 0 !important; border-bottom: 1px solid rgba(143,214,232,.10) !important; font-size: 16px !important; }
+[data-testid="stMarkdownContainer"] tr:nth-child(even) td { background: rgba(143,214,232,.04); }
+
+/* figures (graphs, tables drawn as images) */
+div[data-testid="stImage"] img, div[data-testid="stImageContainer"] img { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+/* slider */
+div[data-testid="stSlider"] div[role="slider"] { background: var(--gold) !important; box-shadow: 0 0 0 5px rgba(232,181,106,.2) !important; }
+
+/* footer */
+.footer-social { background: var(--glass) !important; border: 1px solid var(--line) !important; border-radius: 20px !important; }
+.footer-text { color: var(--goldB) !important; }
+
+.stApp div.st-key-lib_open_btn button[kind="secondary"], .stApp div.st-key-lib_open_btn button[kind] { background: linear-gradient(135deg,#B8860B,#FFD700,#B8860B) !important; border: 0 !important; }
+div.st-key-lib_open_btn button p { color: #0F172A !important; }

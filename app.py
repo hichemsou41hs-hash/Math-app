@@ -255,6 +255,12 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
+# professional theme (teacher 2026-12-07): glass cards, Tajawal, gold/cyan HUD palette; delete this block to go back
+_theme = os.path.join(_APP_DIR, "pro_theme.css")
+if os.path.exists(_theme):
+    with open(_theme, encoding="utf-8") as _tf:
+        st.markdown("<style>" + _tf.read() + "</style>", unsafe_allow_html=True)
+
 st.markdown("<div class='title-dis'>المناقشة البيانية ودراسة تغيرات دالة</div>", unsafe_allow_html=True)
 _photo = os.path.join(_APP_DIR, "teacher.jpg")   # teacher's photo (2026-12-05); without it: name only
 if os.path.exists(_photo):
