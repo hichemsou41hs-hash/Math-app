@@ -1037,6 +1037,7 @@ def get_sol_color_pdf(sol_text):
         return "#9B2226"
     return "#1F3A5F"
 
+GREEK_U = {r'\alpha': 'α', r'\beta': 'β', r'\gamma': 'γ', r'\delta': 'δ'}
 AR_COUNT = {3: 'ثلاثة', 4: 'أربعة', 5: 'خمسة', 6: 'ستة', 7: 'سبعة', 8: 'ثمانية'}
 
 def split_sol_condition(sol_text):
@@ -1680,6 +1681,80 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 if not np.isfinite(df_val) or abs(df_p) > 20 or abs(df_m) > 20 or diff_lr > 0.05:
                     p['type'] = 'corner'
 
+        # Bac method for a root of f'(x) = 0 with no exact form: name it α (β, γ), bound it to 10^-2
+        # by the intermediate value theorem, and write f(α) without ln / exp using f'(α) = 0.
+        alpha_info = []
+        try:
+            a_names = [r'\alpha', r'\beta', r'\gamma', r'\delta']
+            a_syms = [sp.Symbol('alpha'), sp.Symbol('beta'), sp.Symbol('gamma'), sp.Symbol('delta')]
+            for p in pts_var_exact:
+                if p['type'] != 'extrema' or not np.isfinite(p['val']) or len(alpha_info) >= 4:
+                    continue
+                try:
+                    d_at = sp.N(df_clean.subs(x_sym, p['sym']), 30)
+                    if d_at.is_number and abs(complex(d_at)) < 1e-20:
+                        continue   # exact root (1, e, ln 2, ...): keep it
+                except Exception:
+                    pass
+                try:
+                    r_a = float(sp.nsolve(df_clean, x_sym, p['val'], prec=25))
+                except Exception:
+                    a_b, b_b = p['val'] - 0.02, p['val'] + 0.02
+                    fa_b = float(df_func_test(a_b))
+                    for _ in range(60):
+                        m_b = (a_b + b_b) / 2
+                        if fa_b * float(df_func_test(m_b)) <= 0:
+                            b_b = m_b
+                        else:
+                            a_b, fa_b = m_b, float(df_func_test(m_b))
+                    r_a = (a_b + b_b) / 2
+                if not np.isfinite(r_a) or abs(r_a - p['val']) > 0.05:
+                    continue
+                lo_a = np.floor(r_a * 100) / 100
+                hi_a = lo_a + 0.01
+                with np.errstate(all='ignore'):
+                    d_lo, d_hi = float(df_func_test(lo_a)), float(df_func_test(hi_a))
+                if not (np.isfinite(d_lo) and np.isfinite(d_hi) and d_lo * d_hi < 0):
+                    continue
+                k_a = len(alpha_info)
+                nm, a_s = a_names[k_a], a_syms[k_a]
+                p['val'], p['sym'], p['latex_x'], p['alpha'] = r_a, sp.Float(r_a, 20), nm, nm
+                f_a_val = float(sp.N(f_expr.subs(x_sym, sp.Float(r_a, 25))))
+                rel_line, fa_line = None, None
+                for T in sorted([t for t in df_clean.atoms(sp.log, sp.exp) if t.has(x_sym)], key=sp.default_sort_key):
+                    T_d = sp.Dummy('T')
+                    dT, fT = df_clean.subs(T, T_d), f_expr.subs(T, T_d)
+                    if any(t.has(x_sym) for t in dT.atoms(sp.log, sp.exp)) or any(t.has(x_sym) for t in fT.atoms(sp.log, sp.exp)):
+                        continue
+                    sols = sp.solve(dT, T_d)
+                    if len(sols) != 1:
+                        continue
+                    f_sub = sp.simplify(sp.together(fT.subs(T_d, sols[0])))
+                    if f_sub.has(sp.log, sp.exp):
+                        continue
+                    rel_line = fr"{sanitize_latex(T.subs(x_sym, a_s))} = {sanitize_latex(sp.simplify(sols[0]).subs(x_sym, a_s))}"
+                    fa_line = fr"f({nm}) = {sanitize_latex(f_sub.subs(x_sym, a_s))} \approx {f_a_val:.2f}"
+                    break
+                alpha_info.append({'name': nm, 'val': r_a, 'lo': lo_a, 'hi': hi_a, 'd_lo': d_lo, 'd_hi': d_hi,
+                                   'f_val': f_a_val, 'rel': rel_line,
+                                   'fa': fa_line or fr"f({nm}) \approx {f_a_val:.2f}"})
+        except Exception:
+            alpha_info = []
+        alpha_notes = []
+        for a_i in alpha_info:
+            fmt = lambda v: f"{v:.2f}".replace('-', '{-}')
+            dec = lambda v: np.format_float_positional(v, precision=2, fractional=False, trim='-').replace('-', '{-}')
+            sg = lambda v: '< 0' if v < 0 else '> 0'
+            lines = [fr"f'({fmt(a_i['lo'])}) \approx {dec(a_i['d_lo'])} {sg(a_i['d_lo'])} \quad ; \quad f'({fmt(a_i['hi'])}) \approx {dec(a_i['d_hi'])} {sg(a_i['d_hi'])}",
+                     fr"{fmt(a_i['lo'])} < {a_i['name']} < {fmt(a_i['hi'])}"]
+            alpha_notes.append({'label': "حسب مبرهنة القيم المتوسطة، المشتقة تنعدم عند عدد نرمز له " + GREEK_U[a_i['name']] + " حيث:",
+                                'lines': lines})
+            if a_i['rel']:
+                alpha_notes.append({'label': "المشتقة تنعدم عند " + GREEK_U[a_i['name']] + " ومنه:",
+                                    'lines': [a_i['rel'], a_i['fa']]})
+            else:
+                alpha_notes.append({'label': "القيمة الحدية:", 'lines': [a_i['fa']]})
+
         valid_intervals = []
         for i in range(len(pts_var_exact) - 1):
             left, right = pts_var_exact[i]['val'], pts_var_exact[i+1]['val']
@@ -1855,7 +1930,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             if sym_val is not None:
                 try:
                     sym_val = elim_hyperbolic(sp.simplify(sym_val))
-                    if not any(bad in str(sym_val) for bad in ["LambertW", "RootOf", "Integral", "zoo", "I", "sinh", "cosh"]):
+                    if not sym_val.has(sp.Float) and not any(bad in str(sym_val) for bad in ["LambertW", "RootOf", "Integral", "zoo", "I", "sinh", "cosh"]):
                         l_str = sanitize_latex(sym_val)
                         if len(l_str) < 30:
                             return l_str
@@ -2220,6 +2295,9 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             except Exception:
                 pass
 
+        if m_equals_f and alpha_info:   # use the exact root α of f'(x) = 0, not the rounded abscissa of the scan
+            for a_i in alpha_info:
+                x_split_syms = [xs for xs in x_split_syms if abs(safe_float(xs) - a_i['val']) > 0.02] + [sp.Float(a_i['val'], 20)]
         unique_x_splits = [{'val': -np.inf, 'sym': -sp.oo}]
         for r_s in x_split_syms:
             fl = safe_float(r_s)
@@ -2402,6 +2480,10 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         plot_y_max = float(min(45.0, max(8.0, np.ceil(max_ky + 6.0))))
 
         def get_exact_m(val_float):
+            if m_equals_f:
+                for a_i in alpha_info:
+                    if abs(a_i['f_val'] - val_float) < 1e-5:
+                        return f"f({a_i['name']})"
             for sm in sym_m_critical:
                 try:
                     sm_fl = safe_float(sm)
@@ -2668,7 +2750,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             if L == float('-inf') and H == float('inf'):
                 m_latex = r"m \in \mathbb{R}"
             elif L == H:
-                m_latex = fr"m = {L_latex}"
+                m_latex = fr"m = {L_latex}" + (fr" \approx {L:.2f}" if L_latex.startswith("f(\\") else "")
             else:
                 l_br = "[" if (it['l_closed'] and L != float('-inf')) else "]"
                 r_br = "]" if (it['r_closed'] and H != float('inf')) else "["
@@ -2770,7 +2852,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                         if sym_y is None:
                             sym_y = elim_hyperbolic(sp.simplify(f_expr.subs(x_sym, p['sym'])))
                         val_y = safe_float(sym_y)
-                        lbl_y = exactify_value(val_y, sym_y)
+                        lbl_y = f"f({p['alpha']})" if p.get('alpha') else exactify_value(val_y, sym_y)
                         x_pos_n = xc_lbl if (i == 0 or i == N - 1) else xc_line
                         left_node[i] = (x_pos_n, lbl_y)
                         right_node[i] = (x_pos_n, lbl_y)
@@ -2915,6 +2997,9 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 current_block = []
             current_block.append(('final_label', 'العبارة النهائية للمشتقة:', 0.60))
             current_block.append(('final_math', fr"f'(x) = {df_latex_str_safe}", 1.15))
+            for a_n in alpha_notes:
+                current_block.append(('deriv_label', a_n['label'], 0.55))
+                current_block += [('final_math', ln, 0.95) for ln in a_n['lines']]
             if df_pieces:
                 b_img = render_rows_chunk_to_bytes(current_block)
                 if b_img:
@@ -2994,7 +3079,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'm_critical_num': m_critical_num, 'final_table': final_table,
             'var_x_points': [p_v['val'] for p_v in pts_var_exact],
             'domain_latex_st': domain_latex_st, 'limits_data_detailed': limits_data_detailed,
-            'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe, 'df_pieces': df_pieces,
+            'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe, 'df_pieces': df_pieces, 'alpha_notes': alpha_notes,
             'var_table_bytes': var_table_bytes,
             'limits_chunks_bytes': limits_chunks_bytes,
             'deriv_chunks_bytes': deriv_chunks_bytes,
@@ -3548,6 +3633,10 @@ else:
                     st.latex(fr"\color{{#F1F5F9}}{{{m_str}}}")
             st.markdown("<div class='step-box-final'>العبارة النهائية للمشتقة:</div>", unsafe_allow_html=True)
             st.latex(fr"\color{{#4ADE80}}{{f'(x) = {cache['df_latex_str_safe']}}}")
+            for a_n in cache.get('alpha_notes', []):
+                st.markdown(f"<div class='step-box-deriv'>{a_n['label']}</div>", unsafe_allow_html=True)
+                for ln in a_n['lines']:
+                    st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
             if cache.get('df_pieces'):
                 pcs = cache['df_pieces']
                 st.markdown("<div class='step-box-deriv'>كتابة f(x) دون رمز القيمة المطلقة:</div>", unsafe_allow_html=True)
