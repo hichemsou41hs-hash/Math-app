@@ -3563,6 +3563,7 @@ else:
         
             st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>3. جدول التغيرات:</h4>", unsafe_allow_html=True)
             if cache.get('var_table_bytes'):
+                st.markdown("<span class='vt-mark'></span>", unsafe_allow_html=True)   # next image = a table: shown dark (CSS), PDF keeps white
                 st.image(cache['var_table_bytes'], width='stretch')
 
             if cache.get('rel_pos_tables_info'):
@@ -3581,6 +3582,7 @@ else:
                     st.markdown("<div class='step-box-deriv'>ندرس إشارة الفرق بين عبارة الدالة ومعادلة المستقيم المقارب المائل:</div>", unsafe_allow_html=True)
                     st.latex(fr"\color{{#F1F5F9}}{{f(x) - y = {od['rem_lat']}}}")
                     if od.get('rel_pos_bytes'):
+                        st.markdown("<span class='vt-mark'></span>", unsafe_allow_html=True)   # next image = a table: shown dark (CSS), PDF keeps white
                         st.image(od['rel_pos_bytes'], width='stretch')
 
     @st.cache_data(show_spinner=False, max_entries=60)

@@ -6,34 +6,37 @@
 <!-- MathLive: maths editor with real fractions/roots and a virtual maths keyboard (MIT licence) -->
 <script src="https://cdn.jsdelivr.net/npm/mathlive@0.103.0/dist/mathlive.min.js"></script>
 <style>
-  html, body { margin: 0; background: transparent; font-family: "Segoe UI", Roboto, sans-serif; }
-  .screen { background: #FFFFFF; border: 2px solid #6557D2; border-radius: 14px; margin: 4px 6px 8px 6px; padding: 4px 10px;
-            display: flex; align-items: center; gap: 8px; direction: ltr; }
-  .screen.active { box-shadow: 0 0 0 3px rgba(101,87,210,.25); }
-  .screen.small { border-color: #A9A3E6; }
-  .lbl { font: italic 24px "Times New Roman", serif; color: #1E1B4B; white-space: nowrap; }
-  math-field { flex: 1; min-width: 0; font-size: 30px; border: none; outline: none; background: transparent; color: #0F172A;
-               --caret-color: #6557D2; --selection-background-color: #E4E0FB; --contains-highlight-background-color: #F3F1FD; }
+  /* dark HUD keyboard (teacher 2026-12-07), same palette as pro_theme.css */
+  html, body { margin: 0; background: transparent; font-family: "Tajawal", "Segoe UI", Roboto, sans-serif; }
+  .screen { background: rgba(8,18,28,.88); border: 1.5px solid rgba(143,214,232,.35); border-radius: 14px; margin: 4px 6px 8px 6px; padding: 4px 10px;
+            display: flex; align-items: center; gap: 8px; direction: ltr; transition: border-color .15s, box-shadow .15s; }
+  .screen.active { border-color: #5CC8E6; box-shadow: 0 0 0 3px rgba(92,200,230,.18), 0 0 18px rgba(92,200,230,.15); }
+  .screen.small { border-color: rgba(143,214,232,.25); }
+  .lbl { font: italic 24px "Times New Roman", serif; color: #E8B56A; white-space: nowrap; }
+  math-field { flex: 1; min-width: 0; font-size: 30px; border: none; outline: none; background: transparent; color: #E9F1F4;
+               --caret-color: #F2C177; --selection-background-color: rgba(92,200,230,.30); --contains-highlight-background-color: rgba(143,214,232,.08);
+               --placeholder-color: #8FD6E8; --primary-color: #5CC8E6; }
   math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
   .screen.small math-field { font-size: 22px; }
   .bar { display: flex; gap: 8px; margin: 0 6px 8px 6px; direction: rtl; }
-  .bar button { height: 46px; border: none; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
-  #go { flex: 1; background: #6557D2; color: #FFFFFF; box-shadow: 0 2px 0 #3F33A0; }
-  #go:active { transform: translateY(2px); box-shadow: none; }
-  #clr { width: 92px; background: #5B6475; color: #FFFFFF; }
-  #kb { background: #E9ECF2; border-radius: 16px; margin: 0 6px 6px 6px; padding: 8px 6px 10px 6px; direction: ltr; }
-  .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
-  .tab { border: none; border-radius: 999px; padding: 6px 24px; font-weight: 700; font-size: 16px; background: #D7DCE6; color: #334155; }
-  .tab.on { background: #6557D2; color: #FFFFFF; }
+  .bar button { height: 48px; border: none; border-radius: 14px; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit; }
+  #go { flex: 1; background: linear-gradient(135deg, #F2C177, #D99A45); color: #0B1622; box-shadow: 0 6px 16px rgba(232,181,106,.30); }
+  #go:active { transform: translateY(2px); box-shadow: 0 2px 6px rgba(232,181,106,.25); }
+  #clr { width: 92px; background: rgba(8,18,28,.7); color: #E9F1F4; border: 1px solid rgba(143,214,232,.40) !important; }
+  #kb { background: rgba(17,35,54,.88); border: 1px solid rgba(143,214,232,.22); border-radius: 18px; margin: 0 6px 6px 6px; padding: 10px 6px 10px 6px; direction: ltr;
+        box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+  .tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
+  .tab { border: 1px solid rgba(143,214,232,.25); border-radius: 999px; padding: 6px 24px; font-weight: 800; font-size: 16px; background: rgba(143,214,232,.08); color: #9FB3C4; font-family: inherit; }
+  .tab.on { background: #E8B56A; color: #0B1622; border-color: #E8B56A; }
   .row { display: flex; gap: 6px; margin-bottom: 6px; }
-  .k { flex: 1 1 0; min-width: 0; height: 46px; border: none; border-radius: 10px; box-shadow: 0 2px 0 rgba(15,23,42,.30);
-       font: 21px "Times New Roman", "STIX Two Math", serif; white-space: nowrap; overflow: hidden; background: #FFFFFF; color: #0F172A; padding: 0; -webkit-tap-highlight-color: transparent; }
-  .k:active { transform: translateY(2px); box-shadow: none; }
-  .k.o { background: #F4F5F9; color: #4338CA; font-weight: 700; }
-  .k.v { color: #6557D2; font-style: italic; font-weight: 700; }
-  .k.f { background: #ECE9FB; color: #5141B8; }
-  .k.a { background: #5B6475; color: #FFFFFF; font-family: "Segoe UI", Roboto, sans-serif; }
-  .k.g { background: #6557D2; color: #FFFFFF; }
+  .k { flex: 1 1 0; min-width: 0; height: 46px; border: 1px solid rgba(143,214,232,.10); border-radius: 10px; box-shadow: 0 2px 0 rgba(0,0,0,.45);
+       font: 21px "Times New Roman", "STIX Two Math", serif; white-space: nowrap; overflow: hidden; background: #1B2F45; color: #E9F1F4; padding: 0; -webkit-tap-highlight-color: transparent; }
+  .k:active { transform: translateY(2px); box-shadow: none; background: #24405C; }
+  .k.o { background: #132538; color: #8FD6E8; font-weight: 700; }
+  .k.v { color: #F2C177; font-style: italic; font-weight: 700; }
+  .k.f { background: #1E3A55; color: #9BE3F5; }
+  .k.a { background: #2B3B50; color: #E9F1F4; font-family: "Segoe UI", Roboto, sans-serif; }
+  .k.g { background: linear-gradient(135deg, #F2C177, #D99A45); color: #0B1622; font-weight: 800; }
   .k.sp { flex: .25; visibility: hidden; }
   .fr { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; vertical-align: middle; }
   .fr i, .ab i, .ep i { display: block; width: 13px; height: 11px; border: 1.6px solid currentColor; border-radius: 2px; }
@@ -42,10 +45,10 @@
   .ab { display: inline-block; vertical-align: middle; border-left: 2px solid currentColor; border-right: 2px solid currentColor; padding: 2px 3px; }
   .ab i { display: block; width: 10px; height: 13px; }   /* |□| drawn as one narrow block: fits a 360 px phone */
   .ep { font-size: 21px; } .ep sup { display: inline-block; vertical-align: 9px; margin-left: 1px; } .ep i { width: 9px; height: 8px; }
-  :root { --keyboard-zindex: 1; --keyboard-background: #E9ECF2; --keycap-background: #FFFFFF; --keycap-text: #0F172A;
-          --keycap-secondary-background: #ECE9FB; --keycap-secondary-text: #5141B8; --keycap-primary-background: #6557D2;
-          --keycap-primary-text: #FFFFFF; --keycap-border-radius: 10px; --keycap-height: 46px; --keycap-font-size: 21px;
-          --keyboard-toolbar-text-active: #6557D2; }
+  :root { --keyboard-zindex: 1; --keyboard-background: #112336; --keycap-background: #1B2F45; --keycap-text: #E9F1F4;
+          --keycap-secondary-background: #1E3A55; --keycap-secondary-text: #9BE3F5; --keycap-primary-background: #E8B56A;
+          --keycap-primary-text: #0B1622; --keycap-border-radius: 10px; --keycap-height: 46px; --keycap-font-size: 21px;
+          --keyboard-toolbar-text-active: #E8B56A; }
 </style>
 </head>
 <body>

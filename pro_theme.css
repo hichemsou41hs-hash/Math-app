@@ -79,3 +79,8 @@ div[data-testid="stSlider"] div[role="slider"] { background: var(--gold) !import
 
 .stApp div.st-key-lib_open_btn button[kind="secondary"], .stApp div.st-key-lib_open_btn button[kind] { background: linear-gradient(135deg,#B8860B,#FFD700,#B8860B) !important; border: 0 !important; }
 div.st-key-lib_open_btn button p { color: #0F172A !important; }
+
+/* tables drawn by matplotlib (variation, relative position): white for the PDF, shown dark on screen */
+div[data-testid="stElementContainer"]:has(.vt-mark) { display: none; }
+div[data-testid="stElementContainer"]:has(.vt-mark) + div[data-testid="stElementContainer"] img {
+  filter: invert(.88) hue-rotate(180deg) saturate(1.5) brightness(1.05); border-color: rgba(143,214,232,.35); }
