@@ -1720,7 +1720,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 nm, a_s = a_names[k_a], a_syms[k_a]
                 p['val'], p['sym'], p['latex_x'], p['alpha'] = r_a, sp.Float(r_a, 20), nm, nm
                 f_a_val = float(sp.N(f_expr.subs(x_sym, sp.Float(r_a, 25))))
-                rel_line, fa_line = None, None
+                rel_line, fa_line, fa_expr_bound = None, None, None
                 for T in sorted([t for t in df_clean.atoms(sp.log, sp.exp) if t.has(x_sym)], key=sp.default_sort_key):
                     T_d = sp.Dummy('T')
                     dT, fT = df_clean.subs(T, T_d), f_expr.subs(T, T_d)
@@ -1734,9 +1734,21 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                         continue
                     rel_line = fr"{sanitize_latex(T.subs(x_sym, a_s))} = {sanitize_latex(sp.simplify(sols[0]).subs(x_sym, a_s))}"
                     fa_line = fr"f({nm}) = {sanitize_latex(f_sub.subs(x_sym, a_s))} \approx {f_a_val:.2f}"
+                    fa_expr_bound = f_sub
                     break
+                # bound of f(α) from lo < α < hi (values of the expression of f(α) on [lo ; hi], rounded outwards)
+                try:
+                    g_b = safe_lambdify(x_sym, fa_expr_bound if rel_line else f_expr)
+                    with np.errstate(all='ignore'):
+                        g_v = np.asarray(g_b(np.linspace(lo_a, hi_a, 401)), dtype=float)
+                    g_v = g_v[np.isfinite(g_v)]
+                    fb_lo, fb_hi = np.floor(g_v.min() * 100) / 100, np.ceil(g_v.max() * 100) / 100
+                    if fb_hi - fb_lo < 0.01:
+                        fb_hi = fb_lo + 0.01
+                except Exception:
+                    fb_lo = fb_hi = None
                 alpha_info.append({'name': nm, 'val': r_a, 'lo': lo_a, 'hi': hi_a, 'd_lo': d_lo, 'd_hi': d_hi,
-                                   'f_val': f_a_val, 'rel': rel_line,
+                                   'f_val': f_a_val, 'rel': rel_line, 'fb_lo': fb_lo, 'fb_hi': fb_hi,
                                    'fa': fa_line or fr"f({nm}) \approx {f_a_val:.2f}"})
         except Exception:
             alpha_info = []
@@ -1754,6 +1766,9 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                                     'lines': [a_i['rel'], a_i['fa']]})
             else:
                 alpha_notes.append({'label': "القيمة الحدية:", 'lines': [a_i['fa']]})
+            if a_i['fb_lo'] is not None:
+                alpha_notes.append({'label': "حصر العدد " + GREEK_U[a_i['name']] + " وحصر صورته بالدالة:",
+                                    'lines': [fr"{fmt(a_i['lo'])} < {a_i['name']} < {fmt(a_i['hi'])} \quad ; \quad {fmt(a_i['fb_lo'])} < f({a_i['name']}) < {fmt(a_i['fb_hi'])}"]})
 
         valid_intervals = []
         for i in range(len(pts_var_exact) - 1):
@@ -2997,9 +3012,6 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 current_block = []
             current_block.append(('final_label', 'العبارة النهائية للمشتقة:', 0.60))
             current_block.append(('final_math', fr"f'(x) = {df_latex_str_safe}", 1.15))
-            for a_n in alpha_notes:
-                current_block.append(('deriv_label', a_n['label'], 0.55))
-                current_block += [('final_math', ln, 0.95) for ln in a_n['lines']]
             if df_pieces:
                 b_img = render_rows_chunk_to_bytes(current_block)
                 if b_img:
@@ -3070,6 +3082,16 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             
         disc_table_bytes = generate_pdf_discussion_bytes
 
+        def generate_alpha_chunks():   # under the variation table: α, its bound, f(α) and its bound
+            if not alpha_notes:
+                return []
+            blk = []
+            for a_n in alpha_notes:
+                blk.append(('deriv_label', a_n['label'], 0.55))
+                blk += [('final_math', ln, 0.95) for ln in a_n['lines']]
+            b_img = render_rows_chunk_to_bytes(blk)
+            return [b_img] if b_img else []
+
         cache.update({
             'valid': True, 'is_parametric_f': is_parametric_f,
             'f_func': f_func, 'g_func': g_func,
@@ -3080,7 +3102,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'var_x_points': [p_v['val'] for p_v in pts_var_exact],
             'domain_latex_st': domain_latex_st, 'limits_data_detailed': limits_data_detailed,
             'deriv_steps_detailed': deriv_steps_detailed, 'df_latex_str_safe': df_latex_str_safe, 'df_pieces': df_pieces, 'alpha_notes': alpha_notes,
-            'var_table_bytes': var_table_bytes,
+            'var_table_bytes': var_table_bytes, 'alpha_chunks_bytes': generate_alpha_chunks,
             'limits_chunks_bytes': limits_chunks_bytes,
             'deriv_chunks_bytes': deriv_chunks_bytes,
             'eq_bytes': eq_bytes,
@@ -3472,7 +3494,7 @@ else:
                 pdf_add_section_with_chunks(
                     pdf,
                     "3. جدول التغيرات:",
-                    [cache['var_table_bytes']],
+                    [cache['var_table_bytes']] + cache['alpha_chunks_bytes'](),
                     x=10, w=190
                 )
 
@@ -3633,10 +3655,6 @@ else:
                     st.latex(fr"\color{{#F1F5F9}}{{{m_str}}}")
             st.markdown("<div class='step-box-final'>العبارة النهائية للمشتقة:</div>", unsafe_allow_html=True)
             st.latex(fr"\color{{#4ADE80}}{{f'(x) = {cache['df_latex_str_safe']}}}")
-            for a_n in cache.get('alpha_notes', []):
-                st.markdown(f"<div class='step-box-deriv'>{a_n['label']}</div>", unsafe_allow_html=True)
-                for ln in a_n['lines']:
-                    st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
             if cache.get('df_pieces'):
                 pcs = cache['df_pieces']
                 st.markdown("<div class='step-box-deriv'>كتابة f(x) دون رمز القيمة المطلقة:</div>", unsafe_allow_html=True)
@@ -3654,6 +3672,10 @@ else:
             if cache.get('var_table_bytes'):
                 st.markdown("<span class='vt-mark'></span>", unsafe_allow_html=True)   # next image = a table: shown dark (CSS), PDF keeps white
                 st.image(cache['var_table_bytes'], width='stretch')
+            for a_n in cache.get('alpha_notes', []):   # α, its bound, f(α) and its bound under the table
+                st.markdown(f"<div class='step-box-deriv'>{a_n['label']}</div>", unsafe_allow_html=True)
+                for ln in a_n['lines']:
+                    st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
 
             if cache.get('rel_pos_tables_info'):
                 st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>4. استنتاج معادلة المستقيم المقارب المائل (Δ) وشرح طريقة استنتاجها:</h4>", unsafe_allow_html=True)

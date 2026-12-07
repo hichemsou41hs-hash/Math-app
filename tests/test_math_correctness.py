@@ -191,11 +191,12 @@ def test_abs_derivative_written_on_intervals():
 
 def test_non_exact_root_of_derivative_is_named_alpha():
     """x²+x ln x+2: f'(x)=2x+ln x+1=0 has no exact root -> α with 0.23 < α < 0.24, ln α = -2α-1,
-    f(α) = -α²-α+2 ≈ 1.71; no long decimal in the discussion."""
+    f(α) = -α²-α+2 ≈ 1.71, 1.70 < f(α) < 1.72; no long decimal in the discussion."""
     c = ctx("x^2+x*ln(x)+2")
     lines = [ln for n in c["alpha_notes"] for ln in n["lines"]]
     assert r"0.23 < \alpha < 0.24" in lines
     assert any(ln.startswith(r"f(\alpha) = - \alpha^{2} - \alpha + 2") and ln.endswith("1.71") for ln in lines)
+    assert r"0.23 < \alpha < 0.24 \quad ; \quad 1.70 < f(\alpha) < 1.72" in lines   # bounds under the table
     rows = [r[0] for r in c["final_table"]]
     assert r"m = f(\alpha) \approx 1.71" in rows and r"m \in ]-\infty ; f(\alpha)[" in rows
     assert not any(re.search(r"\d\.\d{3,}", r) for r in rows)
