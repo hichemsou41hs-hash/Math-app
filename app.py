@@ -8,6 +8,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import threading
+import sys
 from matplotlib.figure import Figure
 
 class _AbortAnalysis(BaseException):
@@ -3132,6 +3133,9 @@ def _run_with_deadline(fn, args, seconds):
             box['res'] = {'valid': False, 'error': str(e_w)}
         finally:
             _DEADLINES.pop(threading.get_ident(), None)
+    if sys.platform == "emscripten":   # offline build (stlite/Pyodide): no threads, run inline with the same deadline
+        worker()
+        return box.get('res')
     t = threading.Thread(target=worker, daemon=True)
     t.start()
     t.join(seconds + 15)
