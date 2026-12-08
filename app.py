@@ -8,6 +8,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import threading
+import sys
 from matplotlib.figure import Figure
 
 class _AbortAnalysis(BaseException):
@@ -3120,6 +3121,18 @@ def _ctx_store():
     """ذاكرة مشتركة لنتائج التحليل (كانت تُنشأ فارغة في كل استدعاء فلا يُحفظ شيء)."""
     return {}
 
+def _pause(seconds):
+    """time.sleep that also waits in the offline build (Pyodide: time.sleep is a no-op; JSPI run_sync waits)."""
+    if sys.platform != "emscripten":
+        time.sleep(seconds)
+        return
+    try:
+        import asyncio
+        from pyodide.ffi import run_sync
+        run_sync(asyncio.sleep(seconds))
+    except Exception:
+        pass
+
 def _run_with_deadline(fn, args, seconds):
     box = {}
     def worker():
@@ -3132,6 +3145,9 @@ def _run_with_deadline(fn, args, seconds):
             box['res'] = {'valid': False, 'error': str(e_w)}
         finally:
             _DEADLINES.pop(threading.get_ident(), None)
+    if sys.platform == "emscripten":   # offline build (stlite/Pyodide): no threads, run inline with the same deadline
+        worker()
+        return box.get('res')
     t = threading.Thread(target=worker, daemon=True)
     t.start()
     t.join(seconds + 15)
@@ -3617,7 +3633,7 @@ else:
             anim_placeholder.pyplot(fig_dark, width='stretch', clear_figure=True)
             table_placeholder.markdown(generate_st_markdown_table(m_val), unsafe_allow_html=True)
             plt.close(fig_dark)
-            time.sleep(1.5 if any(abs(m_val - sp_val) < 1e-4 for sp_val in stop_points) else 0.02)
+            _pause(1.5 if any(abs(m_val - sp_val) < 1e-4 for sp_val in stop_points) else 0.02)
             next_m = m_val + 0.2
             for sp_val in stop_points:
                 if m_val < sp_val - 1e-4 and next_m >= sp_val - 1e-4:

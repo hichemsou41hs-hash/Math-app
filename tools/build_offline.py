@@ -1,0 +1,21 @@
+"""Offline build of the app (teacher 2026-12-08: «يشتغل دون أنترنيت»): writes offline/index.html + offline/sw.js.
+The same Python files run in the phone's browser with stlite (Pyodide); the service worker keeps Python, the maths
+libraries and the app files after the first visit, so the app then works without internet.
+Run after any change of the file list (new library previews, Bac images): python3 tools/build_offline.py"""
+import json, os, time
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STLITE = "1.12.3"
+files = ['app.py', 'bac.py', 'extras.py', 'library.py', 'mathinput_convert.py', 'pro_theme.css', 'teacher.jpg',
+         'mathinput/index.html', 'fonts/Amiri-Regular.ttf', 'fonts/Amiri-Bold.ttf', 'fonts/DejaVuSans.ttf']
+for d in ('library', 'bac_dawal'):
+    for r, _, fs in os.walk(os.path.join(ROOT, d)):
+        files += sorted(os.path.relpath(os.path.join(r, f), ROOT).replace(os.sep, '/') for f in fs)
+fmap = {f: {'url': '../' + f} for f in files}
+CDN = f"https://cdn.jsdelivr.net/npm/@stlite/browser@{STLITE}/build/"
+html = open(os.path.join(ROOT, 'tools', 'offline_index.tpl.html'), encoding='utf-8').read()
+html = html.replace('__CDN__', CDN).replace('__FILES__', json.dumps(fmap, ensure_ascii=False))
+os.makedirs(os.path.join(ROOT, 'offline'), exist_ok=True)
+open(os.path.join(ROOT, 'offline', 'index.html'), 'w', encoding='utf-8').write(html)
+sw = open(os.path.join(ROOT, 'tools', 'offline_sw.tpl.js'), encoding='utf-8').read()
+open(os.path.join(ROOT, 'offline', 'sw.js'), 'w', encoding='utf-8').write(sw.replace('__CDN__', CDN).replace('__VER__', time.strftime('%Y%m%d%H%M')))
+print(len(files), 'files ->', os.path.join(ROOT, 'offline'))

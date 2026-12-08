@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+<title>المناقشة البيانية للدوال</title>
+<style>html,body{margin:0;background:#0B1622}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+// the offline cache must control the page BEFORE stlite downloads Python, so the first visit already fills it
+if ("serviceWorker" in navigator) {
+  try {
+    await navigator.serviceWorker.register("./sw.js");
+    if (!navigator.serviceWorker.controller)
+      await Promise.race([new Promise(r => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true })), new Promise(r => setTimeout(r, 4000))]);
+  } catch (e) {}
+}
+{ const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "__CDN__stlite.css"; document.head.appendChild(l); }
+const { mount } = await import("__CDN__stlite.js");
+window.__t0 = performance.now();
+mount({
+  requirements: ["numpy", "matplotlib", "sympy", "scipy", "Pillow", "fpdf2", "arabic-reshaper", "python-bidi==0.4.2"],
+  entrypoint: "app.py",
+  files: __FILES__,
+  streamlitConfig: { "theme.base": "dark", "client.toolbarMode": "viewer" },
+}, document.getElementById("root"));
+</script>
+</body>
+</html>
