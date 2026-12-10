@@ -1,5 +1,20 @@
 # ==================== بداية الجزء (1/4) ====================
 import streamlit as st
+import sys as _sys
+if _sys.platform == "emscripten":   # offline build: if the first download was cut, install the maths libraries again
+    try:
+        import numpy, sympy, scipy, matplotlib   # noqa: F401
+    except ImportError:
+        _box = st.empty()
+        _box.info("⏳ جاري تنزيل مكتبات الرياضيات (مرة واحدة فقط)… أبقِ الإنترنت مفتوحًا.")
+        try:
+            import micropip
+            from pyodide.ffi import run_sync
+            run_sync(micropip.install(["numpy", "matplotlib", "sympy", "scipy", "Pillow", "fpdf2", "arabic-reshaper", "python-bidi==0.4.2"]))
+            _box.empty()
+        except Exception:
+            _box.error("تعذّر تنزيل المكتبات. تأكّد من الإنترنت ثم أعد فتح الصفحة.")
+            st.stop()
 import base64
 import io
 import json

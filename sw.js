@@ -1,6 +1,6 @@
 // App-shell service worker (GitHub Pages wrapper only; the Streamlit app in the frame is never cached).
 // Network first for the page (updates show at once), cache as the fallback when there is no connection.
-const CACHE = "shell-v1";
+const CACHE = "shell-v2";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -10,7 +10,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("shell-") && k !== CACHE).map((k) => caches.delete(k))))   // never touch the offline app's cache (graph-offline-*)
       .then(() => self.clients.claim())
   );
 });
@@ -18,6 +18,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  if (new URL(req.url).pathname.includes("/offline/")) return;   // the offline app has its own service worker
   e.respondWith(
     fetch(req)
       .then((res) => {
