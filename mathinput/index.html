@@ -18,6 +18,7 @@
                --placeholder-color: #8FD6E8; --primary-color: #5CC8E6; }
   math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
   .screen.small math-field { font-size: 22px; }
+  .two { display: flex; } .two .screen { flex: 1 1 0; min-width: 0; } .two.both .screen { margin: 0 6px 8px 6px; padding: 4px 8px; gap: 5px; } .two.both .screen + .screen { margin-left: 0; }
   .bar { display: flex; gap: 8px; margin: 0 6px 8px 6px; direction: rtl; }
   .bar button { height: 48px; border: none; border-radius: 14px; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit; }
   #go { flex: 1; background: linear-gradient(135deg, #F2C177, #D99A45); color: #0B1622; box-shadow: 0 6px 16px rgba(232,181,106,.30); }
@@ -54,12 +55,13 @@
 <body>
   <div class="screen active" id="sf"><span class="lbl" id="lf">f(x) =</span><math-field id="f"></math-field></div>
   <div class="screen small" id="sg"><span class="lbl" id="lg">y =</span><math-field id="g"></math-field></div>
-  <div class="screen" id="sh" style="display:none"><span class="lbl" id="lh">v =</span><math-field id="h"></math-field></div>
+  <div class="two"><div class="screen" id="sh" style="display:none"><span class="lbl" id="lh">v =</span><math-field id="h"></math-field></div>
+  <div class="screen small" id="sk" style="display:none"><span class="lbl" id="lk">b =</span><math-field id="k"></math-field></div></div>
   <div class="bar"><button id="go">⏎ رسم الدالة</button><button id="clr">مسح</button></div>
   <div id="kb"><div class="tabs" id="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
 <script>
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
-const f = document.getElementById("f"), g = document.getElementById("g"), h = document.getElementById("h");
+const f = document.getElementById("f"), g = document.getElementById("g"), h = document.getElementById("h"), k4 = document.getElementById("k");
 let count = 0, lastSync = null, current = f;
 
 // [label, action, class]: action = LaTeX template inserted at the caret (#0 = selection or empty box, #? = empty box),
@@ -96,6 +98,11 @@ const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n
 let pages = PAGES, gDefault = "m", idx = false;
 function lesson(k) {                      // the page of keys of a lesson tool
   if (k === "sys") return SYS;
+  if (k[0] === "x") {                     // functions of x (antiderivatives, integrals): x, xl (with lambda), xabc (letters to find)
+    const p = lessonPage([["x","x"],["π","\\pi"]]), S = [["sin","\\sin\\left(#0\\right)","f"],["cos","\\cos\\left(#0\\right)","f"]];
+    p.unshift([...(k === "xl" ? [["λ","\\lambda","v"]] : k === "xabc" ? ["a","b","c"].map(t => [t,t,"v"]) : []), ...S, ["eˣ","e^{x}","f"], ["e⁻ˣ","e^{-x}","f"], ["1/x","\\frac{1}{x}","f"]]);
+    return p;
+  }
   const p = lessonPage(LETTERS[k === "uv" ? "un" : k]);
   if (k === "uv") p[3][6] = ["uₙ₊₁","u_{n+1}","v"];
   return p;
@@ -148,7 +155,7 @@ function height() {
 }
 function submit() {
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || gDefault, h: h.getValue("ascii-math"), n: ++count } });
+    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || gDefault, h: h.getValue("ascii-math"), k: k4.getValue("ascii-math"), n: ++count } });
 }
 function focusField(mf) {
   if (current !== mf) idx = false;
@@ -156,10 +163,11 @@ function focusField(mf) {
   document.getElementById("sf").classList.toggle("active", mf === f);
   document.getElementById("sg").classList.toggle("active", mf === g);
   document.getElementById("sh").classList.toggle("active", mf === h);
+  document.getElementById("sk").classList.toggle("active", mf === k4);
 }
 
 customElements.whenDefined("math-field").then(() => {
-  for (const mf of [f, g, h]) {
+  for (const mf of [f, g, h, k4]) {
     mf.mathVirtualKeyboardPolicy = "manual";        // our keyboard below; no phone keyboard
     mf.smartFence = true;
     mf.addEventListener("focusin", () => focusField(mf));
@@ -185,14 +193,15 @@ window.addEventListener("message", (e) => {
     drawPage(0);
   }
   if (a.letters) {                         // the labels follow the page (u0 or u1 chosen)
-    for (const [k, box] of [["f", ""], ["g", "sg"], ["h", "sh"]]) {
+    for (const [k, box] of [["f", ""], ["g", "sg"], ["h", "sh"], ["k", "sk"]]) {
       setLabel(document.getElementById("l" + k), a[k + "_label"] || "");
       if (box) document.getElementById(box).style.display = a[k + "_label"] ? "" : "none";
     }
   }
+  if (a.letters && a.k_label) { document.querySelector(".two").classList.add("both"); document.getElementById("sh").classList.add("small"); }
   if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, photo)
     lastSync = a.sync;
-    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; h.value = a.h_latex || ""; height(); });
+    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; h.value = a.h_latex || ""; k4.value = a.k_latex || ""; height(); });
   }
   height();
 });

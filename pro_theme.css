@@ -16,6 +16,7 @@ header[data-testid="stHeader"], div[data-testid="stToolbar"], footer, #MainMenu 
 .katex .delimsizing.size3, .katex .delimsizing.size3 * { font-family: KaTeX_Size3 !important; }
 .katex .delimsizing.size4, .katex .delimsizing.size4 *, .katex .delimsizing.mult .delim-size4 > span { font-family: KaTeX_Size4 !important; }
 .katex .mathnormal { font-family: KaTeX_Math, KaTeX_Main, serif !important; }
+.katex .mathcal { font-family: KaTeX_Caligraphic, KaTeX_Main, serif !important; }
 .katex .mathbb, .katex .amsrm { font-family: KaTeX_AMS, KaTeX_Main, serif !important; }
 
 /* hero */

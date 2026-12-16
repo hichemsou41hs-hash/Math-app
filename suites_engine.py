@@ -83,6 +83,18 @@ class _Tex(LatexPrinter):
         t = r"\ln " + self._print(a) if (a.is_Integer and a > 0) or (a.is_Symbol and "\\" not in a.name and " " not in a.name) else rf"\ln\left({self._print(a)}\right)"
         return t if exp is None else rf"\left({t}\right)^{{{exp}}}"
 
+    def _trig(self, nm, expr, exp):
+        a = expr.args[0]
+        t = self._print(a)
+        e = "" if exp is None else f"^{{{exp}}}"
+        return rf"\{nm}{e} {t}" if a.is_Symbol and "\\" not in a.name else rf"\{nm}{e}\left({t}\right)"
+
+    def _print_sin(self, expr, exp=None):
+        return self._trig("sin", expr, exp)
+
+    def _print_cos(self, expr, exp=None):
+        return self._trig("cos", expr, exp)
+
 
 _TEX = _Tex({"ln_notation": True})
 _TEX._settings["mul_symbol_latex_numbers"] = r" \times "

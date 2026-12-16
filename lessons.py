@@ -10,7 +10,7 @@ import lessonui as ui
 # id, icon, name, module (None = not built yet)
 LESSONS = [
     ("suites", "🔢", "المتتاليات العددية", "suites"),
-    ("primitives", "∫", "الدوال الأصلية والتكامل", None),
+    ("primitives", "∫", "الدوال الأصلية والتكامل", "integ"),
     ("proba", "🎲", "الاحتمالات", None),
     ("arith", "➗", "الأعداد والحساب", None),
     ("complexes", "🌀", "الأعداد المركبة", None),

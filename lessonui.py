@@ -43,6 +43,10 @@ CSS = """<style>
 .stApp div[class*="st-key-ls_row"] div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
 .stApp div[class*="st-key-ls_mode_k"] { --n: 2; }
 .stApp div[class*="st-key-ls_sec_"] .katex-display > .katex { font-size: 1em; }
+.ls-tab { overflow-x: auto; } .ls-tab table { width: 100%; border-collapse: collapse !important; margin: 4px 0 !important; direction: ltr; }
+.ls-tab th, .ls-tab td { border: 1px solid rgba(143,214,232,.35) !important; padding: 6px 5px !important; direction: rtl; text-align: center !important; font-size: 14.5px !important; line-height: 1.5; color: #E9F1F4 !important; background: rgba(56,189,248,.14) !important; }
+.ls-tab th { background: rgba(74,222,128,.2) !important; } .ls-tab th:first-child, .ls-tab td:first-child { background: rgba(232,150,70,.34) !important; font-weight: 700; }
+.ls-tab .katex { font-size: 1em !important; white-space: nowrap; }
 /* modes: three equal tiles */
 .stApp div[class*="st-key-ls_mode"] > div, .stApp div[class*="st-key-ls_mode"] [data-testid="stRadio"] { width: 100% !important; }
 .stApp div[class*="st-key-ls_mode"] div[role="radiogroup"] { direction: rtl; display: grid !important; grid-template-columns: repeat(var(--n,3), 1fr); gap: 8px !important; width: 100%; }
@@ -62,9 +66,9 @@ CSS = """<style>
 </style>"""
 
 
-def keyboard(key, f_latex, g_latex="", letters="un", f_label="", g_label="", go="حل", sync=0, h_latex="", h_label=""):
+def keyboard(key, f_latex, g_latex="", letters="un", f_label="", g_label="", go="حل", sync=0, h_latex="", h_label="", k_latex="", k_label=""):
     """the app's maths keyboard with the letters of the lesson -> {'f','g','h','n'} (ascii) or None"""
-    return _kbd(h_latex=h_latex, h_label=h_label, f_latex=f_latex, g_latex=g_latex, letters=letters, f_label=f_label, g_label=g_label, go=go, sync=sync, g_default="", key=key, default=None)
+    return _kbd(k_latex=k_latex, k_label=k_label, h_latex=h_latex, h_label=h_label, f_latex=f_latex, g_latex=g_latex, letters=letters, f_label=f_label, g_label=g_label, go=go, sync=sync, g_default="", key=key, default=None)
 
 
 def scroll_to(key, n):
@@ -83,6 +87,9 @@ def items(its):
         if k in ("text", "ok"):
             bold = "font-weight:bold;" if k == "ok" else ""
             st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; {bold}'>\n\n{_colour(c, '#4ADE80' if k == 'ok' else '#38BDF8')}\n\n</div>",
+                        unsafe_allow_html=True)
+        elif k == "table":            # rows of Markdown cells, read from left to right
+            st.markdown("<div class='ls-tab' dir='ltr'>\n\n" + "\n".join("| " + " | ".join(r) + " |" + ("\n|" + ":-:|" * len(r) if not i else "") for i, r in enumerate(c)) + "\n\n</div>",
                         unsafe_allow_html=True)
         else:
             st.latex(c if k == "math" else r"\color{#4ADE80}{" + c + "}")
