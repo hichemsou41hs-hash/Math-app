@@ -643,8 +643,13 @@ def extract_math_from_image(image_file, api_key):
 def fix_arabic_pdf(text):
     return get_display(arabic_reshaper.reshape(text)) if PDF_ENABLED else text
 
+# matplotlib orders right-to-left text by itself from 3.11; the offline build (Pyodide) has an older one
+_MPL_RTL = tuple(int(v_m) for v_m in re.findall(r"\d+", matplotlib.__version__)[:2]) >= (3, 11)
+
 def fix_arabic_mpl(text):
-    return arabic_reshaper.reshape(text) if PDF_ENABLED else text
+    if not PDF_ENABLED:
+        return text
+    return arabic_reshaper.reshape(text) if _MPL_RTL else get_display(arabic_reshaper.reshape(text))
 
 def sanitize_latex(expr):
     expr = elim_hyperbolic(expr)
