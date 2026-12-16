@@ -110,8 +110,8 @@
             }
             probe();
             setTimeout(function () { msg.textContent = "لحظات من فضلك… أول فتح يأخذ وقتًا أطول ⏳"; }, 8000);
-            // safety: if the app never says it is ready, do not keep it hidden
-            frame.addEventListener("load", function () { setTimeout(hideSplash, 15000); });
+            // safety: if the app does not say it is ready (old copy still on the Streamlit server), do not keep it hidden
+            frame.addEventListener("load", function () { setTimeout(hideSplash, 5000); });
             setTimeout(hideSplash, 45000);
 
             // no connection: banner; when the connection returns, reload the frame only if it had failed
