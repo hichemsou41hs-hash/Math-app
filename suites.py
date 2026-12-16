@@ -7,6 +7,7 @@ import os
 import streamlit as st
 import streamlit.components.v1 as components
 
+import icons
 import lessonui as ui
 import suites_engine as S
 import suites_pair as P
@@ -274,7 +275,7 @@ def _sys_mode():
 
 
 def page():
-    st.markdown("<div class='ls-hero'><b>🔢 المتتاليات العددية</b>حدود أولى، رسم، برهان بالتراجع، اتجاه التغير، نهاية، حد عام ومجموع</div>"
+    st.markdown("<div class='ls-hero'>" + icons.img('suites', 84) + "<b>المتتاليات العددية</b>حدود أولى، رسم، برهان بالتراجع، اتجاه التغير، نهاية، حد عام ومجموع</div>"
                 "<div class='ls-step'>① كيف أُعطيت المتتالية؟</div>", unsafe_allow_html=True)
     with st.container(key="ls_mode5"):
         mode = st.radio("كيف أعطيت", list(MODES), horizontal=True, label_visibility="collapsed", format_func=MODES.get, key="su_mode")

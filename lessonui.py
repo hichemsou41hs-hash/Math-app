@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Shared parts of the lesson tools (teacher 2026-12-16): keyboard, solution cards, safe calculation, free / full gate."""
+import base64
 import ctypes
 import html
 import os
@@ -46,6 +47,8 @@ CSS = """<style>
 .ls-tab { overflow-x: auto; } .ls-tab table { width: 100%; border-collapse: collapse !important; margin: 4px 0 !important; direction: ltr; }
 .ls-tab th, .ls-tab td { border: 1px solid rgba(143,214,232,.35) !important; padding: 6px 5px !important; direction: rtl; text-align: center !important; font-size: 14.5px !important; line-height: 1.5; color: #E9F1F4 !important; background: rgba(56,189,248,.14) !important; }
 .ls-tab th { background: rgba(74,222,128,.2) !important; } .ls-tab th:first-child, .ls-tab td:first-child { background: rgba(232,150,70,.34) !important; font-weight: 700; }
+.ls-tab.rtl table { direction: rtl; }
+.ls-svg { display: flex; justify-content: center; align-items: flex-end; gap: 10px; direction: rtl; padding: 4px 0; } .ls-svg img { min-width: 0; max-width: 100%; height: auto; display: block; }
 .ls-tab .katex { font-size: 1em !important; white-space: nowrap; }
 /* modes: three equal tiles */
 .stApp div[class*="st-key-ls_mode"] > div, .stApp div[class*="st-key-ls_mode"] [data-testid="stRadio"] { width: 100% !important; }
@@ -81,6 +84,10 @@ def _colour(t, c):
     return re.sub(r"(?<!\\)\$([^$]+)\$", lambda m: "$\\color{" + c + "}{" + m.group(1) + "}$", t)
 
 
+def _svg_w(v):
+    return float(re.search(r'viewBox="0 0 ([\d.]+)', v)[1]) * 1.25
+
+
 def items(its):
     """text: white, maths blue · math: white · result: green · ok: conclusion"""
     for k, c in its:
@@ -88,8 +95,11 @@ def items(its):
             bold = "font-weight:bold;" if k == "ok" else ""
             st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; {bold}'>\n\n{_colour(c, '#4ADE80' if k == 'ok' else '#38BDF8')}\n\n</div>",
                         unsafe_allow_html=True)
-        elif k == "table":            # rows of Markdown cells, read from left to right
-            st.markdown("<div class='ls-tab' dir='ltr'>\n\n" + "\n".join("| " + " | ".join(r) + " |" + ("\n|" + ":-:|" * len(r) if not i else "") for i, r in enumerate(c)) + "\n\n</div>",
+        elif k in ("svg", "svg2"):    # drawings (proba_draw.py): one, or two or three side by side
+            c = [c] if k == "svg" else c
+            st.markdown("<div class='ls-svg'>" + "".join(f"<img alt='' style='flex:0 1 {_svg_w(v):.0f}px' src='data:image/svg+xml;base64,{base64.b64encode(v.encode()).decode()}'>" for v in c) + "</div>", unsafe_allow_html=True)
+        elif k in ("table", "tabler"):   # rows of Markdown cells, read from left to right; tabler: words, read from right to left
+            st.markdown(f"<div class='ls-tab{' rtl' if k == 'tabler' else ''}' dir='ltr'>\n\n" + "\n".join("| " + " | ".join(r) + " |" + ("\n|" + ":-:|" * len(r) if not i else "") for i, r in enumerate(c)) + "\n\n</div>",
                         unsafe_allow_html=True)
         else:
             st.latex(c if k == "math" else r"\color{#4ADE80}{" + c + "}")

@@ -69,12 +69,14 @@ def width(s, lv=0):
             m = re.match(r"\\([a-zA-Z]+|.)", s[k:])
             k += m.end()
             n = m[1]
+            if n == "left" and r"\frac" in s[k:(s + r"\right").index(r"\right", k)]:
+                w += 1.8                                      # the two tall brackets
             w += {"left": -.1, "right": -.1, "quad": 2.2, "qquad": 4, ",": .3, ";": .5, "ln": 1.9, "sin": 2.6, "cos": 2.8, "int": 1.2, "lim": 2.8, "sqrt": 1.4, "times": 2, "Big": 0, "big": 0,
-                  "color": 0, "mathrm": 0, "infty": 2, "approx": 2, "leqslant": 2, "to": 2, "displaystyle": 0}.get(n, 1.2)
+                  "color": 0, "mathrm": 0, "infty": 2, "cap": 1.9, "cup": 1.9, "approx": 2, "leqslant": 2, "to": 2, "displaystyle": 0}.get(n, 1.2)
         elif c in "{} &":
             k += 1
         else:
-            w += 1.9 if c in "+-=<>" else .7 if c in "().,;|[]" else 1.05
+            w += 1.9 if c in "+-=<>" else 1.4 if "A" <= c <= "Z" else .7 if c in "().,;|[]" else 1.05
             k += 1
     return w
 
@@ -109,7 +111,7 @@ def chain(lhs, *rhs, last=""):
     if width(one) <= MAX:
         return one
     rows, wl = [], width(lhs)
-    long = wl > 11
+    long = wl > 11 or any(width(r) > MAX - 2 - wl and len(_cut(r)) == 1 for r in rhs)    # a wide fraction: the left side alone on its line
     if long:
         rows.append("&" + lhs)
     for i, (a, r) in enumerate(zip(sg, rhs)):

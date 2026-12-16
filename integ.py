@@ -6,6 +6,7 @@ import os
 import streamlit as st
 import streamlit.components.v1 as components
 
+import icons
 import integ_engine as G
 import lessonui as ui
 from integ_prim import Bad, parse
@@ -137,7 +138,7 @@ def _fields(mode):
 
 
 def page():
-    st.markdown("<div class='ls-hero'><b>∫ الدوال الأصلية والحساب التكاملي</b>دالة أصلية، تكامل بالتجزئة، قيمة متوسطة، مساحة مظللة بجدول الوضع النسبي، ونهاية $\\mathcal{A}(\\lambda)$</div>".replace("$\\mathcal{A}(\\lambda)$", "A(λ)")
+    st.markdown("<div class='ls-hero'>" + icons.img('primitives') + "<b>الدوال الأصلية والحساب التكاملي</b>دالة أصلية، تكامل بالتجزئة، قيمة متوسطة، مساحة مظللة بجدول الوضع النسبي، ونهاية $\\mathcal{A}(\\lambda)$</div>".replace("$\\mathcal{A}(\\lambda)$", "A(λ)")
                 + "<div class='ls-step'>① ماذا تريد أن تحسب؟</div>", unsafe_allow_html=True)
     with st.container(key="ls_mode_k_integ"):
         mode = st.radio("ماذا تحسب", list(MODES), horizontal=True, label_visibility="collapsed", format_func=MODES.get, key="in_mode")
