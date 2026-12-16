@@ -1,9 +1,10 @@
-# Opens the Streamlit app every 3 hours (it sleeps after 12 h without visits; GitHub may delay schedules) so the free Community Cloud does not put it to sleep
+# Opens the Streamlit app every hour (it sleeps after 12 h without visits; GitHub skips many scheduled runs:
+# with «every 3 hours» the real gaps were 5 to 21 h) so the free Community Cloud does not put it to sleep
 # (a sleeping app shows "Wake up" and makes the first pupil wait).
 name: keep-awake
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 jobs:
   visit:
