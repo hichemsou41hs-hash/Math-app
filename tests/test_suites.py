@@ -14,10 +14,10 @@ def text(r):
     return "\n".join(c for _, it in r["free"] + r["full"] for _, c in it)
 
 
-def floats(f, u0, N=3000):
+def floats(f, u0, N=3000, s=0):
     h = sp.lambdify((S.x, S.n), f, "math")
     u, out = float(u0), [float(u0)]
-    for k in range(N):
+    for k in range(s, N + s):
         try:
             u = h(u, k)
         except (ValueError, ZeroDivisionError, OverflowError):
@@ -28,9 +28,10 @@ def floats(f, u0, N=3000):
     return out
 
 
-def check_rec(f, u0):
-    r = S.analyse_rec(f, u0)
-    us = floats(f, u0)
+def check_rec(f, u0, s=0):
+    """us[0] is the first term u_s"""
+    r = S.analyse_rec(f, u0, s)
+    us = floats(f, u0, s=s)
     t = text(r)
     lim = r["limit"]
     if lim is not None and lim.is_finite:
@@ -48,11 +49,13 @@ def check_rec(f, u0):
             assert d[0] * d[1] <= 0
     if r["expr"] is not None:
         for k in range(8):
-            assert abs(float(r["expr"].subs(S.n, k)) - us[k]) < 1e-6 * max(1, abs(us[k]))
+            assert abs(float(r["expr"].subs(S.n, k + s)) - us[k]) < 1e-6 * max(1, abs(us[k]))
     if r["sum"] is not None:
         for k in range(8):
-            assert abs(float(r["sum"].subs(S.n, k)) - sum(us[:k + 1])) < 1e-6 * max(1, abs(sum(us[:k + 1])))
+            assert abs(float(r["sum"].subs(S.n, k + s)) - sum(us[:k + 1])) < 1e-6 * max(1, abs(sum(us[:k + 1])))
     assert "nan" not in t and "zoo" not in t
+    if s:
+        assert not any(w in t for w in ("u_0", "v_0", "u_{0}", "v_{0}", "n+1$)", "P(0)")), (f, t)
     return r
 
 
@@ -102,6 +105,24 @@ def test_random_homographic():
         done += 1
 
 
+FROM1 = ("(4-x)/(2+x)", "4/5 x+1", "3x-2n+3", "(2x+2)/(x+3)", "2sqrt(x)", "6-24/(5+x)", "4x/(x+2)", "(3x-1)/(x+1)", "-1/2x+3", "2x+1", "x+3", "3x", "x-4", "1/3 x + n - 2", "x+2n+1",
+         "x+n", "x/(2x+1)", "x/e", "x/2", "-2x+1", "sqrt(2x+3)")
+
+
+@pytest.mark.parametrize("f", FROM1)
+def test_first_term_u1(f):
+    for u1 in (1, 2, 3):
+        r = check_rec(S.parse(f, ("x", "n")), sp.Integer(u1), 1)
+        assert r["free"][0][1][0][1].startswith("u_{1}")
+
+
+def test_first_term_u1_random():
+    R = random.Random(4)
+    for _ in range(40):
+        a = sp.Rational(R.choice([-5, -2, -1, 1, 1, 2, 3, 5]), R.choice([1, 2, 3, 4]))
+        check_rec(a * S.x + (R.choice([-3, -1, 2, 4]) * S.n if a > 0 and R.random() < .5 else 0) + R.randint(-4, 4), sp.Integer(R.randint(-3, 5)), 1)
+
+
 EXP = [("n^2-4n", 1, 2, sp.oo), ("3*(1/2)^n+2", -1, 0, 2), ("(2n+1)/(n+1)", 1, 0, 2), ("3^n/(n+1)", 1, 0, sp.oo), ("n e^(-n)", -1, 1, 0),
        ("ln(n)/n", -1, 3, 0), ("5-2n", -1, 0, -sp.oo), ("2^n-3n", 1, 2, sp.oo), ("(-1)^n", 0, None, None), ("(-1/2)^n", 0, None, 0),
        ("e^(2-n)", -1, 0, 0), ("sqrt(n+1)-sqrt(n)", -1, 0, 0), ("n/(n^2+4)", -1, 2, 0), ("1/(n-2)", -1, 3, 0), ("n^2/2^n", -1, 3, 0),
@@ -130,6 +151,14 @@ def test_known():
     assert [c[0] for c in r["cases"]] == [-2]
     for k, e, s in r["cases"]:
         assert sum(e.subs(S.n, i) for i in range(6)) == sp.simplify(s.subs(S.n, 5))
+    for kind, up, ra in (("a", 5, 3), ("a", 5, -2), ("g", 3, sp.Rational(1, 2)), ("g", -3, 2), ("g", 3, -2), ("g", 4, 1)):
+        for p in (1, 3):
+            r = S.analyse_known(kind, p, Q(up), ratio=sp.sympify(ra), s=1)
+            _, e, s = r["cases"][0]
+            assert e.subs(S.n, p) == up and r["terms"][0] == e.subs(S.n, 1) and "u_0" not in text(r) and "u_{0}" not in text(r)
+            assert sum(e.subs(S.n, i) for i in range(1, 6)) == sp.simplify(s.subs(S.n, 5))
+    with pytest.raises(S.Bad):
+        S.analyse_known("a", 0, Q(6), ratio=Q(2), s=1)
     with pytest.raises(S.Bad):
         S.analyse_known("g", 1, Q(6), 3, Q(-6))
 

@@ -17,6 +17,7 @@ from sympy.parsing.sympy_parser import implicit_multiplication_application, pars
 
 x, n = sp.Symbol("x", real=True), sp.Symbol("n", integer=True, nonnegative=True)
 U = sp.Symbol("u_{n}", real=True)
+W = sp.Symbol("u_{n+1}", real=True)            # allowed in v_n = h(u_n, u_{n+1}, n) only
 LIM = r"\lim_{n\to+\infty} "
 ALL = "من أجل كل عدد طبيعي $n$"
 
@@ -30,9 +31,13 @@ _FUN = {"ln": sp.log, "log": sp.log, "exp": sp.exp, "sqrt": sp.sqrt, "abs": sp.A
         "cos": sp.cos, "sin": sp.sin}
 
 
-def parse(text, names=("x",)):
-    """pupil's text -> SymPy expression; only numbers, the given letters, e, pi and the usual functions"""
-    s = re.sub(r"u_?\s*(?:\(\s*n\s*\)|\{\s*n\s*\}|n)", " x ", str(text or "").replace("−", "-").replace("×", "*").replace("÷", "/"))
+def parse(text, names=("x",), extra=None):
+    """pupil's text -> SymPy expression; only numbers, the given letters, e, pi and the usual functions
+    extra: {letters: symbol} (terms u_0, u_1... of a system)"""
+    s = str(text or "")
+    if "w" in names:
+        s = re.sub(r"u_?\s*[({]\s*n\s*\+\s*1\s*[)}]", " w ", s)
+    s = re.sub(r"u_?\s*(?:\(\s*n\s*\)|\{\s*n\s*\}|n(?![a-z]))", " x ", s.replace("−", "-").replace("×", "*").replace("÷", "/"))
     s = re.sub(r"(?<=\d),(?=\d)", ".", s).replace("^", "**").strip()
     if not s:
         raise Bad("اكتب العبارة أولًا.")
@@ -41,20 +46,22 @@ def parse(text, names=("x",)):
     s = re.sub(r"(?<![a-zA-Z])(ln|log|exp|sqrt|abs|cbrt|cos|sin)\s*(?=\()", r" \1", s)
     loc = {"e": sp.E, "pi": sp.pi, **_FUN}
     for nm in names:
-        loc[nm] = x if nm == "x" else n
+        loc[nm] = {"x": x, "n": n, "w": W}[nm]
+    loc.update(extra or {})
+    ws = "|".join(["x", "n", "e", "pi", "w"] + list(extra or {}))
     for w in re.findall(r"[a-zA-Z]+", s):
         if w not in loc:
             raise Bad(f"الرمز «{w}» غير مقبول هنا.")
-    s = re.sub(r"([0-9)]|\bx\b|\bn\b|\be\b|\bpi\b)\s+(?=[0-9a-zA-Z(])", r"\1*", s)
+    s = re.sub(rf"([0-9)]|\b(?:{ws})\b)\s+(?=[0-9a-zA-Z(])", r"\1*", s)
     s = re.sub(r"([0-9)])(?=[a-zA-Z(])", r"\1*", s)
-    s = re.sub(r"\b(x|n|e|pi)\s*(?=\()", r"\1*", s)
+    s = re.sub(rf"\b({ws})\s*(?=\()", r"\1*", s)
     s = re.sub(r"\b(xn|nx)\b", "x*n", s)
     try:
         r = parse_expr(s, local_dict=loc, transformations=standard_transformations + (rationalize, implicit_multiplication_application))
         r = sp.sympify(r)
     except Exception:
         raise Bad("لم أفهم العبارة. راجع الأقواس والعمليات.")
-    if r.has(sp.zoo, sp.nan, sp.oo) or r.free_symbols - {x, n}:
+    if r.has(sp.zoo, sp.nan, sp.oo) or r.free_symbols - {x, n, W, *(extra or {}).values()}:
         raise Bad("عبارة غير معرّفة.")
     if any(q.exp.free_symbols and q.base.free_symbols for q in r.atoms(sp.Pow)):
         raise Bad("عبارة من الشكل $a^b$ بمتغير في الأساس والأس معًا: خارج البرنامج.")
@@ -73,11 +80,12 @@ class _Tex(LatexPrinter):
 
     def _print_log(self, expr, exp=None):
         a = expr.args[0]
-        t = r"\ln " + self._print(a) if (a.is_Integer and a > 0) or a.is_Symbol else rf"\ln\left({self._print(a)}\right)"
+        t = r"\ln " + self._print(a) if (a.is_Integer and a > 0) or (a.is_Symbol and "\\" not in a.name and " " not in a.name) else rf"\ln\left({self._print(a)}\right)"
         return t if exp is None else rf"\left({t}\right)^{{{exp}}}"
 
 
 _TEX = _Tex({"ln_notation": True})
+_TEX._settings["mul_symbol_latex_numbers"] = r" \times "
 
 
 def L(e):
@@ -119,6 +127,10 @@ def lin(parts):
             continue
         neg = c.could_extract_minus_sign()
         a = -c if neg else c
+        k, lg = a.as_coeff_Mul()
+        if body and lg.func == sp.log and not body[0].isdigit():            # n ln 2, not ln 2 n
+            out += ("-" if neg else "+" if out else "") + ("" if k == 1 else L(k) + r"\,") + body + r"\," + L(lg)
+            continue
         t = L(a) if not body else body if a == 1 else (rf"\left({L(a)}\right)" if a.is_Add else L(a)) + r"\," + body
         if body and a != 1 and a.is_number and (body[0].isdigit() or (body.startswith(r"\left(") and not body.endswith(r"\right)"))):
             t = (rf"\left({L(a)}\right)" if a.is_Add else L(a)) + r"\times " + body
@@ -132,6 +144,16 @@ def powl(q, ex="n"):
         k, m = int(q.exp), ex if len(ex) == 1 else f"({ex})"
         return "e^{" + ("-" if k < 0 else "") + (str(abs(k)) if abs(k) != 1 else "") + m + "}"
     return (L(q) if (q.is_Integer and q > 0) or q == sp.E else rf"\left({L(q)}\right)") + "^{" + ex + "}"
+
+
+class Ix:
+    """a sequence whose first term is u_s (s = 0 or 1): power n - s, number of terms n + 1 - s"""
+    def __init__(self, s=0):
+        self.s, self.e, self.c = s, n - s, n + 1 - s
+        self.ex, self.cx = ("n", "n+1") if s == 0 else ("n-1", "n")
+        self.cnt = r"\left(n+1\right)" if s == 0 else "n"
+        self.all = _rank(s)
+        self.sum = f"$S_n=u_{s}+u_{s + 1}+\\cdots+u_n$"
 
 
 def par(e):
@@ -156,16 +178,20 @@ def ival(a, b, la=None, lb=None):
 
 
 # ------------------------------------------------------------------ terms
-def terms_rec(f, u0, N=40):
+def terms_rec(f, u0, N=40, s=0):
     """exact as long as it stays short, then 40-digit numbers"""
-    out, u, k = [sp.nsimplify(u0) if u0.has(sp.Float) else u0], u0, 0
+    out, u, k = [sp.nsimplify(u0) if u0.has(sp.Float) else u0], u0, s
     while len(out) <= N:
         try:
             v = f.subs({x: u, n: k})
             if v.has(sp.zoo, sp.nan, sp.oo):
                 break
             if not v.has(sp.Float):
-                v = sp.simplify(v) if sp.count_ops(v) < 40 else v
+                w = sp.expand(v ** 2) if v.is_Pow or (v.is_Mul and not v.has(sp.exp, sp.log)) else None
+                if w is not None and w.is_Rational and w >= 0:          # square roots: quick way
+                    v = sp.sqrt(w) * (-1 if num(v) < 0 else 1)
+                else:
+                    v = sp.simplify(v) if sp.count_ops(v) < 40 else v
                 if sp.count_ops(v) > 12 or (v.is_Rational and max(abs(v.p), v.q) > 10 ** 12):
                     v = sp.N(v, 40)
             else:
@@ -179,9 +205,9 @@ def terms_rec(f, u0, N=40):
     return out
 
 
-def _same(expr, terms, start=0):
-    """closed form against the computed terms"""
-    for k, t in list(enumerate(terms[:9]))[start:]:
+def _same(expr, terms, s=0):
+    """closed form against the computed terms (the first one is u_s)"""
+    for k, t in enumerate(terms[:9], s):
         a, b = num(expr.subs(n, k)), num(t)
         if abs(a - b) > 1e-8 * max(1.0, abs(b)):
             return False
@@ -388,9 +414,10 @@ def _rank(p):
     return ALL if p == 0 else rf"من أجل كل عدد طبيعي $n\geqslant {p}$"
 
 
-def _sec_inc(f, ts, st):
-    p, s, lim = st["p"], st["s"], st["lim"]
-    up = ts[p]
+def _sec_inc(f, ts, st, s0=0):
+    i, s, lim = st["p"], st["s"], st["lim"]
+    p = i + s0                # rank of the first term used
+    up = ts[i]
     tu, _ = short(up)
     u = rf"u_{{{p}}}"
     first = tu if short(up)[1] else u
@@ -399,7 +426,7 @@ def _sec_inc(f, ts, st):
          (("[" + tl if lim else r"]-\infty") + ";" + first + "]"))
     out = [("اتجاه تغير الدالة $f$", _derivative(f, I, 1))]
     le, word = (r"\leqslant", "الأعلى") if s > 0 else (r"\geqslant", "الأسفل")
-    u1 = short(ts[p + 1])[0]
+    u1 = short(ts[i + 1])[0]
     rk = _rank(p)
     # 1) bounds by induction
     if lim:
@@ -418,7 +445,7 @@ def _sec_inc(f, ts, st):
         mid = rf"u_{{n+1}}{o} {u1}"
         cmp_ = rf"{u1}{o} {first}"
         reason = rf"لأن $f\left({first}\right)=u_{{{p + 1}}}={u1}$"
-    if not short(ts[p + 1])[1]:
+    if not short(ts[i + 1])[1]:
         reason = reason.replace(rf"u_{{{p + 1}}}={u1}", rf"u_{{{p + 1}}}\approx {u1}")
     out.append(("البرهان بالتراجع: " + ("حصر حدود المتتالية" if lim else "المتتالية محدودة من جهة واحدة"), [
         ("text", f"نبرهن بالتراجع أنه {rk}: الخاصية $P(n)$:"), ("math", prop),
@@ -440,13 +467,13 @@ def _sec_inc(f, ts, st):
             items.append(("text", f"{rk}، حسب السؤال السابق:"))
             items += [("math", w) for w in prod[1]]
         items.append(("ok", rf"إذن $u_{{n+1}}-u_{{n}}{r'\geqslant' if s > 0 else r'\leqslant'} 0$، أي $(u_n)$ {word_v}"
-                      + (f" ابتداءً من الرتبة ${p}$." if p else ".")))
+                      + (f" ابتداءً من الرتبة ${p}$." if i else ".")))
     else:
         items = [("text", f"نبرهن بالتراجع أنه {rk}:"), ("math", rf"u_{{n}}{le} u_{{n+1}}"),
-                 ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[p])}$ و $u_{{{p + 1}}}{eq(ts[p + 1])}$، ومنه $u_{{{p}}}{le} u_{{{p + 1}}}$."),
+                 ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[i])}$ و $u_{{{p + 1}}}{eq(ts[i + 1])}$، ومنه $u_{{{p}}}{le} u_{{{p + 1}}}$."),
                  ("text", rf"**الوراثة:** نفرض $u_{{n}}{le} u_{{n+1}}$. الدالة $f$ متزايدة تمامًا على $I$، ومنه $f(u_{{n}}){le} f(u_{{n+1}})$ أي:"),
                  ("math", rf"u_{{n+1}}{le} u_{{n+2}}"),
-                 ("ok", f"إذن $(u_n)$ {word_v}" + (f" ابتداءً من الرتبة ${p}$." if p else "."))]
+                 ("ok", f"إذن $(u_n)$ {word_v}" + (f" ابتداءً من الرتبة ${p}$." if i else "."))]
     out.append(("اتجاه تغير المتتالية", items))
     # 3) convergence
     if lim:
@@ -464,39 +491,41 @@ def _sec_inc(f, ts, st):
     return out
 
 
-def _sec_dec(f, ts, st):
-    p = st["p"]
-    lo, hi = (ts[p], ts[p + 1]) if num(ts[p]) < num(ts[p + 1]) else (ts[p + 1], ts[p])
+def _sec_dec(f, ts, st, s0=0):
+    i = st["p"]
+    p = i + s0
+    lo, hi = (ts[i], ts[i + 1]) if num(ts[i]) < num(ts[i + 1]) else (ts[i + 1], ts[i])
     a, b = short(lo)[0], short(hi)[0]
     I = (st["lo"], st["hi"], f"[{a};{b}]")
-    u2 = short(ts[p + 2])[0]
-    first = num(ts[p]) < num(ts[p + 1])      # u_p is the lower end
+    u2 = short(ts[i + 2])[0]
+    first = num(ts[i]) < num(ts[i + 1])      # u_p is the lower end
     img = rf"f\left({b}\right)\leqslant f(u_{{n}})\leqslant f\left({a}\right)"
     mid = rf"{u2}\leqslant u_{{n+1}}\leqslant {b}" if first else rf"{a}\leqslant u_{{n+1}}\leqslant {u2}"
     prop = rf"{a}\leqslant u_{{n}}\leqslant {b}"
     return [("اتجاه تغير الدالة $f$", _derivative(f, I, -1)),
             ("البرهان بالتراجع: حصر حدود المتتالية", [
                 ("text", f"نبرهن بالتراجع أنه {_rank(p)}: الخاصية $P(n)$:"), ("math", prop),
-                ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[p])}$، والخاصية $P({p})$ محققة."),
+                ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[i])}$، والخاصية $P({p})$ محققة."),
                 ("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة. الدالة $f$ متناقصة تمامًا على $I$، ومنه:"), ("math", img), ("text", "أي:"), ("math", mid),
                 ("ok", f"ومنه $P(n+1)$ صحيحة، وحسب مبدأ الاستدلال بالتراجع: {_rank(p)}، ${prop}$.")]),
             ("اتجاه تغير المتتالية", [
-                ("text", rf"$u_{{{p}}}{eq(ts[p])}$ ، $u_{{{p + 1}}}{eq(ts[p + 1])}$ ، $u_{{{p + 2}}}{eq(ts[p + 2])}$."),
+                ("text", rf"$u_{{{p}}}{eq(ts[i])}$ ، $u_{{{p + 1}}}{eq(ts[i + 1])}$ ، $u_{{{p + 2}}}{eq(ts[i + 2])}$."),
                 ("ok", "الفرق بين حدين متتاليين يغيّر إشارته، إذن $(u_n)$ ليست رتيبة.")])]
 
 
 # ---- auxiliary sequences
-def _limit_geo(q):
+def _limit_geo(q, ex="n"):
     if abs(num(q)) < 1:
-        return rf"$-1<{L(q)}<1$، ومنه $\displaystyle {LIM}{powl(q)}=0$"
+        return rf"$-1<{L(q)}<1$، ومنه $\displaystyle {LIM}{powl(q, ex)}=0$"
     return ""
 
 
-def _sum_geo(v0, q, name="v"):
-    return rf"{name}_{{0}}\times\frac{{1-q^{{n+1}}}}{{1-q}}={par(v0)}\times\frac{{1-{powl(q, 'n+1')}}}{{1-{par(q)}}}"
+def _sum_geo(v0, q, ix, name="v"):
+    """[with letters, with numbers]"""
+    return [rf"{name}_{{{ix.s}}}\times\frac{{1-q^{{{ix.cx}}}}}{{1-q}}", rf"{par(v0)}\times\frac{{1-{powl(q, ix.cx)}}}{{1-{par(q)}}}"]
 
 
-def _aux_affine(a, b, ts):
+def _aux_affine(a, b, ts, ix):
     """u_{n+1} = a u_n + b"""
     u0 = ts[0]
     out = []
@@ -505,60 +534,60 @@ def _aux_affine(a, b, ts):
     if a == 1:
         if b == 0:
             return out, None
-        expr = u0 + b * n
-        S = (n + 1) * (2 * u0 + b * n) / 2
+        expr = sp.expand(u0 + b * ix.e)
+        S = ix.c * (2 * u0 + b * ix.e) / 2
         out.append(("طبيعة المتتالية وعبارة الحد العام", [
-            ("ok", rf"$u_{{n+1}}-u_{{n}}={L(b)}$، إذن $(u_n)$ حسابية أساسها $r={L(b)}$ وحدها الأول $u_0={L(u0)}$."),
-            ("math", "u_{n}=u_{0}+n\\,r"), ("result", f"u_{{n}}={lin([(b, 'n'), (u0, '')])}"),
+            ("ok", rf"$u_{{n+1}}-u_{{n}}={L(b)}$، إذن $(u_n)$ حسابية أساسها $r={L(b)}$ وحدها الأول $u_{ix.s}={L(u0)}$."),
+            ("math", "u_{n}=u_{0}+n\\,r" if ix.s == 0 else "u_{n}=u_{1}+(n-1)\\,r"), ("result", f"u_{{n}}={lin([(b, 'n'), (expr.subs(n, 0), '')])}"),
             ("result", LIM + rf"u_{{n}}={'+' if num(b) > 0 else '-'}\infty")]))
-        out.append(("المجموع", [("text", "$S_n=u_0+u_1+\\cdots+u_n$ مجموع $n+1$ حدًا متتابعًا من متتالية حسابية:"),
-                                ("math", r"S_{n}=\frac{n+1}{2}\left(u_{0}+u_{n}\right)"), ("result", f"S_{{n}}={L(sp.factor(S))}")]))
+        out.append(("المجموع", [("text", f"{ix.sum} مجموع ${ix.cx}$ حدًا متتابعًا من متتالية حسابية:"),
+                                ("math", rf"S_{{n}}=\frac{{{ix.cx}}}{{2}}\left(u_{{{ix.s}}}+u_{{n}}\right)"), ("result", f"S_{{n}}={L(sp.factor(S))}")]))
         return out, (expr, S, sp.oo if num(b) > 0 else -sp.oo)
     al = sp.radsimp(sp.simplify(b / (1 - a)))
     v0 = sp.radsimp(sp.simplify(u0 - al))
-    expr = v0 * a ** n + al
+    expr = v0 * a ** ix.e + al
     if v0 == 0:
-        return [("المتتالية ثابتة", [("ok", f"$u_0={L(al)}$ هو حل المعادلة $f(x)=x$، إذن {ALL}: $u_n={L(al)}$.")])], (expr, al * (n + 1), al)
+        return [("المتتالية ثابتة", [("ok", f"$u_{ix.s}={L(al)}$ هو حل المعادلة $f(x)=x$، إذن {ix.all}: $u_n={L(al)}$.")])], (expr, al * ix.c, al)
     if b == 0:
         out.append(("طبيعة المتتالية وعبارة الحد العام", [
-            ("ok", rf"$u_{{n+1}}={L(a)}\,u_{{n}}$، إذن $(u_n)$ هندسية أساسها $q={L(a)}$ وحدها الأول $u_0={L(u0)}$."),
-            ("math", r"u_{n}=u_{0}\times q^{n}"), ("result", f"u_{{n}}={lin([(u0, powl(a))])}")]))
+            ("ok", rf"$u_{{n+1}}={L(a)}\,u_{{n}}$، إذن $(u_n)$ هندسية أساسها $q={L(a)}$ وحدها الأول $u_{ix.s}={L(u0)}$."),
+            ("math", rf"u_{{n}}=u_{{{ix.s}}}\times q^{{{ix.ex}}}"), ("result", f"u_{{n}}={lin([(u0, powl(a, ix.ex))])}")]))
     else:
         out.append(("المتتالية المساعدة", [
-            ("text", rf"نضع {ALL}: $v_{{n}}={L(U - al)}$، حيث ${L(al)}$ هو حل المعادلة $f(x)=x$."),
+            ("text", rf"نضع {ix.all}: $v_{{n}}={L(U - al)}$، حيث ${L(al)}$ هو حل المعادلة $f(x)=x$."),
             ("math", rf"v_{{n+1}}={L(sp.Symbol('u_{n+1}', real=True) - al)}={at(a * x + b)}{'-' if num(al) > 0 else '+'}{L(abs(al)) if al.is_Rational else par(abs(al))}"),
             ("math", rf"v_{{n+1}}={at(a * x + sp.simplify(b - al))}={L(a)}\left({L(U - al)}\right)"),
             ("result", rf"v_{{n+1}}={L(a)}\,v_{{n}}"),
-            ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(a)}$ وحدها الأول $v_0={L(sp.Symbol('u_{0}', real=True) - al)}={L(v0)}$.")]))
+            ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(a)}$ وحدها الأول $v_{ix.s}={L(sp.Symbol('u_{%d}' % ix.s, real=True) - al)}={L(v0)}$.")]))
         out.append(("عبارة الحد العام", [
-            ("math", rf"v_{{n}}=v_{{0}}\times q^{{n}}={lin([(v0, powl(a))])}"),
+            ("math", rf"v_{{n}}=v_{{{ix.s}}}\times q^{{{ix.ex}}}={lin([(v0, powl(a, ix.ex))])}"),
             ("text", rf"ولدينا $u_{{n}}={lin([(1, 'v_{n}'), (al, '')])}$، ومنه:"),
-            ("result", f"u_{{n}}={lin([(v0, powl(a)), (al, '')])}")]))
+            ("result", f"u_{{n}}={lin([(v0, powl(a, ix.ex)), (al, '')])}")]))
     if abs(num(a)) < 1:
-        lim, items = al, [("text", _limit_geo(a) + "، ومنه:"), ("result", LIM + f"u_{{n}}={L(al)}")]
+        lim, items = al, [("text", _limit_geo(a, ix.ex) + "، ومنه:"), ("result", LIM + f"u_{{n}}={L(al)}")]
     elif num(a) > 1:
         sg = 1 if num(v0) > 0 else -1
         lim = sg * sp.oo
-        items = [("text", rf"${L(a)}>1$، ومنه $\displaystyle {LIM}{powl(a)}=+\infty$، و ${L(v0)}{'>' if sg > 0 else '<'}0$، ومنه:"),
+        items = [("text", rf"${L(a)}>1$، ومنه $\displaystyle {LIM}{powl(a, ix.ex)}=+\infty$، و ${L(v0)}{'>' if sg > 0 else '<'}0$، ومنه:"),
                  ("result", LIM + rf"u_{{n}}={'+' if sg > 0 else '-'}\infty")]
     else:
         lim, items = None, [("ok", rf"$q={L(a)}\leqslant -1$، إذن $(v_n)$ ليس لها نهاية، وبالتالي $(u_n)$ متباعدة وليس لها نهاية.")]
     out.append(("النهاية بدلالة عبارة الحد العام", items))
     # S = v0 (1-a^{n+1})/(1-a) + al (n+1)
     k = sp.radsimp(sp.simplify(v0 / (1 - a)))
-    S = k * (1 - a ** (n + 1)) + al * (n + 1)
-    it = [("text", "$S_n=u_0+u_1+\\cdots+u_n$ (عدد الحدود $n+1$):")]
+    S = k * (1 - a ** ix.c) + al * ix.c
+    it = [("text", f"{ix.sum} (عدد الحدود ${ix.cx}$):")]
     if b != 0:
-        it.append(("math", "S_{n}=" + lin([(1, r"\left(v_{0}+v_{1}+\cdots+v_{n}\right)"), (al, r"\left(n+1\right)")])))
-        it.append(("math", "v_{0}+v_{1}+\\cdots+v_{n}=" + _sum_geo(v0, a)))
+        it.append(("math", "S_{n}=" + lin([(1, rf"\left(v_{{{ix.s}}}+\cdots+v_{{n}}\right)"), (al, ix.cnt)])))
+        it += [("math", rf"v_{{{ix.s}}}+\cdots+v_{{n}}=" + t) for t in _sum_geo(v0, a, ix)]
     else:
-        it.append(("math", "S_{n}=" + _sum_geo(u0, a, "u")))
-    it.append(("result", "S_{n}=" + lin([geo_sum(k, a), (al, r"\left(n+1\right)")])))
+        it += [("math", "S_{n}=" + t) for t in _sum_geo(u0, a, ix, "u")]
+    it.append(("result", "S_{n}=" + bare(lin([geo_sum(k, a, ix.cx), (al, ix.cnt)]))))
     out.append(("المجموع", it))
     return out, (expr, S, lim)
 
 
-def _aux_homo(co, f, ts, fixes):
+def _aux_homo(co, f, ts, fixes, ix):
     a, b, c, d = co
     u0 = ts[0]
     fx = [q for q in fixes if not q.name]
@@ -569,17 +598,17 @@ def _aux_homo(co, f, ts, fixes):
         if sp.simplify(u0 - al) == 0:
             return [], None
         r, v0 = sp.simplify(c / (c * al + d)), sp.simplify(1 / (u0 - al))
-        vn = v0 + r * n
+        vn = sp.expand(v0 + r * ix.e)
         expr = al + 1 / vn
         return [("المتتالية المساعدة", [
-            ("text", rf"المعادلة $f(x)=x$ تقبل حلًا مضاعفًا ${L(al)}$. نضع {ALL}: $v_{{n}}=\dfrac{{1}}{{{L(U - al)}}}$."),
+            ("text", rf"المعادلة $f(x)=x$ تقبل حلًا مضاعفًا ${L(al)}$. نضع {ix.all}: $v_{{n}}=\dfrac{{1}}{{{L(U - al)}}}$."),
             ("math", rf"{UN1}{'-' if num(al) > 0 else '+'}{L(abs(al))}=\frac{{{L(sp.factor(sp.simplify((c * al + d) * (U - al))))}}}{{{L((c * x + d).subs(x, U))}}}" if al != 0 else
              rf"{UN1}={at(f)}"),
             ("math", rf"v_{{n+1}}=\frac{{{L((c * x + d).subs(x, U))}}}{{{L(sp.factor(sp.simplify((c * al + d) * (U - al))))}}}"),
             ("result", rf"v_{{n+1}}={lin([(1, 'v_{n}'), (r, '')])}"),
-            ("ok", rf"إذن $(v_n)$ حسابية أساسها $r={L(r)}$ وحدها الأول $v_0=\dfrac{{1}}{{u_0{'-' if num(al) >= 0 else '+'}{L(abs(al))}}}={L(v0)}$.")]),
+            ("ok", rf"إذن $(v_n)$ حسابية أساسها $r={L(r)}$ وحدها الأول $v_{ix.s}=\dfrac{{1}}{{u_{ix.s}{'' if al == 0 else ('-' if num(al) > 0 else '+') + L(abs(al))}}}={L(v0)}$.")]),
             ("عبارة الحد العام والنهاية", [
-                ("math", f"v_{{n}}={lin([(r, 'n'), (v0, '')])}"), ("text", rf"ولدينا $u_{{n}}={lin([(al, '')]) + '+' if al != 0 else ''}\dfrac{{1}}{{v_{{n}}}}$، ومنه:"),
+                ("math", f"v_{{n}}={lin([(r, 'n'), (vn.subs(n, 0), '')])}"), ("text", rf"ولدينا $u_{{n}}={lin([(al, '')]) + '+' if al != 0 else ''}\dfrac{{1}}{{v_{{n}}}}$، ومنه:"),
                 ("result", f"u_{{n}}={L(sp.factor(sp.together(expr)))}"),
                 ("text", rf"$\displaystyle {LIM}v_{{n}}={'+' if num(r) > 0 else '-'}\infty$، ومنه:"), ("result", LIM + f"u_{{n}}={L(al)}")])], (expr, None, al)
     if len(fx) != 2 or num(disc) <= 0:
@@ -591,20 +620,20 @@ def _aux_homo(co, f, ts, fixes):
     if any(abs(num(u0 - t)) < 1e-12 for t in (A, B)):
         return [], None
     v0 = sp.radsimp(sp.simplify((u0 - A) / (u0 - B)))
-    expr = (A - B * v0 * q ** n) / (1 - v0 * q ** n)
+    expr = (A - B * v0 * q ** ix.e) / (1 - v0 * q ** ix.e)
     Dn = (c * x + d).subs(x, U)
     kA, kB = sp.radsimp(sp.simplify((a * d - b * c) / (c * A + d))), sp.radsimp(sp.simplify((a * d - b * c) / (c * B + d)))
 
     def shift(t):
         return "u_{n+1}" if t == 0 else rf"u_{{n+1}}{'-' if num(t) > 0 else '+'}{L(abs(t))}"
     fa, fb = L(sp.Mul(kA, U - A, evaluate=False)) if kA != 1 else L(U - A), L(sp.Mul(kB, U - B, evaluate=False)) if kB != 1 else L(U - B)
-    items = [("text", rf"للمعادلة $f(x)=x$ حلان ${L(A)}$ و ${L(B)}$. نضع {ALL}:"), ("math", rf"v_{{n}}=\frac{{{L(U - A)}}}{{{L(U - B)}}}"),
+    items = [("text", rf"للمعادلة $f(x)=x$ حلان ${L(A)}$ و ${L(B)}$. نضع {ix.all}:"), ("math", rf"v_{{n}}=\frac{{{L(U - A)}}}{{{L(U - B)}}}"),
              ("text", "نحسب البسط والمقام في الرتبة $n+1$:"),
              ("math", rf"{shift(A)}=\frac{{{fa}}}{{{L(Dn)}}}"), ("math", rf"{shift(B)}=\frac{{{fb}}}{{{L(Dn)}}}"),
              ("text", "بالقسمة طرفًا على طرف:"), ("result", rf"v_{{n+1}}={L(q)}\,v_{{n}}"),
-             ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(q)}$ وحدها الأول $v_0={L(v0)}$.")]
-    vt = lin([(v0, powl(q))])
-    top, bot = lin([(A, ""), (-B * v0, powl(q))]), lin([(1, ""), (-v0, powl(q))])
+             ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(q)}$ وحدها الأول $v_{ix.s}={L(v0)}$.")]
+    vt = lin([(v0, powl(q, ix.ex))])
+    top, bot = lin([(A, ""), (-B * v0, powl(q, ix.ex))]), lin([(1, ""), (-v0, powl(q, ix.ex))])
     out = [("المتتالية المساعدة", items), ("عبارة الحد العام", [
         ("math", f"v_{{n}}={vt}"),
         ("text", rf"من $v_{{n}}{chr(92) + 'left(' + L(U - B) + chr(92) + 'right)' if B != 0 else chr(92) + ',u_{n}'}={L(U - A)}$ نستخرج $u_n$:"),
@@ -612,11 +641,11 @@ def _aux_homo(co, f, ts, fixes):
     lim = None
     if abs(num(q)) < 1:
         lim = A
-        out.append(("النهاية بدلالة عبارة الحد العام", [("text", _limit_geo(q) + "، ومنه:"), ("result", LIM + f"u_{{n}}={L(A)}")]))
+        out.append(("النهاية بدلالة عبارة الحد العام", [("text", _limit_geo(q, ix.ex) + "، ومنه:"), ("result", LIM + f"u_{{n}}={L(A)}")]))
     return out, (expr, None, lim)
 
 
-def _aux_power(f, ts):
+def _aux_power(f, ts, ix):
     """u_{n+1} - a = k (u_n - a)^p : v_n = ln((u_n - a)/h) is geometric of ratio p"""
     for pw in f.atoms(sp.Pow):
         p, base = pw.exp, pw.base
@@ -634,21 +663,21 @@ def _aux_power(f, ts):
         if v0 == 0:
             return [], None
         inside = (U - a) / h
-        expr = a + h * sp.exp(v0 * p ** n)
+        expr = a + h * sp.exp(v0 * p ** ix.e)
         lim = a + h
         nxt = sp.Symbol("u_{n+1}", real=True)
         return [("المتتالية المساعدة", [
-            ("text", rf"{ALL}: $u_{{n}}>{L(a)}$. نضع $v_{{n}}={L(sp.log(inside))}$."),
+            ("text", rf"{ix.all}: $u_{{n}}>{L(a)}$. نضع $v_{{n}}={L(sp.log(inside))}$."),
             ("math", rf"v_{{n+1}}={L(sp.log((nxt - a) / h))}={L(p)}\,{L(sp.log(inside))}"), ("result", rf"v_{{n+1}}={L(p)}\,v_{{n}}"),
-            ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(p)}$ وحدها الأول $v_0={L(v0)}$.")]),
+            ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(p)}$ وحدها الأول $v_{ix.s}={L(v0)}$.")]),
             ("عبارة الحد العام والنهاية", [
-                ("math", f"v_{{n}}={lin([(v0, powl(p))])}"), ("text", rf"ولدينا $u_{{n}}={lin([(h, 'e^{v_{n}}'), (a, '')])}$، ومنه:"),
-                ("result", "u_{n}=" + lin([(h, "e^{" + lin([(v0, powl(p))]) + "}"), (a, "")])),
-                ("text", _limit_geo(p) + r"، أي $v_n$ تؤول إلى $0$ و $e^{v_n}$ تؤول إلى $1$، ومنه:"), ("result", LIM + f"u_{{n}}={L(sp.simplify(lim))}")])], (expr, None, lim)
+                ("math", f"v_{{n}}={lin([(v0, powl(p, ix.ex))])}"), ("text", rf"ولدينا $u_{{n}}={lin([(h, 'e^{v_{n}}'), (a, '')])}$، ومنه:"),
+                ("result", "u_{n}=" + lin([(h, "e^{" + lin([(v0, powl(p, ix.ex))]) + "}"), (a, "")])),
+                ("text", _limit_geo(p, ix.ex) + r"، أي $v_n$ تؤول إلى $0$ و $e^{v_n}$ تؤول إلى $1$، ومنه:"), ("result", LIM + f"u_{{n}}={L(sp.simplify(lim))}")])], (expr, None, lim)
     return [], None
 
 
-def _with_n(f, ts):
+def _with_n(f, ts, ix):
     """u_{n+1} = a u_n + b n + c"""
     if not f.is_polynomial(x, n):
         raise Bad("عندما تحتوي العبارة على $n$، اكتبها على الشكل: $a\\,u_n+b\\,n+c$.")
@@ -658,45 +687,45 @@ def _with_n(f, ts):
     a, b, c = P.coeff_monomial(x), P.coeff_monomial(n), P.coeff_monomial(1)
     u0 = ts[0]
     if a == 1:
-        expr = sp.expand(u0 + b * n * (n - 1) / 2 + c * n)
+        expr = sp.expand(u0 + b * n * (n - 1) / 2 + c * ix.e)
         sg = "+" if num(b) > 0 else "-"
         return [("عبارة الحد العام", [
-            ("text", f"{ALL}: $u_{{n+1}}-u_{{n}}={lin([(b, 'n'), (c, '')])}$. نجمع هذه المساواة من $0$ إلى $n-1$:"),
-            ("math", rf"u_{{n}}-u_{{0}}={par(b)}\times\frac{{n(n-1)}}{{2}}+{par(c)}\,n" if c != 0 else rf"u_{{n}}-u_{{0}}={par(b)}\times\frac{{n(n-1)}}{{2}}"),
+            ("text", f"{ix.all}: $u_{{n+1}}-u_{{n}}={lin([(b, 'n'), (c, '')])}$. نجمع هذه المساواة من ${ix.s}$ إلى $n-1$:"),
+            ("math", rf"u_{{n}}-u_{{{ix.s}}}={par(b)}\times\frac{{n(n-1)}}{{2}}{'+' if num(c) > 0 else ''}{lin([(c, ix.ex if ix.s == 0 else '(n-1)')])}" if c != 0 else rf"u_{{n}}-u_{{{ix.s}}}={par(b)}\times\frac{{n(n-1)}}{{2}}"),
             ("result", f"u_{{n}}={L(expr)}"), ("result", LIM + rf"u_{{n}}={sg}\infty")])], (expr, None, sp.oo if sg == "+" else -sp.oo)
     if a == 0:
         raise Bad("اكتب العبارة بدلالة $u_n$.")
     al = sp.simplify(b / (1 - a))
     be = sp.simplify((c - al) / (1 - a))
-    v0 = sp.simplify(u0 - be)
+    v0 = sp.simplify(u0 - be - al * ix.s)
     line = lin([(al, "n"), (be, "")])
     neg = lin([(1, "u_{n}"), (-al, "n"), (-be, "")])
-    expr = v0 * a ** n + al * n + be
+    expr = v0 * a ** ix.e + al * n + be
     out = [("المتتالية المساعدة", [
         ("text", rf"نبحث عن $\alpha$ و $\beta$ بحيث تكون المتتالية $\alpha n+\beta$ محققة للعلاقة نفسها:"),
         ("math", r"\alpha(n+1)+\beta=" + lin([(a, r"\left(\alpha n+\beta\right)"), (b, "n"), (c, "")])),
-        ("text", rf"بالمطابقة: $\alpha={L(al)}$ و $\beta={L(be)}$. نضع {ALL}:"), ("math", f"v_{{n}}={neg}"),
+        ("text", rf"بالمطابقة: $\alpha={L(al)}$ و $\beta={L(be)}$. نضع {ix.all}:"), ("math", f"v_{{n}}={neg}"),
         ("math", rf"v_{{n+1}}=u_{{n+1}}-\left({lin([(al, '(n+1)'), (be, '')])}\right)={lin([(a, 'u_{n}'), (sp.simplify(-a * al), 'n'), (sp.simplify(-a * be), '')])}"),
-        ("result", rf"v_{{n+1}}={L(a)}\,v_{{n}}"), ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(a)}$ وحدها الأول $v_0={L(v0)}$.")])]
+        ("result", rf"v_{{n+1}}={L(a)}\,v_{{n}}"), ("ok", rf"إذن $(v_n)$ هندسية أساسها $q={L(a)}$ وحدها الأول $v_{ix.s}={L(v0)}$.")])]
     k = sp.simplify(v0 / (1 - a))
-    S = k * (1 - a ** (n + 1)) + al * n * (n + 1) / 2 + be * (n + 1)
+    S = k * (1 - a ** ix.c) + al * n * (n + 1) / 2 + be * ix.c
     lim, items = None, []
     if abs(num(a)) < 1 or v0 == 0:
         sg = 1 if num(al) > 0 else -1
         lim = sg * sp.oo
-        items = [("text", (_limit_geo(a) + " و " if v0 != 0 else "") + rf"$\displaystyle {LIM}\left({line}\right)={'+' if sg > 0 else '-'}\infty$، ومنه:"),
+        items = [("text", (_limit_geo(a, ix.ex) + " و " if v0 != 0 else "") + rf"$\displaystyle {LIM}\left({line}\right)={'+' if sg > 0 else '-'}\infty$، ومنه:"),
                  ("result", LIM + rf"u_{{n}}={'+' if sg > 0 else '-'}\infty")]
     elif num(a) > 1:
         sg = 1 if num(v0) > 0 else -1
         lim = sg * sp.oo
-        items = [("text", rf"نضع ${powl(a)}$ عاملًا مشتركًا، وبالتزايد المقارن $\displaystyle {LIM}\frac{{n}}{{{powl(a)}}}=0$، و $\displaystyle {LIM}{powl(a)}=+\infty$، ومنه:"),
+        items = [("text", rf"نضع ${powl(a, ix.ex)}$ عاملًا مشتركًا، وبالتزايد المقارن $\displaystyle {LIM}\frac{{n}}{{{powl(a, ix.ex)}}}=0$، و $\displaystyle {LIM}{powl(a, ix.ex)}=+\infty$، ومنه:"),
                  ("result", LIM + rf"u_{{n}}={'+' if sg > 0 else '-'}\infty")]
-    out.append(("عبارة الحد العام والنهاية", [("math", f"v_{{n}}={lin([(v0, powl(a))])}"),
-                                             ("result", f"u_{{n}}={lin([(v0, powl(a)), (al, 'n'), (be, '')])}")] + items))
+    out.append(("عبارة الحد العام والنهاية", [("math", f"v_{{n}}={lin([(v0, powl(a, ix.ex))])}"),
+                                             ("result", f"u_{{n}}={lin([(v0, powl(a, ix.ex)), (al, 'n'), (be, '')])}")] + items))
     out.append(("المجموع", [
-        ("text", "$S_n=u_0+u_1+\\cdots+u_n$:"),
-        ("math", "S_{n}=" + lin([(1, r"\left(v_{0}+\cdots+v_{n}\right)"), (al, r"\left(0+1+\cdots+n\right)"), (be, r"\left(n+1\right)")])),
-        ("result", "S_{n}=" + lin([geo_sum(k, a), (al, r"\frac{n(n+1)}{2}"), (be, r"\left(n+1\right)")]))]))
+        ("text", f"{ix.sum}:"),
+        ("math", "S_{n}=" + lin([(1, rf"\left(v_{{{ix.s}}}+\cdots+v_{{n}}\right)"), (al, r"\left(0+1+\cdots+n\right)" if ix.s == 0 else r"\left(1+2+\cdots+n\right)"), (be, ix.cnt)])),
+        ("result", "S_{n}=" + bare(lin([geo_sum(k, a, ix.cx), (al, r"\frac{n(n+1)}{2}"), (be, ix.cnt)])))]))
     return out, (expr, S, lim)
 
 
@@ -708,23 +737,25 @@ def _partial(ts):
     return out
 
 
-def analyse_rec(f, u0):
+def analyse_rec(f, u0, s=0, aux=True):
+    """u_{n+1} = f(u_n) with the first term u_s, s = 0 or 1; aux False: v_n is given in the exercise (suites_pair.py)"""
+    ix = Ix(s)
     if u0.free_symbols:
-        raise Bad("الحد الأول $u_0$ عدد.")
+        raise Bad(f"الحد الأول $u_{s}$ عدد.")
     if not f.has(x):
         raise Bad("اكتب عبارة $u_{n+1}$ بدلالة $u_n$.")
     try:
         num(u0)
     except Exception:
         raise Bad("الحد الأول غير معرّف.")
-    ts = terms_rec(f, u0)
+    ts = terms_rec(f, u0, s=s)
     if len(ts) < 4:
         big = len(ts) > 1 and abs(num(ts[-1])) > 1e15
         if not big:
-            raise Bad(f"الحد $u_{{{len(ts)}}}$ غير معرّف: لا يمكن توليد المتتالية بهذا الحد الأول.")
-    res = {"f": f, "u0": u0, "terms": ts, "free": [("حساب الحدود الأولى", _first_terms(ts))], "full": [], "fixes": [], "limit": None, "expr": None, "sum": None}
+            raise Bad(f"الحد $u_{{{len(ts) + s}}}$ غير معرّف: لا يمكن توليد المتتالية بهذا الحد الأول.")
+    res = {"f": f, "u0": u0, "start": s, "terms": ts, "free": [("حساب الحدود الأولى", _first_terms(ts, s))], "full": [], "fixes": [], "limit": None, "expr": None, "sum": None}
     if f.has(n):
-        secs, tri = _with_n(f, ts)
+        secs, tri = _with_n(f, ts, ix) if aux else ([], None)
         res["with_n"] = True
     else:
         res["with_n"] = False
@@ -740,32 +771,32 @@ def analyse_rec(f, u0):
         st = _study(f, ts, fixes)
         if st and "const" in st:
             p = st["const"]
-            res["full"].append(("طبيعة المتتالية", [("ok", f"$u_{{{p + 1}}}=u_{{{p}}}$، إذن $(u_n)$ ثابتة" + (f" ابتداءً من الرتبة ${p}$" if p else "") + f": $u_n={short(ts[p])[0]}$.")]))
+            res["full"].append(("طبيعة المتتالية", [("ok", f"$u_{{{p + s + 1}}}=u_{{{p + s}}}$، إذن $(u_n)$ ثابتة" + (f" ابتداءً من الرتبة ${p + s}$" if p else "") + f": $u_n={short(ts[p])[0]}$.")]))
             res["limit"] = ts[p]
             return res
         if st and st["kind"] == "inc":
-            res["full"] += _sec_inc(f, ts, st)
+            res["full"] += _sec_inc(f, ts, st, s)
             v = st["value"]
             res["limit"] = v.e if isinstance(v, Fix) else v
         elif st:
-            res["full"] += _sec_dec(f, ts, st)
+            res["full"] += _sec_dec(f, ts, st, s)
         res["study"] = st
         aff, hom = _affine(f), _homo(f)
         try:
-            secs, tri = _aux_affine(*aff, ts) if aff else _aux_homo(hom, f, ts, fixes) if hom else _aux_power(f, ts)
+            secs, tri = ([], None) if not aux else _aux_affine(*aff, ts, ix) if aff else _aux_homo(hom, f, ts, fixes, ix) if hom else _aux_power(f, ts, ix)
         except (ValueError, ZeroDivisionError, TypeError):
             secs, tri = [], None
     if tri:
         expr, S, lim = tri
-        if not _same(expr, ts):
+        if not _same(expr, ts, s):
             secs = []
         else:
             res["expr"] = expr
             if S is not None:
-                if _same(S, _partial(ts)):
+                if _same(S, _partial(ts), s):
                     res["sum"] = S
                 else:
-                    secs = [s for s in secs if s[0] != "المجموع"]
+                    secs = [q for q in secs if q[0] != "المجموع"]
             if res["limit"] is None and lim is not None:
                 res["limit"] = lim
     res["full"] += secs
@@ -894,9 +925,21 @@ def ratio(k):
     return -a / sp.expand(-b) if num(b) < 0 else k
 
 
-def geo_sum(k, q):
+def bare(t):
+    """(1-q^{n+1}) alone -> without brackets"""
+    if not t.startswith(r"\left("):
+        return t
+    d = 0
+    for m in re.finditer(r"\\left\(|\\right\)", t):
+        d += 1 if "left" in m[0] else -1
+        if d == 0:
+            return t[6:m.start()] if m.end() == len(t) else t
+    return t
+
+
+def geo_sum(k, q, ex="n+1"):
     """k (1 - q^{n+1}), written k' (q^{n+1} - 1) when q > 1"""
-    return (ratio(-k), rf"\left({powl(q, 'n+1')}-1\right)") if num(q) > 1 else (ratio(k), rf"\left(1-{powl(q, 'n+1')}\right)")
+    return (ratio(-k), rf"\left({powl(q, ex)}-1\right)") if num(q) > 1 else (ratio(k), rf"\left(1-{powl(q, ex)}\right)")
 
 
 def _why_sign(g, d, fac, parts, last, rank, p0):
@@ -1037,16 +1080,18 @@ def _sum_exp(g, p0, ts):
         it.append(("math", "S_{n}=" + lin([(A, r"\left(1+q+\cdots+q^{n}\right)"), (B, r"\left(0+1+\cdots+n\right)"), (C, r"\left(n+1\right)")]) + rf"\quad (q={L(q)})"))
     if pw:
         k = sp.radsimp(sp.simplify(A / (1 - q)))
-        it.append(("result", "S_{n}=" + lin([geo_sum(k, q), (B, r"\frac{n(n+1)}{2}"), (C, r"\left(n+1\right)")])))
+        it.append(("result", "S_{n}=" + bare(lin([geo_sum(k, q), (B, r"\frac{n(n+1)}{2}"), (C, r"\left(n+1\right)")]))))
     else:
         it.append(("result", f"S_{{n}}={L(sp.factor(S))}"))
     return S, it
 
 
 # ------------------------------------------------------------------ arithmetic / geometric from two data
-def analyse_known(kind, p, up, q=None, uq=None, ratio=None):
+def analyse_known(kind, p, up, q=None, uq=None, ratio=None, s=0):
     """kind 'a' or 'g'; data: u_p and the ratio, or u_p and u_q"""
-    out, cases = [], []
+    ix, out, cases = Ix(s), [], []
+    if min(p, p if q is None else q) < s:
+        raise Bad("الحد الأول هو $u_1$: اختر رتبة لا تقل عن $1$.")
     if ratio is None:
         if p == q:
             raise Bad("اختر رتبتين مختلفتين.")
@@ -1074,25 +1119,25 @@ def analyse_known(kind, p, up, q=None, uq=None, ratio=None):
         if kind == "g" and ratio == 0:
             raise Bad("أساس المتتالية الهندسية غير معدوم.")
         cases = [ratio]
-    res = {"full": [], "free": [], "cases": []}
+    res = {"full": [], "free": [], "cases": [], "start": s}
     for r in cases:
         sfx = f" (الحالة $q={L(r)}$)" if len(cases) > 1 else ""
         if kind == "a":
             e = sp.expand(up + (n - p) * r)
-            u0 = e.subs(n, 0)
-            txt = lin([(r, "n"), (u0, "")])
-            S = sp.factor((n + 1) * (2 * u0 + r * n) / 2)
+            u0 = e.subs(n, s)
+            txt = lin([(r, "n"), (e.subs(n, 0), "")])
+            S = sp.factor(ix.c * (2 * u0 + r * ix.e) / 2)
             sec = [("عبارة الحد العام", [("math", rf"u_{{n}}=u_{{{p}}}+(n-{p})\,r" if p else r"u_{n}=u_{0}+n\,r"), ("result", f"u_{{n}}={txt}")]),
                    ("اتجاه التغير والنهاية", [("ok", "$r=0$، المتتالية ثابتة.")] if r == 0 else [
                        ("ok", f"$r={L(r)}{'>' if num(r) > 0 else '<'}0$، إذن $(u_n)$ {'متزايدة' if num(r) > 0 else 'متناقصة'} تمامًا."),
                        ("result", LIM + rf"u_{{n}}={'+' if num(r) > 0 else '-'}\infty")]),
-                   ("المجموع", [("math", r"S_{n}=u_{0}+u_{1}+\cdots+u_{n}=\frac{n+1}{2}\left(u_{0}+u_{n}\right)"), ("result", f"S_{{n}}={L(S)}")])]
+                   ("المجموع", [("math", ix.sum.strip("$")), ("math", rf"S_{{n}}=\frac{{{ix.cx}}}{{2}}\left(u_{{{s}}}+u_{{n}}\right)"), ("result", f"S_{{n}}={L(S)}")])]
         else:
-            u0 = sp.radsimp(sp.simplify(up / r ** p))
-            e = u0 * r ** n
-            S = (n + 1) * u0 if r == 1 else u0 * (1 - r ** (n + 1)) / (1 - r)
+            u0 = sp.radsimp(sp.simplify(up / r ** (p - s)))
+            e = u0 * r ** ix.e
+            S = ix.c * u0 if r == 1 else u0 * (1 - r ** ix.c) / (1 - r)
             var = ("ok", "$q=1$، المتتالية ثابتة.") if r == 1 else ("ok", "$q<0$، الحدود تغيّر إشارتها، إذن $(u_n)$ ليست رتيبة.") if num(r) < 0 else \
-                ("ok", f"$u_0={L(u0)}{'>' if num(u0) > 0 else '<'}0$ و $q={L(r)}{'>' if num(r) > 1 else '<'}1$، إذن $(u_n)$ "
+                ("ok", f"$u_{s}={L(u0)}{'>' if num(u0) > 0 else '<'}0$ و $q={L(r)}{'>' if num(r) > 1 else '<'}1$، إذن $(u_n)$ "
                        f"{'متزايدة' if (num(r) > 1) == (num(u0) > 0) else 'متناقصة'} تمامًا.")
             if r == 1:
                 li = [("result", LIM + f"u_{{n}}={L(u0)}")]
@@ -1103,13 +1148,13 @@ def analyse_known(kind, p, up, q=None, uq=None, ratio=None):
             else:
                 li = [("ok", r"$q\leqslant -1$، إذن $(u_n)$ ليس لها نهاية.")]
             k = None if r == 1 else sp.radsimp(sp.simplify(u0 / (1 - r)))
-            sec = [("عبارة الحد العام", [("math", rf"u_{{n}}=u_{{{p}}}\times q^{{n-{p}}}" if p else r"u_{n}=u_{0}\times q^{n}"), ("result", f"u_{{n}}={lin([(u0, powl(r))])}")]),
+            sec = [("عبارة الحد العام", [("math", rf"u_{{n}}=u_{{{p}}}\times q^{{n-{p}}}" if p else r"u_{n}=u_{0}\times q^{n}"), ("result", f"u_{{n}}={lin([(u0, powl(r, ix.ex))])}")]),
                    ("اتجاه التغير والنهاية", [var] + li),
-                   ("المجموع", [("math", r"S_{n}=u_{0}+u_{1}+\cdots+u_{n}=u_{0}\times\frac{1-q^{n+1}}{1-q}" if r != 1 else r"S_{n}=(n+1)\,u_{0}"),
-                                ("result", "S_{n}=" + (L(S) if r == 1 else lin([geo_sum(k, r)])))])]
+                   ("المجموع", [("math", ix.sum.strip("$")), ("math", rf"S_{{n}}=u_{{{s}}}\times\frac{{1-q^{{{ix.cx}}}}}{{1-q}}" if r != 1 else rf"S_{{n}}={'(n+1)' if s == 0 else 'n'}\,u_{{{s}}}"),
+                                ("result", "S_{n}=" + (L(S) if r == 1 else bare(lin([geo_sum(k, r, ix.cx)]))))])]
         res["full"] += [(t + sfx, i) for t, i in sec]
         res["cases"].append((r, e, S))
-    ts = [res["cases"][0][1].subs(n, k) for k in range(0, 12)]
+    ts = [res["cases"][0][1].subs(n, k) for k in range(s, 12 + s)]
     res["terms"] = [sp.simplify(t) for t in ts]
-    res["free"] = out + [("حساب الحدود الأولى", _first_terms(res["terms"]))]
+    res["free"] = out + [("حساب الحدود الأولى", _first_terms(res["terms"], s))]
     return res

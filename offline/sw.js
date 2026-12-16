@@ -1,6 +1,6 @@
 // Offline cache for the in-browser (stlite) build of «المناقشة البيانية للدوال».
 // After the first visit everything (Python runtime, maths libraries, app files) is served from this cache.
-const CACHE = 'graph-offline-202612161132';
+const CACHE = 'graph-offline-202612161214';
 const CDN = ['cdn.jsdelivr.net', 'pypi.org', 'files.pythonhosted.org', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', 'https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.css', 'https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.js']))); });
 self.addEventListener('activate', e => {

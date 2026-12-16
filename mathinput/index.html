@@ -54,11 +54,12 @@
 <body>
   <div class="screen active" id="sf"><span class="lbl" id="lf">f(x) =</span><math-field id="f"></math-field></div>
   <div class="screen small" id="sg"><span class="lbl" id="lg">y =</span><math-field id="g"></math-field></div>
+  <div class="screen" id="sh" style="display:none"><span class="lbl" id="lh">v =</span><math-field id="h"></math-field></div>
   <div class="bar"><button id="go">⏎ رسم الدالة</button><button id="clr">مسح</button></div>
   <div id="kb"><div class="tabs" id="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
 <script>
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
-const f = document.getElementById("f"), g = document.getElementById("g");
+const f = document.getElementById("f"), g = document.getElementById("g"), h = document.getElementById("h");
 let count = 0, lastSync = null, current = f;
 
 // [label, action, class]: action = LaTeX template inserted at the caret (#0 = selection or empty box, #? = empty box),
@@ -84,8 +85,21 @@ const lessonPage = v => [
   [["@frac","\\frac{#@}{#?}","f"],["@epow","e^{#0}","f"],["ln","\\ln\\left(#0\\right)","f"],["e","e","v"],["","","sp"],["1","1"],["2","2"],["3","3"],["−","-","o"]],
   [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["@frac","\\frac{#@}{#?}","f"],["+","+","o"],["⏎","go","g"]],
 ];
+// two equations between terms: u0 u1 u2 u3, u with any rank, =
+const SYS = [
+  [["u₀","u_{0}","v"],["u₁","u_{1}","v"],["u₂","u_{2}","v"],["u₃","u_{3}","v"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  [["@uk","idx","v"],["□²","#@^{2}","f"],["@frac","\\frac{#@}{#?}","f"],["@epow","e^{#0}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  [["(","(","o"],[")",")","o"],["√","\\sqrt{#0}","f"],["ln","\\ln\\left(#0\\right)","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["e","e","v"],["","","sp"],["0","0"],[",",".","o"],["=","=","o"],["⏎","go","g"]],
+];
 const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n}"]] };
-let pages = PAGES, gDefault = "m";
+let pages = PAGES, gDefault = "m", idx = false;
+function lesson(k) {                      // the page of keys of a lesson tool
+  if (k === "sys") return SYS;
+  const p = lessonPage(LETTERS[k === "uv" ? "un" : k]);
+  if (k === "uv") p[3][6] = ["uₙ₊₁","u_{n+1}","v"];
+  return p;
+}
 function setLabel(el, t) {                // "u_{n+1} =" -> u with a real subscript
   el.textContent = "";
   t.split(/_\{([^}]*)\}/).forEach((p, i) => {
@@ -97,10 +111,13 @@ const ICON = {
   "@abs": '<span class="ab"><i></i></span>',
   "@epow": '<span class="ep">e<sup><i></i></sup></span>',
   "@lnx": '<span class="fr"><span class="one">ln x</span><b></b><span class="one">x</span></span>',
+  "@uk": '<span class="ep" style="font-style:italic">u<sub><i style="display:inline-block"></i></sub></span>',
   "@inv": '<span class="fr"><span class="one">1</span><b></b><i></i></span>',
 };
 function press(act) {
   const mf = current;
+  if (idx && act !== "del" && !/^\d$/.test(act)) { idx = false; if (act !== "<" && act !== ">") mf.executeCommand("moveAfterParent"); }   // leave the rank of u
+  if (act === "idx") { mf.insert("u_{#?}", { selectionMode: "placeholder", focus: false }); idx = true; mf.focus(); return; }
   if (act === "<") mf.executeCommand("moveToPreviousChar");
   else if (act === ">") mf.executeCommand("moveToNextChar");
   else if (act === "del") mf.executeCommand("deleteBackward");
@@ -131,16 +148,18 @@ function height() {
 }
 function submit() {
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || gDefault, n: ++count } });
+    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || gDefault, h: h.getValue("ascii-math"), n: ++count } });
 }
 function focusField(mf) {
+  if (current !== mf) idx = false;
   current = mf;
   document.getElementById("sf").classList.toggle("active", mf === f);
   document.getElementById("sg").classList.toggle("active", mf === g);
+  document.getElementById("sh").classList.toggle("active", mf === h);
 }
 
 customElements.whenDefined("math-field").then(() => {
-  for (const mf of [f, g]) {
+  for (const mf of [f, g, h]) {
     mf.mathVirtualKeyboardPolicy = "manual";        // our keyboard below; no phone keyboard
     mf.smartFence = true;
     mf.addEventListener("focusin", () => focusField(mf));
@@ -158,17 +177,22 @@ customElements.whenDefined("math-field").then(() => {
 window.addEventListener("message", (e) => {
   if (!e.data || e.data.type !== "streamlit:render") return;
   const a = e.data.args || {};
-  if (a.letters && LETTERS[a.letters] && pages === PAGES) {      // a lesson tool, not the function page
-    pages = [lessonPage(LETTERS[a.letters])]; gDefault = a.g_default || "";
+  if (a.letters && pages === PAGES) {      // a lesson tool, not the function page
+    pages = [lesson(a.letters)]; gDefault = a.g_default || "";
     document.getElementById("tabs").style.display = "none";
-    setLabel(document.getElementById("lf"), a.f_label || ""); setLabel(document.getElementById("lg"), a.g_label || "");
-    document.getElementById("sg").style.display = a.g_label ? "" : "none";
+    if (a.letters === "sys") document.getElementById("sg").classList.remove("small");
     document.getElementById("go").textContent = "⏎ " + (a.go || "حل");
     drawPage(0);
   }
+  if (a.letters) {                         // the labels follow the page (u0 or u1 chosen)
+    for (const [k, box] of [["f", ""], ["g", "sg"], ["h", "sh"]]) {
+      setLabel(document.getElementById("l" + k), a[k + "_label"] || "");
+      if (box) document.getElementById(box).style.display = a[k + "_label"] ? "" : "none";
+    }
+  }
   if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, photo)
     lastSync = a.sync;
-    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; height(); });
+    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; h.value = a.h_latex || ""; height(); });
   }
   height();
 });

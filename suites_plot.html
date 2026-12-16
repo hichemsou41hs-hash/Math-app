@@ -69,7 +69,7 @@ function draw(anim) {
     for (let i = 0; i <= k && i < T.length; i++) { if (!inside(T[i])) break; const x = X(T[i]);
       el("line", { x1: x, x2: x, y1: Y(T[i]), y2: base, stroke: "#FFE14D", "stroke-opacity": i === k ? .8 : .22, "stroke-dasharray": "3 4" }, null, gk);
       el("circle", { cx: x, cy: base, r: i === k ? 5 : 3, fill: "#FFE14D" }, null, gk);
-      if (xs.every(q => Math.abs(q - x) > 19)) { xs.push(x); el("text", { x, y: base > 350 ? base - 10 : base + (base > 372 ? -8 : 30), "font-size": 15, fill: "#FFE14D", "text-anchor": "middle", "font-style": "italic" }, "u" + SUB(i), gk); } }
+      if (xs.every(q => Math.abs(q - x) > 19)) { xs.push(x); el("text", { x, y: base > 350 ? base - 10 : base + (base > 372 ? -8 : 30), "font-size": 15, fill: "#FFE14D", "text-anchor": "middle", "font-style": "italic" }, "u" + SUB(D.p0 + i), gk); } }
   } else {
     const N = NP;
     for (let i = 0; i < N; i++) { const on = i <= k; el("circle", { cx: X(D.p0 + i), cy: Y(T[i]), r: i === k ? 6.5 : 4.2, fill: on ? "#FFE14D" : "#8FD6E8", "fill-opacity": on ? 1 : .35 }, null, gk);

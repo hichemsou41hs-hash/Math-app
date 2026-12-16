@@ -47,19 +47,24 @@ CSS = """<style>
 .stApp div[class*="st-key-ls_mode"] > div, .stApp div[class*="st-key-ls_mode"] [data-testid="stRadio"] { width: 100% !important; }
 .stApp div[class*="st-key-ls_mode"] div[role="radiogroup"] { direction: rtl; display: grid !important; grid-template-columns: repeat(var(--n,3), 1fr); gap: 8px !important; width: 100%; }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] > div { width: 100%; height: 100%; }
+/* five tiles: three, then two */
+.stApp div[class*="st-key-ls_mode5"] div[role="radiogroup"] { grid-template-columns: repeat(6, 1fr) !important; }
+.stApp div[class*="st-key-ls_mode5"] div[role="radiogroup"] > * { grid-column: span 2; }
+.stApp div[class*="st-key-ls_mode5"] div[role="radiogroup"] > *:nth-child(n+4) { grid-column: span 3; }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label { width: 100%; height: 100%; margin: 0 !important; padding: 9px 4px !important; display: flex; justify-content: center;
    align-items: center; text-align: center; border-radius: 12px; background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.3); }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label > div { background: none !important; }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label div:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])) { display: none; }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label p { color: #E9F1F4 !important; font-size: 15px !important; font-weight: 700; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label .katex { font-size: 15px !important; white-space: nowrap; }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label:has(input:checked) { background: linear-gradient(135deg,#C98F2E,#F2C177) !important; border-color: #F2C177; }
 .stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label:has(input:checked) p { color: #0F172A !important; }
 </style>"""
 
 
-def keyboard(key, f_latex, g_latex="", letters="un", f_label="", g_label="", go="حل", sync=0):
-    """the app's maths keyboard with the letters of the lesson -> {'f','g','n'} (ascii) or None"""
-    return _kbd(f_latex=f_latex, g_latex=g_latex, letters=letters, f_label=f_label, g_label=g_label, go=go, sync=sync, g_default="", key=key, default=None)
+def keyboard(key, f_latex, g_latex="", letters="un", f_label="", g_label="", go="حل", sync=0, h_latex="", h_label=""):
+    """the app's maths keyboard with the letters of the lesson -> {'f','g','h','n'} (ascii) or None"""
+    return _kbd(h_latex=h_latex, h_label=h_label, f_latex=f_latex, g_latex=g_latex, letters=letters, f_label=f_label, g_label=g_label, go=go, sync=sync, g_default="", key=key, default=None)
 
 
 def scroll_to(key, n):
