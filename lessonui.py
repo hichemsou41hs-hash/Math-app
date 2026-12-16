@@ -27,12 +27,10 @@ CSS = """<style>
           display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; }
 .stApp div[class*="st-key-ls_sec_"] { background: rgba(17,35,54,.78); border: 1px solid rgba(143,214,232,.22); border-radius: 16px; padding: 14px 14px 14px 14px; }
 .stApp div[class*="st-key-ls_sec_"] [data-testid="stMarkdownContainer"] p { line-height: 2.05; font-size: 16.5px; margin: 0 !important; }
-.stApp div[class*="st-key-ls_sec_"], .stApp div[class*="st-key-ls_sum"] { gap: 8px !important; }
+.stApp div[class*="st-key-ls_sec_"] { gap: 8px !important; }
 .stApp div[class*="st-key-ls_sec_"] .ls-h p { font-size: 18px !important; font-weight: 800; line-height: 1.6 !important; }
 .stApp div[class*="st-key-ls_sec_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 .stApp div[class*="st-key-ls_sec_"] .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 2px; margin: .35em 0; }
-.stApp div[class*="st-key-ls_sum"] { background: rgba(11,59,46,.45); border: 1px solid rgba(74,222,128,.45); border-radius: 16px; padding: 14px 14px 14px 14px; }
-.stApp div[class*="st-key-ls_sum"] .katex-display { margin: .2em 0; padding: 4px 2px 6px 2px; overflow-x: auto; overflow-y: hidden; }
 .ls-tag { direction: rtl; text-align: center; color: #94A3B8; font-size: 14px; }
 /* examples: small buttons side by side */
 .stApp div[class*="st-key-ls_ex"] div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; direction: ltr; }
@@ -72,6 +70,12 @@ CSS = """<style>
 def keyboard(key, f_latex, g_latex="", letters="un", f_label="", g_label="", go="حل", sync=0, h_latex="", h_label="", k_latex="", k_label=""):
     """the app's maths keyboard with the letters of the lesson -> {'f','g','h','n'} (ascii) or None"""
     return _kbd(k_latex=k_latex, k_label=k_label, h_latex=h_latex, h_label=h_label, f_latex=f_latex, g_latex=g_latex, letters=letters, f_label=f_label, g_label=g_label, go=go, sync=sync, g_default="", key=key, default=None)
+
+
+def result_title(t="الحل"):
+    """the line above the solution (no short answer: teacher 2026-12-16, the detailed solution is just below)"""
+    with st.container(key="ls_res"):
+        st.markdown(f"<div class='ls-step'>{t}</div>", unsafe_allow_html=True)
 
 
 def scroll_to(key, n):

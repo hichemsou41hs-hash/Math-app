@@ -69,8 +69,12 @@ def _name(x, y, s, r, hexa):
     return o, hw
 
 
-def tree(branches, blank=False, products=True, label="شجرة الاحتمالات", colours=None):
-    """branches = [(name, value or None, [children])] ; blank: the missing values are dots; the products in the last column"""
+CHIP = {0: "#4ADE80", 1: "#F2C177", 2: "#8FD6E8"}
+
+
+def tree(branches, blank=False, products=True, label="شجرة الاحتمالات", colours=None, marks=None, names="ABC"):
+    """branches = [(name, value or None, [children])] ; blank: the missing values are dots; the products in the last column
+    marks: for every leaf, from top to bottom, (letters of the events that the path realises, value of X or None)"""
     colours = colours or {}
 
     def depth(bs):
@@ -80,13 +84,13 @@ def tree(branches, blank=False, products=True, label="شجرة الاحتمال�
         return sum(leaves(b[2]) if b[2] else 1 for b in bs)
     d, n = depth(branches), leaves(branches)
     step = 46 if d < 3 and (blank or not products) else 50
-    x0, dx = 10, {1: 130, 2: 104, 3: 82}.get(d, 70)
+    x0, dx = 10, {1: 130, 2: 88 if marks else 104, 3: 70 if marks else 82}.get(d, 60)
     top = 34 if products else 18
     h = top + n * step + 4
     out, nodes = [], []
     k = [0]
     xl = x0 + d * dx + 24
-    wide = [xl]
+    wide, rows = [xl], []
 
     def go(bs, x, lv, path):
         """-> list of y of the branches"""
@@ -98,6 +102,7 @@ def tree(branches, blank=False, products=True, label="شجرة الاحتمال�
             else:
                 y = top + step * (k[0] + .5)
                 k[0] += 1
+                rows.append(y)
                 if products:
                     p = path + [v]
                     if blank or any(q is None for q in p):
@@ -126,7 +131,24 @@ def tree(branches, blank=False, products=True, label="شجرة الاحتمال�
             nodes.append(o)
         return [y for y, *_ in ys]
     ys = go(branches, x0, 0, [])
+    xr = max(wide)
     head = _t((xl + max(wide[-1] if len(wide) > 1 else xl + 34, max(wide))) / 2, 18, "الاحتمال", 12.5, GOLD, "middle", 800) if products else ""
+    if marks and not blank:
+        ev = [c for c in names if any(c in m[0] for m in marks)]
+        if ev:
+            for i, c in enumerate(ev):
+                cx = xr + 14 + 20 * i
+                for y, m in zip(rows, marks):
+                    if c in m[0]:
+                        q = CHIP[names.index(c) % 3]
+                        out.append(f'<circle cx="{cx:.1f}" cy="{y:.1f}" r="8.5" fill="{q}"/>' + _t(cx, y + 4.2, c, 11.5, "#0F1C2E", "middle", 800))
+            xr += 28 + 20 * (len(ev) - 1)
+        if any(m[1] is not None for m in marks):
+            for y, m in zip(rows, marks):
+                out.append(_t(xr + 16, y + 4.5, m[1], 13, SKY, "middle", 800))
+            head += _t(xr + 16, 18, "X", 13, SKY, "middle", 800)
+            xr += 30
+        wide.append(xr)
     w = max(max(wide) + 6, xl + 44) if products else x0 + d * dx + 34
     return wrap(w, h, "".join(nodes) + f'<circle cx="{x0}" cy="{sum(ys) / len(ys):.1f}" r="4" fill="{INK}"/>' + "".join(out) + head, label)
 

@@ -241,3 +241,40 @@ def test_typing_numbers():
     for t in ("2", "-1/2", "abc", "1/0", "__import__('os')"):
         with pytest.raises(W.Bad):
             W.prob(t, "p")
+
+
+@pytest.mark.parametrize("i,k,how", [(i, k, h) for i in range(len(URNS)) for k in (2, 3) for h in ("sim", "seq", "rep")] + [(3, 4, "rep"), (4, 4, "seq")])
+def test_seq_tree(i, k, how):
+    """what is read on the tree (paths marked A, X) = the count of all the draws, for every kind of branches"""
+    u = G.make_urn(*URNS[i])
+    D = draws(u, k, how)
+    d = G.Draw(u, k, how)
+    S = [s for L in G.specs(u, k, how).values() for s in L]
+    V = [s for s, _ in G.variables(u, k, how)]
+    n = 0
+    for j, (spec, _) in enumerate(G.tree_options(u, k, how)):
+        for z in range(0, len(S), 3):
+            v = V[(z + j) % len(V)] if V else None
+            t = G.seq_tree(d, [G.event(u, k, s, how) for s in S[z:z + 3]], v, spec)
+            assert sum(p for _, p in t["paths"]) == 1
+            for c, s in zip("ABC", S[z:z + 3]):
+                if c in t["P"]:
+                    n += 1
+                    assert G.F(t["P"][c]) == Fr(sum(1 for q in D if holds(u, k, s, q)), len(D)), (spec, s)
+            for c in [c for c in t["P"] if isinstance(c, tuple)]:
+                n += 1
+                assert G.F(t["P"][c]) == Fr(sum(1 for q in D if xval(u, v, q) == c[1]), len(D)), (spec, v)
+    assert n or not G.tree_options(u, k, how)
+
+
+def test_marks_of_the_urns_tree():
+    for raw, _ in TREES:
+        bs = tree(raw)
+        S, U, K = G.tree_specs(bs)
+        for s in S:
+            r = G.analyse_tree(bs, [s], ("cnt", "R"))
+            leaves = [G.F(b.p * sum(sp.Rational(b.d.val(t), b.d.card) for t, c, _ in b.comps() if o[2](dict(c, **{b.first: c[b.first] - 1}) if b.first else c))) for b in bs for o in G.outcomes(bs)[0]]
+            leaves = [p for p in leaves if p]
+            assert len(leaves) == len(r["marks"])
+            got = sum((p for p, m in zip(leaves, r["marks"]) if m[0]), Fr(0))
+            assert got == G.F(r["EV"][0]) or got == 0, (s, got, r["EV"])

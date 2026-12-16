@@ -289,14 +289,10 @@ def page():
         if go:
             ui.scroll_to("ls_err", go)
         return
-    st.markdown("<div class='ls-step'>③ النتيجة</div>", unsafe_allow_html=True)
-    with st.container(key="ls_sum"):
-        st.latex(d["head"])
-        if ui.full():
-            ui.items(d["tiles"])
+    ui.result_title("③ الحل")
     go = st.session_state.pop("su_go", None)
     if go:
-        ui.scroll_to("ls_sum", go)
+        ui.scroll_to("ls_res", go)
     ui.sections(d["free"], 1, "f")
     if len(d["terms"]) > 2:
         with st.container(key="ls_sec_plot"):

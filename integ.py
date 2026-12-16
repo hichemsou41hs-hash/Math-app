@@ -168,15 +168,11 @@ def page():
         with st.container(key="ls_mode_k_dom"):
             st.radio("المجال", range(len(d["intervals"])), index=d["k"] if "in_at_" + a[0] not in st.session_state else None, horizontal=True, label_visibility="collapsed",
                      format_func=lambda i: f"${d['intervals'][i]}$", key="in_at_" + a[0])
-    st.markdown("<div class='ls-step'>③ النتيجة</div>", unsafe_allow_html=True)
+    ui.result_title("③ الحل")
     full = ui.full()
-    with st.container(key="ls_sum"):
-        st.latex(d["head"])
-        if full:
-            ui.items(d["tiles"])
     go = st.session_state.pop("in_go", None)
     if go:
-        ui.scroll_to("ls_sum", go)
+        ui.scroll_to("ls_res", go)
     ui.sections(d["free"], 1, "f")
     k = len(d["free"]) + 1
     with st.container(key="ls_sec_plot"):

@@ -712,19 +712,17 @@ def cases(d):
     return its
 
 
-def analyse_urn(u, k, how, evs=(), var=None, pair=None, ab=None, cond=None, target=None):
-    """evs: specs of A, B, C ; var: spec of X ; pair: indices of the two events to combine ; target: P(first event) = value, to find n"""
+def analyse_urn(u, k, how, evs=(), var=None, pair=None, ab=None, cond=None, target=None, tree=None):
+    """tree: branches of the tree (tree_options), None = chosen here, "no" ; evs: specs of A, B, C ; var: spec of X ; pair: indices of the two events to combine ; target: P(first event) = value, to find n"""
     if k == 1:
         how = "sim"
     d = Draw(u, k, how)
     free = [("التجربة", [("svg", picture(u)), ("tabler", content(u)), ("text", f"نسحب عشوائيًا {noun(u.kind, k)}{'' if k == 1 else ' ' + HOW[how]}. العناصر متماثلة، فالنتائج متساوية الاحتمال.")])]
     full, tiles, P = [("عدد الحالات الممكنة", cases(d))], [], []
     E = [event(u, k, s, how) for s in evs]
-    mode2 = how != "sim" and k in (2, 3) and not u.sym
-    if mode2:
-        t = _seq_tree(d, E, var)
-        if t:
-            full.append(("شجرة الاحتمالات", [("svg", t)] + ([("text", "بعد كل سحب دون إرجاع ينقص العدد الكلي بواحد، وينقص عدد الصنف المسحوب بواحد.")] if how == "seq" else [("text", "السحب بالإرجاع: الاحتمالات نفسها على كل الفروع.")])))
+    tr = seq_tree(d, E, var, tree)
+    if tr:
+        full.insert(0, ("شجرة الاحتمالات", tr["items"]))
     for i, e in enumerate(E):
         p, its = prob_of(d, e, NAMES[i])
         P.append(p)
@@ -751,7 +749,7 @@ def analyse_urn(u, k, how, evs=(), var=None, pair=None, ab=None, cond=None, targ
         full += s
         tiles += t
     h = rf"\mathrm{{card}}\,\Omega={num(d.card)}"
-    return {"free": free, "full": full, "head": h, "tiles": tiles, "P": P}
+    return {"free": free, "full": full, "head": h, "tiles": tiles, "P": P, "lock": [("شجرة الاحتمالات", [("svg", tr["blank"]), ("text", "تُكتب الاحتمالات على الفروع والنتائج في آخرها في الحل الكامل.")])] if tr else [], "tree": tr}
 
 
 def _law_section(d, var, L, hint, ab, cond):
@@ -780,32 +778,159 @@ def _plain(v):
     return ("−" if v < 0 else "") + (f"{abs(v.p)}/{v.q}" if v.q != 1 else str(abs(v)))
 
 
-def _seq_tree(d, E, var):
-    """tree of the draws one by one: the classes that the questions need"""
-    u, k = d.u, d.k
-    key, names = None, None
-    if len(u.cols) in (2, 3) and (k == 2 or len(u.cols) == 2):
-        key, names = _col, {c: COLOURS[c][0] for c in u.cols}
-    elif len(u.cols) > 1:
-        c = next((s for s in [var[1] if var and var[0] == "cnt" else None] if s), u.cols[0])
-        key, names = _is(lambda a: a[0] == c), {True: COLOURS[c][0], False: "~" + COLOURS[c][0]}
-    elif u.nums and len(u.nums) in (2, 3) and (k == 2 or len(u.nums) == 2):
-        key, names = _num, {m: _plain(m) for m in u.nums}
-    elif u.nums and all(m.is_Integer for m in u.nums) and len({int(m) % 2 for m in u.nums}) == 2:
-        key, names = _is(lambda a: a[1] % 2 == 1), {True: "I", False: "P"}
-    if not key:
-        return ""
-    cl = u.classes(key)
+def tree_options(u, k, how):
+    """what the branches of the tree may be: [(spec, text)], at most 27 paths"""
+    if u.sym or not 2 <= k <= 4:
+        return []
+    ball = u.kind in ("ball", "card")
+    out = []
+    if len(u.cols) > 1:
+        out.append((("col",), "الألوان" if ball else "الأصناف"))
+        if len(u.cols) > 2:
+            out += [(("one", c), f"{COLOURS[c][2][0]} / غير {COLOURS[c][2][0]}") for c in u.cols]
+    if len(u.nums) > 1:
+        out.append((("num",), "الأرقام"))
+        if all(m.is_Integer for m in u.nums) and len({int(m) % 2 for m in u.nums}) == 2:
+            out.append((("par",), "رقم زوجي / رقم فردي"))
+        if len(u.nums) > 2:
+            out += [(("nb", m), f"الرقم {_plain(m)} / رقم آخر") for m in u.nums]
+    return [(s, t) for s, t in out if len(_tree_classes(u, s)[1]) ** k <= 27]
 
-    def go(used, lv):
+
+def _tree_classes(u, spec):
+    """-> key, {key: (name on the node, words)}, colours of the nodes"""
+    f = spec[0]
+    hexa = lambda c: "#7C8B9A" if c == "N" else COLOURS[c][1]
+    if f == "col":
+        return _col, {c: (COLOURS[c][0], COLOURS[c][2][0]) for c in u.cols}, {COLOURS[c][0]: hexa(c) for c in u.cols}
+    if f == "one":
+        c = spec[1]
+        return _is(lambda a: a[0] == c), {True: (COLOURS[c][0], COLOURS[c][2][0]), False: ("~" + COLOURS[c][0], "غير " + COLOURS[c][2][0])}, {COLOURS[c][0]: hexa(c)}
+    if f == "num":
+        return _num, {m: (_plain(m), f"الرقم ${num(m)}$") for m in u.nums}, {}
+    if f == "par":
+        return _is(lambda a: a[1] % 2 == 0), {True: ("P", "رقم زوجي"), False: ("I", "رقم فردي")}, {}
+    m = spec[1]
+    return _is(lambda a: a[1] == m), {True: (_plain(m), f"الرقم ${num(m)}$"), False: ("~" + _plain(m), f"رقم يختلف عن ${num(m)}$")}, {}
+
+
+def _single(cl, key):
+    """{tree class: value of key} when every class has one value only, otherwise None"""
+    out = {}
+    for c, at in cl.items():
+        v = {key(a) for a in at}
+        if len(v) > 1:
+            return None
+        out[c] = v.pop()
+    return out
+
+
+def _on_tree(cl, e):
+    """path -> is the event true? ; None when these branches do not decide it"""
+    m = _single(cl, e.key)
+    if m is None:
+        return None
+
+    def f(path):
+        s = [m[c] for c in path]
+        return e.order[1](s) if e.order else bool(e.pred({q: s.count(q) for q in set(s)}))
+    return f
+
+
+def _x_on_tree(u, cl, var):
+    """path -> value of X ; None when these branches do not decide it"""
+    f = var[0]
+    if f in ("cnt", "rest"):
+        key, g = _is(lambda a: a[0] == var[1]), lambda s: sum(s)
+        if f == "rest":
+            n = u.n([a for a in u.atoms if a[0] == var[1]])
+            g = lambda s: n - sum(s)
+    elif f == "ncol":
+        key, g = _col, lambda s: len(set(s))
+    elif f == "nt":
+        test = _NT[var[1]][0] if isinstance(var[1], str) else (lambda m: m == var[1])
+        key, g = _is(lambda a: test(a[1])), lambda s: sum(s)
+    else:
+        key, g = _num, {"sum": sum, "prod": sp.prod, "max": max, "min": min}[f]
+    m = _single(cl, key)
+    return m and (lambda path: sp.sympify(g([m[c] for c in path])))
+
+
+def seq_tree(d, E=(), var=None, spec=None):
+    """tree of the draws one by one -> {'blank', 'items', 'P'} or None; spec None: the branches that answer most of the questions"""
+    u, k = d.u, d.k
+    opts = [s for s, _ in tree_options(u, k, d.how)]
+    if not opts or spec == "no":
+        return None
+
+    def ready(s):
+        cl = u.classes(_tree_classes(u, s)[0])
+        fs = [_on_tree(cl, e) for e in E]
+        return cl, fs, _x_on_tree(u, cl, var) if var else None
+    if spec not in opts:
+        small = [s for s in opts if len(_tree_classes(u, s)[1]) ** k <= 16] or opts
+        score = lambda s: (lambda r: 2 * sum(f is not None for f in r[1]) + (r[2] is not None))(ready(s))
+        spec = max(small, key=lambda s: (score(s), -len(_tree_classes(u, s)[1]), -opts.index(s)))
+    _, names, cmap = _tree_classes(u, spec)
+    cl, fs, fx = ready(spec)
+    paths, rep = [], d.how == "rep"
+
+    def go(used, p):
         out = []
-        for c in cl:
-            n = u.n(cl[c]) - (used.count(c) if d.how == "seq" else 0)
-            t = u.total - (lv if d.how == "seq" else 0)
-            if n > 0:
-                out.append((names[c], Fraction(n, t), go(used + [c], lv + 1) if lv < k - 1 else []))
+        for c in names:
+            n, t = u.n(cl[c]) - (0 if rep else used.count(c)), u.total - (0 if rep else len(used))
+            if n <= 0:
+                continue
+            q = used + [c]
+            if len(q) == k:
+                paths.append((q, p * sp.Rational(n, t)))
+            out.append((names[c][0], Fraction(n, t), go(q, p * sp.Rational(n, t)) if len(q) < k else []))
         return out
-    return D.tree(go([], 0), colours={names[c]: COLOURS[c][1] for c in cl if c in COLOURS and COLOURS[c][1] != "#20262E"})
+    nodes = go([], sp.Integer(1))
+    marks = [("".join(NAMES[i] for i, f in enumerate(fs) if f and f(q)), _plain(fx(q)) if fx else None) for q, _ in paths]
+    its = []
+    if d.how == "sim":
+        its.append(("text", "السحب في آن واحد لا يهتم بالترتيب، واحتمالات الحوادث هي نفسها لو سُحبت العناصر **واحدًا بعد الآخر دون إرجاع**. لذلك نرسم الشجرة على هذا الأساس."))
+    its.append(("svg", D.tree(nodes, colours=cmap, marks=marks)))
+    end = [q for q, on in (("الحوادث التي يحققها" if sum(1 for f in fs if f) > 1 else "الحادثة إن حققها", any(fs)), ("قيمة $X$", fx)) if on]
+    its.append(("text", "أمام كل مسار: احتماله" + "".join("، و" + q for q in end) + "."))
+    its.append(("text", "، ".join(f"${n.replace('~', '') if '~' not in n else chr(92) + 'overline{' + n[1:] + '}'}$: {w}" for n, w in names.values()) + "."))
+    its.append(("text", "السحب بالإرجاع: الاحتمالات نفسها عند كل سحب." if rep else "بعد كل سحب ينقص العدد الكلي بواحد، وينقص عدد الصنف المسحوب بواحد."))
+    its.append(("text", "احتمال المسار هو **جداء** الاحتمالات المكتوبة على فروعه، واحتمال الحادثة هو **مجموع** احتمالات مساراتها:"))
+    P, miss = {}, []
+    for i, f in enumerate(fs):
+        if not f:
+            miss.append(NAMES[i])
+            continue
+        ps = [p for q, p in paths if f(q)]
+        P[NAMES[i]] = sum(ps, sp.Integer(0))
+        its.append(("result", chain(f"P({NAMES[i]})", _path_sum(ps), num(P[NAMES[i]]))))
+    if fx:
+        L = {}
+        for q, p in paths:
+            L.setdefault(fx(q), []).append(p)
+        for v in sorted(L):
+            P["X", v] = sum(L[v])
+    elif var:
+        miss.append("X")
+    if not any(f for f in fs):
+        its.pop()
+    if miss:
+        def all_of(o):
+            _, g, x = ready(o)
+            return all(g) and (x is not None or not var)
+        better = next((t for o, t in tree_options(u, k, d.how) if all_of(o)), None)
+        its.append(("text", "على هذه الفروع لا يظهر " + " و ".join(f"${m}$" for m in miss) + ". " + (f"لإظهار كل الأسئلة اختر «{better}» من قائمة «شجرة الاحتمالات»." if better else "الحساب بالعدّ في الأسفل.")))
+    empty = lambda b: [(n, None, empty(ch)) for n, _, ch in b]
+    return {"blank": D.tree(empty(nodes), blank=True, colours=cmap), "items": its, "P": P, "paths": paths, "spec": spec}
+
+
+def _path_sum(ps):
+    """equal paths together: 3×4/35 + 1/35"""
+    n = {}
+    for p in ps:
+        n[p] = n.get(p, 0) + 1
+    return "+".join((rf"{r}\times " if r > 1 else "") + num(p) for p, r in n.items()) if len(ps) > 1 else ""
 
 
 def relations(pa, pb, pj, a, b):
@@ -935,8 +1060,8 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
     hexs = {c: COLOURS[c][1] for c in cols}
     nodes = lambda blank: [(b.name, F(b.p), [(o[0], None if blank else F(data[b.name, o[0]][0]), []) for o in O if data[b.name, o[0]][0] != 0]) for b in bs]
     cmap = {COLOURS[c][0]: (COLOURS[c][1] if c != "N" else "#7C8B9A") for c in cols}
-    free = [("التجربة", [("svg2", [picture(b.u, title=_bt(b)) for b in bs])] + [("text", f"• {_bl(b)}: الاحتمال ${num(b.p)}$، ثم نسحب {noun(b.u.kind, b.k)}" + (f" {HOW[b.how]}" if b.k > 1 else "") + ".") for b in bs]),
-            ("شجرة الاحتمالات", [("svg", D.tree(nodes(True), blank=True, colours=cmap))])]
+    free = [("التجربة", [("svg2", [picture(b.u, title=_bt(b)) for b in bs])] + [("text", f"• {_bl(b)}: الاحتمال ${num(b.p)}$، ثم نسحب {noun(b.u.kind, b.k)}" + (f" {HOW[b.how]}" if b.k > 1 else "") + ".") for b in bs])]
+    lock = [("شجرة الاحتمالات", [("svg", D.tree(nodes(True), blank=True, colours=cmap)), ("text", "تُكتب الاحتمالات على كل الفروع والنتائج في آخرها في الحل الكامل.")])]
     full = []
     for b in bs:
         its = [("math", _card_line(b))]
@@ -950,7 +1075,8 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
             its.append(("math", chain(f"P_{{{b.name}}}({o[0]})", frac(up, ct) if b.k > 1 and width(up) < 22 else "", frac(num(c), num(b.d.card)), num(p))))
         full.append((f"الاحتمالات على فروع ${b.name}$", its))
     leg = [("text", f"• ${o[0]}$: {o[1]}") for o in O]
-    full.append(("الشجرة كاملة", [("svg", D.tree(nodes(False), colours=cmap))] + leg + [("text", "مجموع احتمالات الفروع الخارجة من عقدة واحدة يساوي $1$، واحتمال المسار هو جداء احتمالات فروعه.")]))
+    ti = len(full)
+    full.append(("الشجرة كاملة", [None] + leg + [("text", "مجموع احتمالات الفروع الخارجة من عقدة واحدة يساوي $1$، واحتمال المسار هو جداء احتمالات فروعه.")]))
     tiles = []
     its = [("text", "حسب دستور الاحتمالات الكلية:")]
     tot = {}
@@ -993,6 +1119,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
             its.append(("math", chain(f"P_{{{nm}}}({b.name})", rf"\frac{{P({b.name}\cap {nm})}}{{P({nm})}}", r"\dfrac{%s}{%s}" % (num(b.p * q), num(p)), num(b.p * q / p))))
         full.append((f"الحادثة ${nm}$: «{_got(e.text)}»", its))
     X = None
+    g = None
     if var:
         g = (lambda c: sp.Integer(c.get(var[1], 0))) if var[0] == "cnt" else (lambda c: sp.Integer(sum(1 for r in c.values() if r)))
         L = {}
@@ -1013,7 +1140,27 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
         full += [("جدول القانون", t), ("الأمل الرياضياتي والتباين", m)]
         tiles += tl
         X = dict(zip(xs, ps))
-    return {"free": free, "full": full, "head": r",\quad ".join(f"P({b.name})={num(b.p)}" for b in bs), "tiles": tiles, "P": tot, "EV": EV, "X": X}
+    marks = []
+    for b in bs:
+        for o in O:
+            C = [c for t, c, _ in b.comps() if o[2](dict(c, **{b.first: c[b.first] - 1}) if b.first else c)]
+            if not C:
+                continue
+            ok = ""
+            for i, s in enumerate(evs):
+                eb = event(Urn(b.u.kind, {(c, None): 9 for c in cols}), b.K, s)
+                v = {bool(eb.pred(_key(eb, {q: r for q, r in c.items() if r}))) for c in C}
+                ok += free_names[i] if v == {True} else "?" + free_names[i] if len(v) > 1 else ""
+            v = {g(c) for c in C} if g else set()
+            marks.append((ok, _plain(v.pop()) if len(v) == 1 else None if not g else "?"))
+    bad = {m[0][i + 1] for m in marks for i, q in enumerate(m[0]) if q == "?"}       # an event that a leaf does not decide is not written
+    noX = any(m[1] == "?" for m in marks)
+    marks = [("".join(c for c in m[0] if c != "?" and c not in bad), None if noX else m[1]) for m in marks]
+    sec = full[ti][1]
+    if any(m[0] for m in marks) or any(m[1] is not None for m in marks):
+        sec.insert(1, ("text", "أمام كل مسار: احتماله" + ("، والحوادث التي يحققها" if any(m[0] for m in marks) else "") + ("، وقيمة $X$" if any(m[1] is not None for m in marks) else "") + "."))
+    sec[0] = ("svg", D.tree(nodes(False), colours=cmap, marks=marks, names="".join(free_names[:len(evs)])))
+    return {"marks": marks, "lock": lock, "free": free, "full": full, "head": r",\quad ".join(f"P({b.name})={num(b.p)}" for b in bs), "tiles": tiles, "P": tot, "EV": EV, "X": X}
 
 
 def _key(e, c):
@@ -1177,6 +1324,11 @@ def analyse_two(g, indep=False):
     free = [("الحادثتان", [("svg", reg(False)), ("text", "المعطيات: " + "، ".join(f"${tx[k]}={num(q)}$" for k, q in given.items()) + ("، والحادثتان مستقلتان." if indep else "."))])]
     full = [("حساب الاحتمالات الناقصة", its or [("text", "كل القيم معطاة.")]), ("مخطط الحادثتين كاملًا", [("svg", reg(True)), ("text", "في كل منطقة احتمالها، ومجموعها يساوي $1$.")])]
     na, nb = r"\overline{A}", r"\overline{B}"
+    if 0 < a < 1:
+        q1, q2 = i / a, (b - i) / (1 - a)
+        sub = lambda q: [(n, F(p), []) for n, p in (("B", q), ("~B", 1 - q)) if p]
+        full.append(("شجرة الاحتمالات", [("svg", D.tree([("A", F(a), sub(q1)), ("~A", F(1 - a), sub(q2))])), ("text", f"على الفروع الأولى $P(A)$ و $P({na})$، وعلى الثانية الاحتمالات الشرطية $P_A(B)={num(q1)}$ و $P_{{{na}}}(B)={num(q2)}$."),
+                                         ("result", chain("P(B)", r"P(A\cap B)+P(%s\cap B)" % na, f"{num(i)}+{num(b - i)}", num(b)))]))
     full.append(("الحوادث العكسية", [("math", chain(f"P({na})", "1-P(A)", num(1 - a))), ("math", chain(f"P({nb})", "1-P(B)", num(1 - b))), ("math", chain(rf"P(A\cap {nb})", r"P(A)-P(A\cap B)", num(a - i))),
                                      ("math", chain(rf"P({na}\cap B)", r"P(B)-P(A\cap B)", num(b - i))), ("math", chain(rf"P({na}\cap {nb})", r"1-P(A\cup B)", num(1 - u)))]
                  + ([("math", chain(f"P_{{{na}}}(B)", rf"\frac{{P({na}\cap B)}}{{P({na})}}", num((b - i) / (1 - a))))] if a != 1 else [])))

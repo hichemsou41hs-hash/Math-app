@@ -19,6 +19,7 @@ HOW1 = {"sim": "في آن واحد", "seq": "على التوالي دون إرج
 OPS = {">": "X >", "≥": "X ≥", "<": "X <", "≤": "X ≤"}
 OPT = {">": ">", "≥": r"\geqslant", "<": "<", "≤": r"\leqslant"}
 NO = "بلا"
+AUTO = "تلقائيًا حسب الأسئلة"
 ALL = [c for c in W.COLOURS]
 
 # examples of the Bac; events and X are given by their specs
@@ -61,7 +62,6 @@ CSS = """<style>
 .stApp div[data-testid="stMultiSelect"] [role="group"], .stApp div[data-testid="stMultiSelect"] div[data-baseweb="select"] > div { background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.35) !important; border-radius: 12px; }
 .stApp div[data-testid="stCheckbox"] label > div:not([data-testid]) { direction: ltr; }
 .stApp div[class*="st-key-ls_ex_pb"] button p { direction: rtl; }
-.stApp div[class*="st-key-ls_sum"] { padding-bottom: 22px; }
 .stApp div[class*="st-key-pb_f_"] label p::before, .stApp div[class*="st-key-pb_b_"] label p::before { content: ''; display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-left: 6px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.45); background: var(--ball, transparent); }
 """ + "\n".join(f'.stApp div[class*="st-key-pb_f_{c}"], .stApp div[class*="st-key-pb_b_{c}"] {{ --ball: {v[1]}; }}' for c, v in W.COLOURS.items()) + """
 </style>"""
@@ -90,13 +90,14 @@ def _abc(ab, cond):
 
 def _solve(mode, a):
     if mode == "urn":
-        kind, numbered, fields, k, how, ev, var, pair, ab, cond, target = a
+        kind, numbered, fields, k, how, ev, var, pair, ab, cond, target, tree = a
         u = G.make_urn(kind, dict(fields), numbered)
         S = [s for L in G.specs(u, k, how if k > 1 else "sim").values() for s in L]
         V = G.variables(u, k, how if k > 1 else "sim")
         by = {plain(G.label(u, k, s, how if k > 1 else "sim")): s for s in S}
         ab, cond = _abc(ab, cond)
-        r = G.analyse_urn(u, k, how, [by[t] for t in ev if t in by], next((s for s, t in V if t == var), None), pair, ab, cond, W.prob(target, "P(A)", True))
+        r = G.analyse_urn(u, k, how, [by[t] for t in ev if t in by], next((s for s, t in V if t == var), None), pair, ab, cond, W.prob(target, "P(A)", True),
+                          "no" if tree == NO else next((s for s, t in G.tree_options(u, k, how) if t == tree), None))
     elif mode == "tree":
         kind, brs, ev, var, ab, cond = a
         bs = _branches(kind, brs)
@@ -121,7 +122,7 @@ def _solve(mode, a):
         r = G.analyse_count(a[1], a[2])
     else:
         r = G.analyse_binom(_poly(a[1], "a"), _poly(a[2], "b"), a[3])
-    return {k: r[k] for k in ("free", "full", "head", "tiles")}
+    return {k: r.get(k, []) for k in ("free", "full", "lock")}
 
 
 def _poly(t, name):
@@ -184,7 +185,7 @@ def _set(**kw):
 
 def _load(mode, e):
     if mode == "urn":
-        _set(kind=e["kind"], show=e["show"], k=e["k"], how=e["how"], target=e.get("target", ""), pair=e.get("pair", 0))
+        _set(kind=e["kind"], show=e["show"], k=e["k"], how=e["how"], target=e.get("target", ""), pair=e.get("pair", 0), tree=AUTO)
         for c in ALL + ["0"]:
             _set(**{"f_" + c: e["f"].get("" if c == "0" else c, "")})
         u = G.make_urn(e["kind"], e["f"], e["show"] != "c")
@@ -289,7 +290,12 @@ def _form_urn():
         pair = [(0, 1), (0, 2), (1, 2)][q]
     var = _pick("المتغير العشوائي X", [NO] + [t for _, t in G.variables(u, k, how)], "var", NO)
     ab, cond = _extras("urn") if var != NO and not u.sym else (("", ""), (">", ""))
-    return (kind, num, tuple(f.items()), k, how, tuple(ev), var, pair, ab, cond, target), None
+    T = [t for _, t in G.tree_options(u, k, how)]
+    tree = NO
+    if T:
+        st.markdown("<div class='ls-step'>⑤ شجرة الاحتمالات</div>", unsafe_allow_html=True)
+        tree = _pick("ماذا نكتب على الفروع؟", [AUTO] + T + [NO], "tree", AUTO)
+    return (kind, num, tuple(f.items()), k, how, tuple(ev), var, pair, ab, cond, target, tree), None
 
 
 def _form_tree():
@@ -394,7 +400,7 @@ def page():
         st.session_state["pb_in_" + mode] = True
         _load(mode, EX[mode][0][1])
     st.markdown("<div class='ls-step'>② اكتب المعطيات، أو اختر مثالًا</div>", unsafe_allow_html=True)
-    n = 3 if len(EX[mode]) == 6 else 4 if len(EX[mode]) != 5 else 5
+    n = 3 if len(EX[mode]) in (5, 6) else 4
     for i in range(0, len(EX[mode]), n):
         with st.container(key=f"ls_ex_pb_{mode}{i}"):
             for j, (col, e) in enumerate(zip(st.columns(n), EX[mode][i:i + n])):
@@ -415,15 +421,12 @@ def page():
             ui.scroll_to("ls_err", st.session_state.pb_n)
         return
     full = ui.full()
-    st.markdown("<div class='ls-step'>النتيجة</div>", unsafe_allow_html=True)
-    with st.container(key="ls_sum"):
-        st.latex(d["head"])
-        if full:
-            ui.items(d["tiles"])
+    ui.result_title()
     if go:
-        ui.scroll_to("ls_sum", st.session_state.pb_n)
+        ui.scroll_to("ls_res", st.session_state.pb_n)
     ui.sections(d["free"], 1, "f")
     if not full:
+        ui.sections(d["lock"], len(d["free"]) + 1, "l")
         ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا")
         return
     ui.sections(d["full"], len(d["free"]) + 1, "s")
