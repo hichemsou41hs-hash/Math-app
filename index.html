@@ -20,9 +20,10 @@
             margin: 0; padding: 0; height: 100%; overflow: hidden; background-color: #0f172a;
             font-family: -apple-system, "Segoe UI", Tahoma, sans-serif;
         }
-        /* the frame is 44px taller than the screen: Streamlit Cloud's fixed «Built with Streamlit · Fullscreen»
-           bar (≈35px) at the bottom of the embedded app falls outside the screen (body has overflow: hidden) */
-        iframe { border: none; width: 100%; height: calc(100% + 44px); display: block; }
+        iframe { border: none; width: 100%; height: 100%; display: block; }
+        /* fallback address only (Streamlit Cloud's wrapper page): the frame is 44px taller than the screen, so its fixed
+           «Built with Streamlit · Fullscreen» bar (≈35px) falls outside the screen (body has overflow: hidden) */
+        iframe.wrapped { height: calc(100% + 44px); }
 
         /* branded loading screen, shown until the app inside the frame has loaded */
         #splash {
@@ -69,9 +70,11 @@
         <p id="splash-msg">جارٍ تحميل التطبيق…</p>
     </div>
 
-    <!-- clipboard-write: the «copy» button of the order message works inside the frame -->
+    <!-- clipboard-write: the «copy» button of the order message works inside the frame.
+         /~/+/ = the app itself, without Streamlit Cloud's wrapper page, which first downloads its own site (≈7 s more on a phone).
+         If that address does not answer (app asleep, or Streamlit changes it), the script below opens the wrapper instead. -->
     <iframe id="app" title="المناقشة البيانية — الأستاذ سوايسية هشام"
-            src="https://math-app-j7fok3x2dqendpjbpxygzy.streamlit.app/?embed=true"
+            src="https://math-app-j7fok3x2dqendpjbpxygzy.streamlit.app/~/+/?embed=true"
             allow="clipboard-write; clipboard-read; fullscreen"></iframe>
 
     <div id="offline" class="banner" role="alert">📡 لا يوجد اتصال بالإنترنت — التطبيق يعود تلقائيًا عند رجوع الاتصال.</div>
@@ -83,12 +86,32 @@
     </div>
     <script>
         (function () {
-            // loading screen: hide when the frame has loaded; explain a slow first start (the server wakes up)
+            // loading screen: stays until the app itself says it is on the screen (message from mathinput/index.html)
             var splash = document.getElementById("splash"), msg = document.getElementById("splash-msg");
             var frame = document.getElementById("app"), shownAt = Date.now();
+            var BASE = frame.src.split("/~/")[0], wrapped = false;
             function hideSplash() { setTimeout(function () { splash.className = "hide"; }, Math.max(0, 700 - (Date.now() - shownAt))); }
-            frame.addEventListener("load", hideSplash);
-            setTimeout(function () { msg.textContent = "الخادم يستيقظ… لحظات من فضلك ⏳"; }, 8000);
+            window.addEventListener("message", function (e) {
+                if (e.origin === BASE && e.data && e.data.type === "graphical-ready") hideSplash();
+            });
+            // the wrapper page wakes a sleeping app: its own messages and button must be visible
+            function openWrapped() {
+                if (wrapped || !navigator.onLine) return;
+                wrapped = true;
+                msg.textContent = "الخادم يستيقظ… لحظات من فضلك ⏳";
+                frame.className = "wrapped";
+                frame.addEventListener("load", hideSplash);
+                frame.src = BASE + "/?embed=true";
+            }
+            function probe() {
+                var img = new Image();
+                img.onerror = openWrapped;
+                img.src = BASE + "/~/+/favicon.png?t=" + Date.now();
+            }
+            probe();
+            setTimeout(function () { msg.textContent = "لحظات من فضلك… أول فتح يأخذ وقتًا أطول ⏳"; }, 8000);
+            // safety: if the app never says it is ready, do not keep it hidden
+            frame.addEventListener("load", function () { setTimeout(hideSplash, 15000); });
             setTimeout(hideSplash, 45000);
 
             // no connection: banner; when the connection returns, reload the frame only if it had failed
@@ -96,7 +119,7 @@
             function net() {
                 if (navigator.onLine) {
                     off.style.display = "none";
-                    if (wasOffline) { wasOffline = false; frame.src = frame.src; }
+                    if (wasOffline) { wasOffline = false; frame.src = frame.src; if (!wrapped) probe(); }
                 } else { off.style.display = "block"; wasOffline = true; }
             }
             window.addEventListener("online", net); window.addEventListener("offline", net); net();

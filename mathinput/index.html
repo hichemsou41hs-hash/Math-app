@@ -151,6 +151,8 @@ window.addEventListener("message", (e) => {
   height();
 });
 send("streamlit:componentReady", { apiVersion: 1 });
+// the app is on the screen: the GitHub Pages page around it (../index.html) can hide its loading screen
+if (window.top !== window.parent) setTimeout(() => window.top.postMessage({ type: "graphical-ready" }, "*"), 400);
 window.addEventListener("resize", height);
 </script>
 </body>
