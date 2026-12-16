@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><script>
+// Invisible component of activation.py: the phone's number and its activation code.
+// They are kept by the page around the app (github.io, ../index.html); if that page does not answer, by this page itself.
+const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
+const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const newDev = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => A[b & 31]).join("");
+let shell = false, id = null, saved = "";
+
+function local() {
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem("graphical.act") || "{}"); } catch (e) {}
+  if (!o.dev) { o = { dev: newDev(), code: "" }; store(o); }
+  return o;
+}
+function store(o) { try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (e) {} }
+function ready(o) {
+  if (id) return;
+  id = o;
+  send("streamlit:setComponentValue", { value: { dev: o.dev, code: o.code || "", play: !!o.play }, dataType: "json" });
+}
+window.addEventListener("message", (e) => {
+  const d = e.data || {};
+  if (d.type === "graphical-id" && e.source === window.top && d.dev) { shell = true; ready(d); return; }
+  if (d.type !== "streamlit:render" || !id) return;
+  const code = (d.args || {}).code || "";
+  if (!code || code === id.code || code === saved) return;
+  saved = code;
+  if (shell) window.top.postMessage({ type: "graphical-save", code }, "*");
+  else store({ dev: id.dev, code });
+});
+send("streamlit:componentReady", { apiVersion: 1 });
+send("streamlit:setFrameHeight", { height: 0 });
+if (window.top !== window.parent) window.top.postMessage({ type: "graphical-id?" }, "*");
+setTimeout(() => ready(id || local()), window.top !== window.parent ? 1500 : 0);
+</script></body></html>

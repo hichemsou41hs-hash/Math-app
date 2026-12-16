@@ -1,0 +1,221 @@
+"""Free graph + activation code, one code per phone (teacher 2026-12-16: «يكتب عبارة الدالة فيظهر له الرسم فقط دون
+المناقشة البيانية والمشتقة والأسئلة الباقية ولا يستطيع تحميل ملف pdf»).
+
+Free: the curve of any function. With a code: limits, derivative, variations, questions, graphical discussion, photo, PDF.
+The code comes with the files of one level (prices: library/catalog.json). The phone's number and its code are kept by
+the page around the app (../index.html), through the invisible component gate/index.html.
+The code = HMAC-SHA256(secret, phone number), checked here on the server. The secret is ONLY in the Streamlit secrets
+(ACTIVATION_SECRET) and in the teacher's private key folder, never in this public repository.
+No secret = no activation: the whole app stays open.
+"""
+import hashlib
+import hmac
+import os
+
+import streamlit as st
+import streamlit.components.v1 as components
+
+ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+_gate = components.declare_component("gate", path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate"))
+
+CSS = """<style>
+div.st-key-act_gate { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.act-card { direction: rtl; text-align: right; background: linear-gradient(160deg, rgba(28,51,82,.95), rgba(15,28,46,.95));
+            border: 1px solid #E8B56A; border-radius: 16px; padding: 16px 18px; margin: 8px 0 12px 0; color: #E9F1F4;
+            font-size: 16px; line-height: 1.9; }
+.act-card h3 { color: #FFD700 !important; font-size: 21px; margin: 0 0 6px 0; padding: 0; text-align: right; }
+.act-card b { color: #FFD700; }
+.act-card ul { margin: 4px 0; padding-right: 20px; }
+.act-step { direction: rtl; text-align: right; color: #8FD6E8; font-weight: bold; font-size: 16px; margin: 10px 0 2px 0; }
+.act-ok { direction: rtl; text-align: center; color: #4ADE80; font-size: 14px; }
+/* the moving button: a slow beat and a light passing over it */
+@keyframes actBeat { 0%,100% { transform: scale(1); box-shadow: 0 0 10px rgba(232,181,106,.45); } 50% { transform: scale(1.035); box-shadow: 0 0 26px rgba(232,181,106,.95); } }
+@keyframes actShine { 0% { left: -40%; } 45%,100% { left: 130%; } }
+.stApp div.st-key-act_sub button[kind], .stApp div.st-key-act_sub2 button[kind] { position: relative; overflow: hidden; min-height: 58px; border: 0 !important;
+  background: linear-gradient(135deg,#C2410C,#F59E0B 55%,#FCD34D) !important; border-radius: 16px !important; animation: actBeat 1.8s ease-in-out infinite; }
+.stApp div.st-key-act_sub button::after, .stApp div.st-key-act_sub2 button::after { content: ""; position: absolute; top: 0; bottom: 0; width: 28%; left: -40%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent); animation: actShine 2.8s ease-in-out infinite; }
+.stApp div.st-key-act_sub button[kind] p, .stApp div.st-key-act_sub2 button[kind] p { color: #1F1300 !important; font-size: 23px !important; font-weight: 900 !important; }
+@media (prefers-reduced-motion: reduce) { .stApp div.st-key-act_sub button[kind], .stApp div.st-key-act_sub2 button[kind], .stApp div.st-key-act_sub button::after, .stApp div.st-key-act_sub2 button::after { animation: none; } }
+/* one offer = a drawn card with the real (invisible) button laid over it */
+div[class*="st-key-act_card_"] { position: relative; }
+div[class*="st-key-act_card_"] div[class*="st-key-act_of_"] { position: absolute !important; inset: 0; z-index: 2; width: 100% !important; height: 100% !important; }
+div[class*="st-key-act_card_"] div[class*="st-key-act_of_"] div, div[class*="st-key-act_card_"] div[class*="st-key-act_of_"] button { width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; }
+div[class*="st-key-act_card_"] div[class*="st-key-act_of_"] button { opacity: 0; cursor: pointer; }
+div[class*="st-key-act_card_"]:active .act-offer { transform: scale(.985); }
+div[class*="st-key-act_card_"]:has(button:focus-visible) .act-offer { outline: 3px solid #8FD6E8; }
+.act-offer { position: relative; direction: rtl; display: flex; align-items: center; gap: 12px; background: linear-gradient(150deg,#1A314E,#101F33);
+  border: 1px solid rgba(143,214,232,.32); border-radius: 18px; padding: 14px 16px; color: #E9F1F4; box-shadow: 0 6px 18px rgba(0,0,0,.3); transition: transform .12s, border-color .2s; }
+.act-offer .dot { flex: 0 0 24px; height: 24px; border-radius: 50%; border: 2px solid #8FD6E8; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: transparent; }
+.act-offer .txt { flex: 1; min-width: 0; text-align: right; }
+.act-offer .t { font-size: 18px; font-weight: 800; line-height: 1.4; }
+.act-offer .s { font-size: 13.5px; color: #B6C7D6; line-height: 1.6; }
+.act-offer .p { text-align: center; color: #FFD27A; font-size: 25px; font-weight: 900; line-height: 1.05; }
+.act-offer .p small { display: block; font-size: 13px; font-weight: 700; color: #B6C7D6; margin-top: 3px; }
+div[class*="st-key-act_card_"] { margin-bottom: 4px; }
+.stApp div[class*="st-key-act_card_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.act-offer.best { border: 2px solid #E8B56A; padding-top: 20px; margin-top: 12px; }
+.act-offer .rib { position: absolute; top: -13px; right: 18px; background: linear-gradient(135deg,#F59E0B,#FCD34D); color: #1F1300; font-size: 13px; font-weight: 900; border-radius: 20px; padding: 2px 14px; }
+.act-offer.on { border: 2px solid #4ADE80; background: linear-gradient(150deg,#15402F,#0F2A22); }
+.act-offer.on .dot { background: #4ADE80; border-color: #4ADE80; color: #06281A; }
+.act-offer *, .act-card, .act-step { font-family: 'Tajawal', sans-serif; }
+.act-dev { direction: rtl; display: flex; justify-content: space-between; align-items: center; }
+.stApp div.st-key-act_dev [data-testid="stCode"] pre { background: #0B1826 !important; border: 1px dashed #E8B56A; border-radius: 14px; }
+.stApp div.st-key-act_dev [data-testid="stCode"] code { display: block; direction: ltr; text-align: center; font-size: 25px !important; font-weight: 700; letter-spacing: 4px; color: #FFD27A !important; }
+.stApp div.st-key-act_box { background: rgba(17,35,54,.78); border: 1px solid rgba(143,214,232,.3); border-radius: 18px; padding: 14px 16px 16px; margin-top: 8px; }
+.stApp div.st-key-act_box input { text-align: center; direction: ltr; letter-spacing: 3px; }
+.stApp div.st-key-act_box button[kind^="primary"] { background: linear-gradient(135deg,#34D399,#16A34A) !important; border: 0 !important; border-radius: 14px !important; min-height: 50px; }
+.stApp div.st-key-act_box button[kind^="primary"] p { color: #fff !important; font-size: 18px !important; font-weight: 900 !important; }
+</style>"""
+WHAT = ("<ul><li>المناقشة البيانية حسب قيم m</li><li>النهايات والمشتقة خطوة خطوة</li><li>جدول التغيرات والمقاربات والوضع النسبي</li>"
+        "<li>أسئلة البكالوريا (المماس، التناظر…)</li><li>قراءة الدالة من صورة، وتحميل الدراسة في ملف PDF</li></ul>")
+
+
+def norm(s):
+    s = "".join(ch for ch in str(s or "").upper() if ch.isascii() and ch.isalnum())
+    return s.replace("I", "1").replace("L", "1").replace("O", "0").replace("U", "V")
+
+
+def make_code(secret, dev):
+    h = hmac.new(secret.encode(), ("graphical|" + norm(dev)).encode(), hashlib.sha256).digest()
+    v = int.from_bytes(h[:5], "big")
+    return "".join(ALPHA[(v >> (35 - 5 * i)) & 31] for i in range(8))
+
+
+def dash(s):
+    s = norm(s)
+    return s[:4] + "-" + s[4:] if len(s) == 8 else s
+
+
+def _secret():
+    try:
+        return str(st.secrets["ACTIVATION_SECRET"]).strip()
+    except Exception:
+        return ""
+
+
+def enabled():
+    return bool(_secret())
+
+
+def _state():
+    if "act" not in st.session_state:
+        st.session_state.act = {"dev": "", "code": "", "ok": False, "play": False}
+    return st.session_state.act
+
+
+def _valid(dev, code):
+    return len(norm(dev)) == 8 and hmac.compare_digest(make_code(_secret(), dev), norm(code))
+
+
+def sync():
+    """Invisible component: reads what the phone remembers, and saves the code."""
+    if not enabled():
+        return
+    a = _state()
+    st.markdown(CSS, unsafe_allow_html=True)
+    with st.container(key="act_gate"):
+        got = _gate(code=a["code"] if a["ok"] else "", key="gate", default=None)
+    if isinstance(got, dict) and got.get("dev") and not a["dev"]:
+        a["dev"] = norm(got["dev"])[:8]
+        a["play"] = bool(got.get("play"))
+        if _valid(a["dev"], got.get("code")):
+            a["code"], a["ok"] = norm(got["code"]), True
+
+
+def full():
+    """the whole app is open (activated phone, or no activation set up)"""
+    return not enabled() or _state()["ok"]
+
+
+def waiting():
+    """first run: the phone has not answered yet (an activated pupil must not see the locked card flash)"""
+    return enabled() and not _state()["dev"]
+
+
+def _offers():
+    """(id, title, what is inside, price): the app alone, one offer per level, and everything"""
+    import library
+    cat = library.catalog()
+    if not cat:
+        return []
+    out = [("app", "التطبيق وحده", "كل ميزات التطبيق، دون الملفات", cat["prices"]["app"])]
+    out += [(lv["id"], f"التطبيق + {lv['name']}", f"كل ميزات التطبيق مع كل ملفات {lv['name']}", lv["price"]) for lv in cat.get("levels", [])]
+    out.append(("all", "التطبيق + كل المستويات + المجلات", "كل ميزات التطبيق مع ملفات المستويات الثلاثة ومجلات البكالوريا",
+                cat["prices"]["all"]))
+    return out
+
+
+def _page():
+    """The offers, how to order, and the box for the code."""
+    import library
+    a = _state()
+    st.markdown(library.PAGE_CSS, unsafe_allow_html=True)
+    if st.button("➡️ رجوع إلى التطبيق", key="act_close", width="stretch"):
+        st.session_state.act_open = False
+        st.rerun()
+    st.markdown("<div class='act-card'><h3>⭐ الاشتراك في التطبيق</h3>دفعة واحدة، وكود يفتح كل المميزات على هذا الجهاز:" + WHAT + "</div>",
+                unsafe_allow_html=True)
+    msg = None
+    if not a["play"]:      # Google Play: no price and no purchase link outside its own payment system
+        offers = _offers()
+        st.markdown("<div class='act-step'>① اختر العرض:</div>", unsafe_allow_html=True)
+        for oid, title, inside, price in offers:
+            on = st.session_state.get("act_offer") == oid
+            with st.container(key=f"act_card_{oid}"):
+                st.markdown(
+                    f"<div class='act-offer{' on' if on else ''}{' best' if oid == 'all' else ''}'>"
+                    + ("<div class='rib'>🔥 الأوفر</div>" if oid == "all" else "")
+                    + f"<div class='dot'>✓</div><div class='txt'><div class='t'>{title}</div><div class='s'>{inside}</div></div>"
+                    f"<div class='p'>{price}<small>دج</small></div></div>", unsafe_allow_html=True)
+                if st.button(f"{title}: {price} دج", key=f"act_of_{oid}", width="stretch"):
+                    st.session_state.act_offer = oid
+                    st.rerun()
+        pick = next((o for o in offers if o[0] == st.session_state.get("act_offer")), None)
+        if pick:
+            msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد الاشتراك في عرض «{pick[1]}» ({pick[3]} دج). "
+                   f"رقم جهازي: {dash(a['dev'])}")
+    st.markdown(f"<div class='act-step'>{'' if a['play'] else '② '}رقم جهازك:</div>", unsafe_allow_html=True)
+    with st.container(key="act_dev"):
+        st.code(dash(a["dev"]) or "…", language=None)
+    if not a["play"]:
+        st.markdown("<div class='act-step'>③ أرسل الطلب إلى الأستاذ:</div>", unsafe_allow_html=True)
+        if msg:
+            library.order_buttons(msg)
+        else:
+            st.info("اختر عرضًا أولًا، ثم تظهر هنا أزرار الإرسال والرسالة جاهزة.")
+    with st.container(key="act_box"), st.form("act_form", border=False):
+        typed = st.text_input("🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
+        go = st.form_submit_button("تفعيل", type="primary", width="stretch")
+    if go:
+        if _valid(a["dev"], typed):
+            a["code"], a["ok"] = norm(typed), True
+            st.session_state.act_new, st.session_state.act_open = True, False
+            st.rerun()
+        st.error("الكود غير صحيح. تأكد منه، وتأكد أن رقم الجهاز الذي أرسلته هو الرقم الظاهر هنا.")
+
+
+def render():
+    """Moving «الاشتراك» button at the top of the app, and its page (call before library.render)."""
+    if not enabled() or waiting():
+        return
+    if _state()["ok"]:
+        if st.session_state.pop("act_new", False):
+            st.success("✅ تم تفعيل التطبيق على هذا الجهاز. كل شيء مفتوح لك الآن.")
+        st.markdown("<div class='act-ok'>✅ النسخة الكاملة مفعّلة</div>", unsafe_allow_html=True)
+        return
+    if st.session_state.get("act_open"):
+        _page()
+        st.stop()
+    if st.button("🔑 تفعيل التطبيق" if _state()["play"] else "⭐ الاشتراك", key="act_sub", width="stretch"):
+        st.session_state.act_open, st.session_state.lib_open = True, False
+        st.rerun()
+
+
+def card():
+    """Under the free graph: what the code opens."""
+    st.markdown("<div class='act-card'><h3>🔒 الدراسة الكاملة لهذه الدالة</h3>الرسم مجاني. بالاشتراك يفتح لك:" + WHAT + "</div>",
+                unsafe_allow_html=True)
+    if st.button("🔑 تفعيل التطبيق" if _state()["play"] else "⭐ اشترك الآن", key="act_sub2", width="stretch"):
+        st.session_state.act_open = True
+        st.rerun()

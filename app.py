@@ -294,6 +294,11 @@ else:
                 "<div style='text-align:center; direction:rtl; color:#CBD5E1; font-size:16px; margin-bottom:22px;'>"
                 "أستاذ الرياضيات — ولاية سوق أهراس</div>", unsafe_allow_html=True)
 
+import activation
+activation.sync()   # phone number and code (activation.py); nothing without ACTIVATION_SECRET = the whole app open
+
+activation.render()   # «الاشتراك» button and its offers
+
 import library
 library.render()
 
@@ -1145,7 +1150,9 @@ with col_img:
         if not api_key:
             st.error("⚠ خاصية الذكاء الاصطناعي غير مفعلة (ينقص مفتاح API).")
         else:
-            if st.button("استخراج الدالة 🤖", width='stretch'):
+            if not activation.full():
+                st.warning("🔒 قراءة الدالة من صورة تحتاج كود التفعيل. الكتابة في الشاشة مجانية.")
+            elif st.button("استخراج الدالة 🤖", width='stretch'):
                 with st.spinner("جاري قراءة الصورة واستخراج العبارة الرياضية..."):
                     extracted_text, err_msg = extract_math_from_image(img_file, api_key)
                     if extracted_text:
@@ -3229,6 +3236,117 @@ else:
     extras_box = st.container()
     disc_box = st.container()
 
+    def draw_plot(m_val, mode='dark', curve_only=False):   # curve_only = the free graph: no line y = g(m), no asymptotes
+        fig, ax = new_fig(figsize=(9.5, 6.0))
+        x_lim_b = cache.get('plot_x_bound', 12.0)
+        y_min_b = cache.get('plot_y_min', -8.0)
+        y_max_b = cache.get('plot_y_max', 8.0)
+        if mode == 'dark' and not curve_only and not is_param_mode and current_g.strip() == 'm':
+            if m_val - 2.0 < y_min_b:
+                y_min_b = float(np.floor(m_val - 2.0))
+            if m_val + 2.0 > y_max_b:
+                y_max_b = float(np.ceil(m_val + 2.0))
+        y_span = y_max_b - y_min_b
+        major_step_x = 1 if x_lim_b <= 15 else (2 if x_lim_b <= 26 else 5)
+        major_step_y = 1 if y_span <= 22 else (2 if y_span <= 42 else 5)
+
+        if mode == 'dark':
+            fig.patch.set_facecolor('#0F172A')
+            ax.set_facecolor('#0F172A')
+            ax.tick_params(colors='#E2E8F0', labelsize=9)
+            for spine in ax.spines.values():
+                spine.set_edgecolor('#475569')
+            ax.axhline(0, color='#E2E8F0', linewidth=2.5, zorder=3)
+            ax.axvline(0, color='#E2E8F0', linewidth=2.5, zorder=3)
+            ax.minorticks_on()
+            ax.xaxis.set_major_locator(ticker.MultipleLocator(major_step_x))
+            ax.yaxis.set_major_locator(ticker.MultipleLocator(major_step_y))
+            ax.grid(True, which='major', color='#475569', linestyle='-', linewidth=1.2, zorder=1)
+            ax.grid(True, which='minor', color='#1E293B', linestyle='-', linewidth=0.8, zorder=1)
+            c_asym, c_cf, c_cg, c_pts, c_text, bg_leg, edge_leg = '#F472B6', '#00E5FF', '#FFD700', '#EF4444', '#E2E8F0', '#1E293B', '#475569'
+        else:
+            fig.patch.set_facecolor('#FFFFFF')
+            ax.set_facecolor('#FFFFFF')
+            ax.tick_params(colors='black', labelsize=9)
+            for spine in ax.spines.values():
+                spine.set_edgecolor('#A0A0A0')
+            ax.axhline(0, color='black', linewidth=2, zorder=3)
+            ax.axvline(0, color='black', linewidth=2, zorder=3)
+            ax.minorticks_on()
+            ax.xaxis.set_major_locator(ticker.MultipleLocator(major_step_x))
+            ax.yaxis.set_major_locator(ticker.MultipleLocator(major_step_y))
+            ax.grid(True, which='major', color='#D9DEE5', linestyle='-', linewidth=1.0, zorder=1)
+            ax.grid(True, which='minor', color='#EEF1F5', linestyle='-', linewidth=0.6, zorder=1)
+            c_asym, c_cf, c_cg, c_pts, c_text, bg_leg, edge_leg = '#9B2226', '#1F4E79', '#0F5E6B', '#B7791F', '#1F2937', '#FFFFFF', '#B8C0CC'
+
+        for asym in ([] if curve_only else cache['unique_asymptotes']):
+            try:
+                if asym['type'] == 'h':
+                    ax.axhline(asym['val'], color=c_asym, linestyle='--', linewidth=2.0, zorder=4)
+                    ax.text(-x_lim_b + 0.5, asym['val'] + 0.25, f"${asym['label']}$", color=c_asym, fontsize=13, fontweight='bold', ha='left')
+                elif asym['type'] == 'v':
+                    ax.axvline(asym['val'], color=c_asym, linestyle='--', linewidth=2.0, zorder=4)
+                    ax.text(asym['val'] + 0.15, y_max_b - 0.8, f"${asym['label']}$", color=c_asym, fontsize=13, fontweight='bold', va='top')
+                elif asym['type'] == 'oblique':
+                    x_ob = np.array([-x_lim_b, x_lim_b])
+                    ax.plot(x_ob, asym['a'] * x_ob + asym['b'], color=c_asym, linestyle='-.', linewidth=2.0, zorder=4, label=f"$(\\Delta): {asym['label']}$")
+            except Exception:
+                pass
+            
+        for hole in cache['holes']:
+            ax.plot(hole['val'], hole['lim'], marker='o', markerfacecolor=bg_leg, markeredgecolor=c_cf, markersize=8, markeredgewidth=2, zorder=6)
+        cf_lbl = rf'$(C_{{f_{{{fmt(m_val)}}}}})$' if is_param_mode else r'$(C_f)$'
+        ax.plot(cache['x_vals_plot'], cache['y_vals_plot'], color=c_cf, linewidth=3.3, label=cf_lbl, zorder=5)
+        
+        if mode == 'dark' and not curve_only and not is_param_mode:
+            with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+                y_g_plot = cache['g_func'](cache['x_vals_plot'], m_val)
+            if np.isscalar(y_g_plot):
+                y_g_plot = np.full_like(cache['x_vals_plot'], y_g_plot, dtype=float)
+            m_val_str = str(int(m_val)) if int(m_val)==m_val else str(round(m_val, 2))
+            m_eq_label = f"y = {m_val_str}" if current_g.strip() == 'm' else "y = " + current_g.replace('m', f"({m_val_str})" if m_val < 0 else m_val_str).replace('*', '')
+            ax.plot(cache['x_vals_plot'], y_g_plot, color=c_cg, linestyle='--', linewidth=2.8, label=f"${m_eq_label}$", zorder=5)
+            diff_plot = cache['y_vals_plot'] - y_g_plot
+            intersect_x = []
+            for i in range(len(diff_plot)-1):
+                if np.isfinite(diff_plot[i]) and np.isfinite(diff_plot[i+1]):
+                    if abs(diff_plot[i]) < 1e-7:
+                        x_c = float(cache['x_vals_plot'][i])
+                        if abs(x_c) <= x_lim_b:
+                            intersect_x.append(x_c)
+                    elif diff_plot[i] * diff_plot[i+1] < 0:
+                        x_c = cache['x_vals_plot'][i] - diff_plot[i] * (cache['x_vals_plot'][i+1] - cache['x_vals_plot'][i]) / (diff_plot[i+1] - diff_plot[i])
+                        if abs(x_c) <= x_lim_b and not any(abs(x_c - safe_float(a['val'])) < 1e-3 for a in cache['unique_asymptotes'] if a['type'] == 'v'):
+                            if abs(cache['y_vals_plot'][i+1] - cache['y_vals_plot'][i]) > 1e-9 or abs(y_g_plot[i+1] - y_g_plot[i]) > 1e-9:
+                                intersect_x.append(float(x_c))
+            unique_ix = []
+            for ix in intersect_x:
+                if not any(abs(ix - u) < 0.12 for u in unique_ix):
+                    unique_ix.append(ix)
+            if unique_ix:
+                iy = [m_val if current_g.strip() == 'm' else float(cache['g_func'](ix, m_val)) for ix in unique_ix]
+                ax.scatter(unique_ix, iy, color=c_pts, s=125, zorder=6, edgecolor='white', linewidth=1.5, label=fix_arabic_mpl('نقاط التقاطع'))
+            ax.text(x_lim_b * 0.33, m_val + 0.35, f"${m_eq_label}$", color=c_cg, fontsize=15, fontweight='bold', ha='center', va='bottom', zorder=6)
+            
+        ax.set_xlim(-x_lim_b, x_lim_b)
+        ax.set_ylim(y_min_b, y_max_b)
+        try:
+            legend = ax.legend(facecolor=bg_leg, edgecolor=edge_leg, loc='upper right', fontsize=12)
+            for text in legend.get_texts():
+                text.set_color(c_text)
+            fig.tight_layout()
+        except Exception:
+            pass
+        return fig, ax
+
+    if not activation.full():   # free: the graph only
+        with study_box:
+            st.image(fig_to_bytes(draw_plot(m_val_param_selected if is_param_mode else 0.0, curve_only=True)[0]), width='stretch')
+            if not activation.waiting():
+                activation.card()
+        library.footer()
+        st.stop()
+
     with study_box:
         if is_param_mode:
             st.markdown("<h3 style='color:#FFD700; text-align:center; direction:rtl; margin-top:15px; margin-bottom:5px;'>📌 دراسة تغيرات الدالة الوسيطية f_m(x) حسب قيم المعلمة m</h3>", unsafe_allow_html=True)
@@ -3293,109 +3411,6 @@ else:
                 math_cell = f"<span style='white-space:nowrap; font-size:16px;'>${m_latex}$</span>"
             md += f"| {text_cell} | {math_cell} |\n"
         return md
-
-    def draw_plot(m_val, mode='dark'):
-        fig, ax = new_fig(figsize=(9.5, 6.0))
-        x_lim_b = cache.get('plot_x_bound', 12.0)
-        y_min_b = cache.get('plot_y_min', -8.0)
-        y_max_b = cache.get('plot_y_max', 8.0)
-        if mode == 'dark' and not is_param_mode and current_g.strip() == 'm':
-            if m_val - 2.0 < y_min_b:
-                y_min_b = float(np.floor(m_val - 2.0))
-            if m_val + 2.0 > y_max_b:
-                y_max_b = float(np.ceil(m_val + 2.0))
-        y_span = y_max_b - y_min_b
-        major_step_x = 1 if x_lim_b <= 15 else (2 if x_lim_b <= 26 else 5)
-        major_step_y = 1 if y_span <= 22 else (2 if y_span <= 42 else 5)
-
-        if mode == 'dark':
-            fig.patch.set_facecolor('#0F172A')
-            ax.set_facecolor('#0F172A')
-            ax.tick_params(colors='#E2E8F0', labelsize=9)
-            for spine in ax.spines.values():
-                spine.set_edgecolor('#475569')
-            ax.axhline(0, color='#E2E8F0', linewidth=2.5, zorder=3)
-            ax.axvline(0, color='#E2E8F0', linewidth=2.5, zorder=3)
-            ax.minorticks_on()
-            ax.xaxis.set_major_locator(ticker.MultipleLocator(major_step_x))
-            ax.yaxis.set_major_locator(ticker.MultipleLocator(major_step_y))
-            ax.grid(True, which='major', color='#475569', linestyle='-', linewidth=1.2, zorder=1)
-            ax.grid(True, which='minor', color='#1E293B', linestyle='-', linewidth=0.8, zorder=1)
-            c_asym, c_cf, c_cg, c_pts, c_text, bg_leg, edge_leg = '#F472B6', '#00E5FF', '#FFD700', '#EF4444', '#E2E8F0', '#1E293B', '#475569'
-        else:
-            fig.patch.set_facecolor('#FFFFFF')
-            ax.set_facecolor('#FFFFFF')
-            ax.tick_params(colors='black', labelsize=9)
-            for spine in ax.spines.values():
-                spine.set_edgecolor('#A0A0A0')
-            ax.axhline(0, color='black', linewidth=2, zorder=3)
-            ax.axvline(0, color='black', linewidth=2, zorder=3)
-            ax.minorticks_on()
-            ax.xaxis.set_major_locator(ticker.MultipleLocator(major_step_x))
-            ax.yaxis.set_major_locator(ticker.MultipleLocator(major_step_y))
-            ax.grid(True, which='major', color='#D9DEE5', linestyle='-', linewidth=1.0, zorder=1)
-            ax.grid(True, which='minor', color='#EEF1F5', linestyle='-', linewidth=0.6, zorder=1)
-            c_asym, c_cf, c_cg, c_pts, c_text, bg_leg, edge_leg = '#9B2226', '#1F4E79', '#0F5E6B', '#B7791F', '#1F2937', '#FFFFFF', '#B8C0CC'
-
-        for asym in cache['unique_asymptotes']:
-            try:
-                if asym['type'] == 'h':
-                    ax.axhline(asym['val'], color=c_asym, linestyle='--', linewidth=2.0, zorder=4)
-                    ax.text(-x_lim_b + 0.5, asym['val'] + 0.25, f"${asym['label']}$", color=c_asym, fontsize=13, fontweight='bold', ha='left')
-                elif asym['type'] == 'v':
-                    ax.axvline(asym['val'], color=c_asym, linestyle='--', linewidth=2.0, zorder=4)
-                    ax.text(asym['val'] + 0.15, y_max_b - 0.8, f"${asym['label']}$", color=c_asym, fontsize=13, fontweight='bold', va='top')
-                elif asym['type'] == 'oblique':
-                    x_ob = np.array([-x_lim_b, x_lim_b])
-                    ax.plot(x_ob, asym['a'] * x_ob + asym['b'], color=c_asym, linestyle='-.', linewidth=2.0, zorder=4, label=f"$(\\Delta): {asym['label']}$")
-            except Exception:
-                pass
-            
-        for hole in cache['holes']:
-            ax.plot(hole['val'], hole['lim'], marker='o', markerfacecolor=bg_leg, markeredgecolor=c_cf, markersize=8, markeredgewidth=2, zorder=6)
-        cf_lbl = rf'$(C_{{f_{{{fmt(m_val)}}}}})$' if is_param_mode else r'$(C_f)$'
-        ax.plot(cache['x_vals_plot'], cache['y_vals_plot'], color=c_cf, linewidth=3.3, label=cf_lbl, zorder=5)
-        
-        if mode == 'dark' and not is_param_mode:
-            with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
-                y_g_plot = cache['g_func'](cache['x_vals_plot'], m_val)
-            if np.isscalar(y_g_plot):
-                y_g_plot = np.full_like(cache['x_vals_plot'], y_g_plot, dtype=float)
-            m_val_str = str(int(m_val)) if int(m_val)==m_val else str(round(m_val, 2))
-            m_eq_label = f"y = {m_val_str}" if current_g.strip() == 'm' else "y = " + current_g.replace('m', f"({m_val_str})" if m_val < 0 else m_val_str).replace('*', '')
-            ax.plot(cache['x_vals_plot'], y_g_plot, color=c_cg, linestyle='--', linewidth=2.8, label=f"${m_eq_label}$", zorder=5)
-            diff_plot = cache['y_vals_plot'] - y_g_plot
-            intersect_x = []
-            for i in range(len(diff_plot)-1):
-                if np.isfinite(diff_plot[i]) and np.isfinite(diff_plot[i+1]):
-                    if abs(diff_plot[i]) < 1e-7:
-                        x_c = float(cache['x_vals_plot'][i])
-                        if abs(x_c) <= x_lim_b:
-                            intersect_x.append(x_c)
-                    elif diff_plot[i] * diff_plot[i+1] < 0:
-                        x_c = cache['x_vals_plot'][i] - diff_plot[i] * (cache['x_vals_plot'][i+1] - cache['x_vals_plot'][i]) / (diff_plot[i+1] - diff_plot[i])
-                        if abs(x_c) <= x_lim_b and not any(abs(x_c - safe_float(a['val'])) < 1e-3 for a in cache['unique_asymptotes'] if a['type'] == 'v'):
-                            if abs(cache['y_vals_plot'][i+1] - cache['y_vals_plot'][i]) > 1e-9 or abs(y_g_plot[i+1] - y_g_plot[i]) > 1e-9:
-                                intersect_x.append(float(x_c))
-            unique_ix = []
-            for ix in intersect_x:
-                if not any(abs(ix - u) < 0.12 for u in unique_ix):
-                    unique_ix.append(ix)
-            if unique_ix:
-                iy = [m_val if current_g.strip() == 'm' else float(cache['g_func'](ix, m_val)) for ix in unique_ix]
-                ax.scatter(unique_ix, iy, color=c_pts, s=125, zorder=6, edgecolor='white', linewidth=1.5, label=fix_arabic_mpl('نقاط التقاطع'))
-            ax.text(x_lim_b * 0.33, m_val + 0.35, f"${m_eq_label}$", color=c_cg, fontsize=15, fontweight='bold', ha='center', va='bottom', zorder=6)
-            
-        ax.set_xlim(-x_lim_b, x_lim_b)
-        ax.set_ylim(y_min_b, y_max_b)
-        try:
-            legend = ax.legend(facecolor=bg_leg, edgecolor=edge_leg, loc='upper right', fontsize=12)
-            for text in legend.get_texts():
-                text.set_color(c_text)
-            fig.tight_layout()
-        except Exception:
-            pass
-        return fig, ax
 
     def get_img_height_mm(img_bytes, target_w_mm):
         if not img_bytes:
@@ -3803,11 +3818,5 @@ else:
             st.session_state.pdf_data = None
             st.error("⚠️ تعذّر تجهيز ملف PDF هذه المرة. أعد الضغط على «تجهيز ملف PDF».")
 
-st.markdown(
-    "<div class='footer-social'><span class='footer-text'>تابعني وتواصل معي:</span><div class='social-links-group'>"
-    f"<a href='https://www.facebook.com/share/1KHcAq6bVm/' target='_blank' rel='noopener' class='social-btn fb-btn'>{library._icon('facebook')}<span>Facebook</span></a>"
-    f"<a href='https://www.instagram.com/prof_hicham_math' target='_blank' rel='noopener' class='social-btn ig-btn'>{library._icon('instagram')}<span>Instagram</span></a>"
-    + (f"<a href='https://wa.me/{library.WHATSAPP}' target='_blank' rel='noopener' class='social-btn wa-btn'>{library._icon('whatsapp')}<span>WhatsApp</span></a>"
-       if library.WHATSAPP else "")
-    + "</div></div>", unsafe_allow_html=True)
+library.footer()
 # ==================== نهاية الجزء (4/4) ====================

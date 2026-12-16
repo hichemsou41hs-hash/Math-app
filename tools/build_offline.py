@@ -5,8 +5,8 @@ Run after any change of the file list (new library previews, Bac images): python
 import json, os, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STLITE = "1.12.3"
-files = ['app.py', 'bac.py', 'extras.py', 'library.py', 'mathinput_convert.py', 'pro_theme.css', 'teacher.jpg',
-         'mathinput/index.html', 'fonts/Amiri-Regular.ttf', 'fonts/Amiri-Bold.ttf', 'fonts/DejaVuSans.ttf']
+files = ['app.py', 'activation.py', 'bac.py', 'extras.py', 'library.py', 'mathinput_convert.py', 'pro_theme.css', 'teacher.jpg',
+         'mathinput/index.html', 'gate/index.html', 'fonts/Amiri-Regular.ttf', 'fonts/Amiri-Bold.ttf', 'fonts/DejaVuSans.ttf']
 for d in ('library', 'bac_dawal'):
     for r, _, fs in os.walk(os.path.join(ROOT, d)):
         files += sorted(os.path.relpath(os.path.join(r, f), ROOT).replace(os.sep, '/') for f in fs)

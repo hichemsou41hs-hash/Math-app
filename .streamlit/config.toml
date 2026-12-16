@@ -6,3 +6,8 @@ disconnectedSessionTTL = 21600
 [browser]
 # no usage statistics sent from the pupils' browsers (privacy; also removes the failed metrics request)
 gatherUsageStats = false
+
+[theme]
+# the app is designed dark (pro_theme.css), whatever the phone's setting; gold instead of Streamlit's red
+base = "dark"
+primaryColor = "#E8B56A"
