@@ -1,0 +1,140 @@
+"""Sequences: every statement of the solution against the terms computed one by one."""
+import os
+import random
+import sys
+
+import pytest
+import sympy as sp
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import suites_engine as S  # noqa: E402
+
+
+def text(r):
+    return "\n".join(c for _, it in r["free"] + r["full"] for _, c in it)
+
+
+def floats(f, u0, N=3000):
+    h = sp.lambdify((S.x, S.n), f, "math")
+    u, out = float(u0), [float(u0)]
+    for k in range(N):
+        try:
+            u = h(u, k)
+        except (ValueError, ZeroDivisionError, OverflowError):
+            break
+        if isinstance(u, complex) or abs(u) > 1e30:
+            break
+        out.append(u)
+    return out
+
+
+def check_rec(f, u0):
+    r = S.analyse_rec(f, u0)
+    us = floats(f, u0)
+    t = text(r)
+    lim = r["limit"]
+    if lim is not None and lim.is_finite:
+        assert abs(us[-1] - float(lim)) < 0.02 * max(1, abs(float(lim))), (f, u0, lim, us[-1])
+    elif lim is not None:
+        assert (us[-1] > us[2]) == (lim == sp.oo) and abs(us[-1]) > abs(us[2]), (f, u0, lim)
+    st = r.get("study") or {}
+    if st.get("kind"):
+        p = st["p"]
+        assert all(st["lo"] - 1e-9 <= u <= st["hi"] + 1e-9 for u in us[p:]), (f, u0, st)
+        d = [b - a for a, b in zip(us[p:p + 40], us[p + 1:p + 41])]
+        if st["kind"] == "inc":
+            assert all(v * st["s"] >= -1e-9 * max(1, abs(us[p])) * (1 if abs(v) < 1 else 0) for v in d if abs(v) < 1e15), (f, u0)
+        else:
+            assert d[0] * d[1] <= 0
+    if r["expr"] is not None:
+        for k in range(8):
+            assert abs(float(r["expr"].subs(S.n, k)) - us[k]) < 1e-6 * max(1, abs(us[k]))
+    if r["sum"] is not None:
+        for k in range(8):
+            assert abs(float(r["sum"].subs(S.n, k)) - sum(us[:k + 1])) < 1e-6 * max(1, abs(sum(us[:k + 1])))
+    assert "nan" not in t and "zoo" not in t
+    return r
+
+
+BAC = [("(4-x)/(2+x)", "0", 1), ("4/5 x+1", "0", 5), ("3x-2n+3", "0", sp.oo), ("(2x+2)/(x+3)", "0", 1), ("2/3x-4/3", "1", -4),
+       ("sqrt(2x+3)", "1", 3), ("2sqrt(x)", "e^2", 4), ("6-24/(5+x)", "0", 3), ("x-ln(x-1)", "e+1", 2), ("4x/(x+2)", "1", 2),
+       ("(11x+4)/(-4x+1)", "-3/2", -2), ("1/2(x+5/x)", "5", sp.sqrt(5)), ("(3x-1)/(x+1)", "2", 1), ("3+sqrt(x-3)", "3+e^2", 4),
+       ("-1/2x+3", "0", 2), ("2x+1", "1", sp.oo), ("x+3", "2", sp.oo), ("x-4", "2", -sp.oo), ("x^2", "1/2", 0), ("x^2+1", "0", sp.oo),
+       ("x/(2x+1)", "1", 0), ("x e^(-x)", "1", 0), ("x-x^2", "1/2", 0), ("e^x-1", "1", sp.oo), ("ln(x)+1", "2", 1),
+       ("3x/(1+2x)", "1/2", 1), ("u_n/2+1", "5", 2), ("1/3 u_n + n - 2", "1", sp.oo), ("x+2n+1", "0", sp.oo), ("3x", "-2", -sp.oo)]
+
+
+@pytest.mark.parametrize("f,u0,lim", BAC)
+def test_bac(f, u0, lim):
+    r = S.analyse_rec(S.parse(f, ("x", "n")), S.parse(u0, ()))
+    assert sp.simplify(r["limit"] - lim) == 0 if sp.sympify(lim).is_finite else r["limit"] == lim
+    if (f, u0) not in (("(3x-1)/(x+1)", "2"), ("x e^(-x)", "1"), ("x-x^2", "1/2"), ("ln(x)+1", "2"), ("x^2+1", "0"), ("e^x-1", "1")):
+        check_rec(S.parse(f, ("x", "n")), S.parse(u0, ()))
+
+
+def test_random_affine():
+    R = random.Random(1)
+    for _ in range(60):
+        a = sp.Rational(R.randint(-9, 9), R.randint(1, 6))
+        if a == 0:
+            continue
+        check_rec(a * S.x + R.randint(-6, 6), sp.Integer(R.randint(-5, 5)))
+
+
+def test_random_affine_n():
+    R = random.Random(2)
+    for _ in range(25):
+        a = sp.Rational(R.choice([1, 1, 2, 3, 5]), R.choice([1, 2, 3, 4]))
+        check_rec(a * S.x + R.choice([-3, -2, -1, 1, 2, 4]) * S.n + R.randint(-4, 4), sp.Integer(R.randint(-3, 5)))
+
+
+def test_random_homographic():
+    R, done = random.Random(3), 0
+    while done < 60:
+        a, b, c, d = (R.randint(-6, 6) for _ in range(4))
+        if c == 0 or a * d - b * c == 0:
+            continue
+        u0 = sp.Integer(R.randint(-4, 5))
+        try:
+            check_rec((a * S.x + b) / (c * S.x + d), u0)
+        except S.Bad:
+            pass
+        done += 1
+
+
+EXP = [("n^2-4n", 1, 2, sp.oo), ("3*(1/2)^n+2", -1, 0, 2), ("(2n+1)/(n+1)", 1, 0, 2), ("3^n/(n+1)", 1, 0, sp.oo), ("n e^(-n)", -1, 1, 0),
+       ("ln(n)/n", -1, 3, 0), ("5-2n", -1, 0, -sp.oo), ("2^n-3n", 1, 2, sp.oo), ("(-1)^n", 0, None, None), ("(-1/2)^n", 0, None, 0),
+       ("e^(2-n)", -1, 0, 0), ("sqrt(n+1)-sqrt(n)", -1, 0, 0), ("n/(n^2+4)", -1, 2, 0), ("1/(n-2)", -1, 3, 0), ("n^2/2^n", -1, 3, 0),
+       ("sqrt(n^2+n)-n", 1, 0, sp.Rational(1, 2)), ("ln(n+1)-ln(n)", -1, 1, 0), ("(1-n^2)/(2n^2+1)", -1, 0, sp.Rational(-1, 2))]
+
+
+@pytest.mark.parametrize("g,mono,rank,lim", EXP)
+def test_explicit(g, mono, rank, lim):
+    r = S.analyse_exp(S.parse(g, ("n",)))
+    assert r["mono"] == mono
+    if mono:
+        assert r["rank"] == rank
+    assert r["limit"] == lim
+    if r.get("sum") is not None:
+        e = S.parse(g, ("n",))
+        assert abs(float(r["sum"].subs(S.n, 6)) - sum(float(e.subs(S.n, k)) for k in range(7))) < 1e-9
+
+
+def test_known():
+    Q = sp.Integer
+    r = S.analyse_known("a", 3, Q(7), 7, Q(19))
+    assert r["cases"][0][0] == 3 and r["terms"][0] == -2
+    r = S.analyse_known("g", 2, Q(12), 4, Q(48))
+    assert sorted(c[0] for c in r["cases"]) == [-2, 2]
+    r = S.analyse_known("g", 1, Q(6), 4, Q(-48))
+    assert [c[0] for c in r["cases"]] == [-2]
+    for k, e, s in r["cases"]:
+        assert sum(e.subs(S.n, i) for i in range(6)) == sp.simplify(s.subs(S.n, 5))
+    with pytest.raises(S.Bad):
+        S.analyse_known("g", 1, Q(6), 3, Q(-6))
+
+
+@pytest.mark.parametrize("bad", ["", "__import__('os')", "x.y", "9^9^9", "2^(9999999999)", "foo(x)", "x" * 300, "lambda x", "x^x", "1/0", "(x"])
+def test_unsafe(bad):
+    with pytest.raises(S.Bad):
+        S.parse(bad, ("x", "n"))

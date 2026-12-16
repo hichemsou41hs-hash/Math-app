@@ -1,0 +1,89 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+*{box-sizing:border-box} html,body{margin:0;background:transparent;font-family:Tajawal,"Segoe UI",Roboto,sans-serif;color:#E9F1F4}
+.tabs,.bar{display:flex;gap:8px;direction:rtl;justify-content:center;margin-bottom:8px}
+button{font-family:inherit;cursor:pointer;border-radius:12px;border:1px solid rgba(143,214,232,.35);background:#1B2F45;color:#E9F1F4;font-weight:700;font-size:15px;height:42px;padding:0 12px;-webkit-tap-highlight-color:transparent}
+.tabs button{flex:1;border-radius:999px;height:36px;background:rgba(143,214,232,.08);color:#9FB3C4}
+.tabs button.on{background:#E8B56A;color:#0B1622;border-color:#E8B56A}
+#play{flex:1.6;background:linear-gradient(135deg,#F2C177,#D99A45);color:#0B1622;border:0;font-weight:800} .bar button{flex:1;padding:0 4px}
+svg{display:block;width:100%;max-width:400px;margin:0 auto 8px auto;background:radial-gradient(circle at 50% 45%,#1C3352,#0F1C2E);border:1px solid rgba(143,214,232,.25);border-radius:14px;direction:ltr}
+.leg{display:flex;justify-content:center;gap:26px;direction:ltr;font:italic 17px "Times New Roman",serif;margin:0 0 6px 0}.leg i{display:inline-block;width:26px;margin-right:7px;vertical-align:middle}.leg sub{font-size:70%}
+#out{direction:ltr;text-align:center;font:italic 19px "Times New Roman",serif;color:#FFE14D;min-height:26px;margin-bottom:6px}
+text{font-family:"Times New Roman",serif;paint-order:stroke;stroke:#152A44;stroke-width:4px;stroke-linejoin:round}
+</style></head><body>
+<div class="tabs" id="tabs"><button id="t0" class="on">على المنحنى</button><button id="t1">النقط (n ; uₙ)</button></div>
+<div class="leg" id="leg"><span><i style="border-top:3px solid #8FD6E8"></i>(C<sub>f</sub>)</span><span><i style="border-top:3px dashed #4ADE80"></i>y = x</span></div>
+<svg id="s" viewBox="0 0 400 400"></svg><div id="out"></div>
+<div class="bar"><button id="first">من البداية</button><button id="next">الحد التالي</button><button id="play">▶ تشغيل</button></div>
+<script>
+const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s"), out = document.getElementById("out");
+const T = D.terms;
+// a sequence that grows fast: keep the terms that can be read on the drawing (5 at least)
+const big = 100 * Math.max(1, Math.abs(T[0])), cut = T.findIndex((v, i) => i > 4 && Math.abs(v) > big), NP = Math.min(cut < 0 ? 13 : cut, 13, T.length);
+let view = D.curve ? 0 : 1, k = 0, timer = null, gk, X, Y;
+if (!D.curve) document.getElementById("tabs").style.display = "none";
+const el = (t, a, txt, p) => { const e = document.createElementNS(NS, t); for (const i in a) e.setAttribute(i, a[i]); if (txt != null) e.textContent = txt; (p || s).appendChild(e); return e; };
+const num = (v, d = 3) => { const r = +v.toFixed(d); return String(r === 0 ? 0 : r).replace(".", ",").replace("-", "−"); };
+const SUB = n => String(n).replace(/\d/g, c => "₀₁₂₃₄₅₆₇₈₉"[c]);
+function step(span, m) { const r = span / m, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function axes(x0, x1, y0, y1, xs, ys) {
+  s.textContent = "";
+  X = v => 14 + (v - x0) / (x1 - x0) * 372; Y = v => 386 - (v - y0) / (y1 - y0) * 372;
+  const ox = Math.min(Math.max(X(0), 14), 386), oy = Math.min(Math.max(Y(0), 14), 386);
+  const dx = Math.max(0, -Math.floor(Math.log10(xs))), dy = Math.max(0, -Math.floor(Math.log10(ys)));
+  for (let v = Math.ceil(x0 / xs) * xs; v <= x1 + 1e-9; v += xs) { el("line", { x1: X(v), x2: X(v), y1: 8, y2: 392, stroke: "#8FD6E8", "stroke-opacity": .1 });
+    if (Math.abs(v) > xs / 9) el("text", { x: X(v), y: oy > 375 ? oy - 5 : oy + 15, "font-size": 12, fill: "#9FB3C4", "text-anchor": "middle" }, num(v, dx)); }
+  for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + 1e-9; v += ys) { el("line", { y1: Y(v), y2: Y(v), x1: 8, x2: 392, stroke: "#8FD6E8", "stroke-opacity": .1 });
+    if (Math.abs(v) > ys / 9) el("text", { x: ox < 34 ? ox + 5 : ox - 5, y: Y(v) + 4, "font-size": 12, fill: "#9FB3C4", "text-anchor": ox < 34 ? "start" : "end" }, num(v, dy)); }
+  if (x0 <= 0 && x1 >= 0) el("line", { x1: X(0), x2: X(0), y1: 6, y2: 394, stroke: "#CBD5E1", "stroke-width": 1.4 });
+  if (y0 <= 0 && y1 >= 0) el("line", { y1: Y(0), y2: Y(0), x1: 6, x2: 394, stroke: "#CBD5E1", "stroke-width": 1.4 });
+}
+function frame() {
+  document.getElementById("leg").style.display = view ? "none" : "";
+  if (view === 0) {
+    const [a, b] = D.win, h = step(b - a, 6); axes(a, b, a, b, h, h);
+    el("line", { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), stroke: "#4ADE80", "stroke-width": 1.8, "stroke-dasharray": "7 5" });
+    const c = el("clipPath", { id: "c" }); el("rect", { x: 4, y: 4, width: 392, height: 392 }, null, c);
+    let d = "", pen = false;
+    for (const [x, y] of D.curve) { if (y === null || Math.abs(Y(y)) > 3000) { pen = false; continue; } d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(y).toFixed(1); pen = true; }
+    el("path", { d, fill: "none", stroke: "#8FD6E8", "stroke-width": 2.6, "clip-path": "url(#c)", "stroke-linejoin": "round" });
+    for (const v of D.fix) el("circle", { cx: X(v), cy: Y(v), r: 4.5, fill: "#4ADE80" });
+  } else {
+    const N = NP, v = T.slice(0, N), w = v.concat(D.limit === null ? [] : [D.limit], Math.min(...v) > 0 && Math.min(...v) < (Math.max(...v) - Math.min(...v)) ? [0] : []);
+    let lo = Math.min(...w), hi = Math.max(...w); if (hi - lo < 1e-9) { lo -= 1; hi += 1; } const p = (hi - lo) * .12; lo -= p; hi += p;
+    axes(D.p0 - .8, D.p0 + N - .2, lo, hi, N > 9 ? 2 : 1, step(hi - lo, 6));
+    if (D.limit !== null) { el("line", { x1: 8, x2: 392, y1: Y(D.limit), y2: Y(D.limit), stroke: "#4ADE80", "stroke-width": 1.8, "stroke-dasharray": "7 5" });
+      el("text", { x: 388, y: Y(D.limit) - 6, "font-size": 14, fill: "#4ADE80", "text-anchor": "end", "font-style": "italic" }, "ℓ " + (Math.abs(D.limit - +D.limit.toFixed(3)) < 1e-9 ? "= " : "≈ ") + num(D.limit)); }
+  }
+  gk = el("g", {});
+}
+function inside(v) { return v >= D.win[0] - 1e-9 && v <= D.win[1] + 1e-9; }
+function draw(anim) {
+  gk.textContent = "";
+  if (view === 0) {
+    const base = Math.min(Math.max(Y(0), 14), 386), xs = [];
+    let d = "", last = null; if (inside(T[0])) d = `M${X(T[0])} ${base}`;
+    for (let i = 0; i < k; i++) { if (!inside(T[i]) || !inside(T[i + 1])) break; const seg = `L${X(T[i])} ${Y(T[i + 1])}L${X(T[i + 1])} ${Y(T[i + 1])}`; if (i === k - 1) last = [T[i], T[i + 1]]; else d += seg; }
+    el("path", { d, fill: "none", stroke: "#F2C177", "stroke-width": 1.7, "stroke-opacity": .75, "stroke-linejoin": "round" }, null, gk);
+    if (last) { const y0 = k === 1 ? base : Y(last[0]); const e = el("path", { d: `M${X(last[0])} ${y0}L${X(last[0])} ${Y(last[1])}L${X(last[1])} ${Y(last[1])}`, fill: "none", stroke: "#F2C177", "stroke-width": 2.6, "stroke-linejoin": "round" }, null, gk);
+      if (anim) { const n = e.getTotalLength(); e.style.strokeDasharray = n; e.animate([{ strokeDashoffset: n }, { strokeDashoffset: 0 }], { duration: 650, easing: "ease-in-out" }); } }
+    for (let i = 0; i <= k && i < T.length; i++) { if (!inside(T[i])) break; const x = X(T[i]);
+      el("line", { x1: x, x2: x, y1: Y(T[i]), y2: base, stroke: "#FFE14D", "stroke-opacity": i === k ? .8 : .22, "stroke-dasharray": "3 4" }, null, gk);
+      el("circle", { cx: x, cy: base, r: i === k ? 5 : 3, fill: "#FFE14D" }, null, gk);
+      if (xs.every(q => Math.abs(q - x) > 19)) { xs.push(x); el("text", { x, y: base > 350 ? base - 10 : base + (base > 372 ? -8 : 30), "font-size": 15, fill: "#FFE14D", "text-anchor": "middle", "font-style": "italic" }, "u" + SUB(i), gk); } }
+  } else {
+    const N = NP;
+    for (let i = 0; i < N; i++) { const on = i <= k; el("circle", { cx: X(D.p0 + i), cy: Y(T[i]), r: i === k ? 6.5 : 4.2, fill: on ? "#FFE14D" : "#8FD6E8", "fill-opacity": on ? 1 : .35 }, null, gk);
+      if (i === k) el("line", { x1: X(D.p0 + i), x2: X(D.p0 + i), y1: Y(T[i]), y2: Math.min(Math.max(Y(0), 14), 386), stroke: "#FFE14D", "stroke-dasharray": "3 4", "stroke-opacity": .7 }, null, gk); }
+  }
+  const v = T[k], r = +v.toFixed(3); out.textContent = "u" + SUB(D.p0 + k) + (Math.abs(v - r) < 1e-9 ? " = " : " ≈ ") + num(v);
+}
+const max = () => view === 1 ? NP - 1 : Math.max(0, T.slice(0, 16).findIndex(v => !inside(v)) === -1 ? Math.min(T.length, 16) - 1 : T.findIndex(v => !inside(v)) - 1);
+function stop() { clearInterval(timer); timer = null; document.getElementById("play").textContent = "▶ تشغيل"; }
+function next() { if (k < max()) { k++; draw(true); } else stop(); }
+document.getElementById("next").onclick = () => { stop(); next(); };
+document.getElementById("first").onclick = () => { stop(); k = 0; draw(); };
+document.getElementById("play").onclick = () => { if (timer) return stop(); if (k >= max()) k = 0; draw(); document.getElementById("play").textContent = "⏸ توقيف"; timer = setInterval(next, 900); };
+[0, 1].forEach(i => document.getElementById("t" + i).onclick = () => { stop(); view = i; k = 0; [0, 1].forEach(j => document.getElementById("t" + j).classList.toggle("on", j === i)); frame(); fit(); k = i ? max() : Math.min(3, max()); draw(); });
+frame(); k = view ? max() : Math.min(3, max()); draw();
+function fit() { try { const f = window.frameElement, h = document.body.offsetHeight + 4 + "px"; f.style.height = h; f.parentElement.style.height = "auto"; f.parentElement.style.minHeight = "0"; f.parentElement.style.flexBasis = "auto"; if (/\d+px/.test(f.parentElement.parentElement.style.height)) f.parentElement.parentElement.style.height = "auto"; } catch (e) {} } fit(); addEventListener("resize", fit); setTimeout(fit, 400);
+</script></body></html>

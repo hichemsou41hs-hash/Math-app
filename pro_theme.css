@@ -10,6 +10,13 @@ header[data-testid="stHeader"], div[data-testid="stToolbar"], footer, #MainMenu 
 .block-container { padding-top: 1.2rem !important; padding-bottom: 5rem !important;  /* room for the 44px hidden under the screen in index.html */ }
 .stApp p, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp li, .stApp td, .stApp th, .stApp input, .title-dis, .title-hes, .lib-head, .lib-sub, .lib-card, .lib-price, .footer-text, .social-btn { font-family: 'Tajawal', sans-serif !important; }
 .katex, .katex * { font-family: KaTeX_Main, 'Times New Roman', serif !important; }
+/* the big brackets, sums and integrals need their own KaTeX fonts (the line above made them small) */
+.katex .delimsizing.size1, .katex .delimsizing.size1 *, .katex .delimsizing.mult .delim-size1 > span, .katex .op-symbol.small-op { font-family: KaTeX_Size1 !important; }
+.katex .delimsizing.size2, .katex .delimsizing.size2 *, .katex .op-symbol.large-op { font-family: KaTeX_Size2 !important; }
+.katex .delimsizing.size3, .katex .delimsizing.size3 * { font-family: KaTeX_Size3 !important; }
+.katex .delimsizing.size4, .katex .delimsizing.size4 *, .katex .delimsizing.mult .delim-size4 > span { font-family: KaTeX_Size4 !important; }
+.katex .mathnormal { font-family: KaTeX_Math, KaTeX_Main, serif !important; }
+.katex .mathbb, .katex .amsrm { font-family: KaTeX_AMS, KaTeX_Main, serif !important; }
 
 /* hero */
 .title-dis { font-family:'Tajawal'; font-weight:900 !important; font-size:30px !important; line-height:1.25; padding-top:6px;

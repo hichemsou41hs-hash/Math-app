@@ -1,0 +1,129 @@
+# -*- coding: utf-8 -*-
+"""Shared parts of the lesson tools (teacher 2026-12-16): keyboard, solution cards, safe calculation, free / full gate."""
+import ctypes
+import html
+import os
+import re
+import sys
+import threading
+
+import streamlit as st
+import streamlit.components.v1 as components
+
+import activation
+
+_DIR = os.path.dirname(os.path.abspath(__file__))
+_kbd = components.declare_component("lesson_kbd", path=os.path.join(_DIR, "mathinput"))
+
+CSS = """<style>
+.ls-hero, .ls-step, .ls-h, .ls-tag { font-family: Tajawal, sans-serif; }
+.ls-hero { direction: rtl; text-align: center; background: linear-gradient(160deg, rgba(28,51,82,.95), rgba(15,28,46,.95)); border: 1px solid #E8B56A;
+           border-radius: 16px; padding: 14px 16px; margin: 6px 0 12px 0; color: #CBD5E1; font-size: 15px; }
+.ls-hero b { display: block; color: #F2C177; font-size: 23px; font-weight: 900; margin-bottom: 2px; }
+.ls-step { direction: rtl; text-align: right; color: #8FD6E8; font-weight: bold; font-size: 17px; margin: 8px 0 2px 0; }
+.ls-h { direction: rtl; display: flex; align-items: center; gap: 10px; color: #F2C177; font-weight: 800; font-size: 18px; line-height: 1.5; margin: 2px 0 4px 0; }
+.ls-h i { font-style: normal; flex: 0 0 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg,#C98F2E,#F2C177); color: #0F172A;
+          display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900; }
+.stApp div[class*="st-key-ls_sec_"] { background: rgba(17,35,54,.78); border: 1px solid rgba(143,214,232,.22); border-radius: 16px; padding: 14px 14px 14px 14px; }
+.stApp div[class*="st-key-ls_sec_"] [data-testid="stMarkdownContainer"] p { line-height: 2.05; font-size: 16.5px; margin: 0 !important; }
+.stApp div[class*="st-key-ls_sec_"], .stApp div[class*="st-key-ls_sum"] { gap: 8px !important; }
+.stApp div[class*="st-key-ls_sec_"] .ls-h p { font-size: 18px !important; font-weight: 800; line-height: 1.6 !important; }
+.stApp div[class*="st-key-ls_sec_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.stApp div[class*="st-key-ls_sec_"] .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 2px; margin: .35em 0; }
+.stApp div[class*="st-key-ls_sum"] { background: rgba(11,59,46,.45); border: 1px solid rgba(74,222,128,.45); border-radius: 16px; padding: 14px 14px 14px 14px; }
+.stApp div[class*="st-key-ls_sum"] .katex-display { margin: .2em 0; padding: 4px 2px 6px 2px; overflow-x: auto; overflow-y: hidden; }
+.ls-tag { direction: rtl; text-align: center; color: #94A3B8; font-size: 14px; }
+/* examples: small buttons side by side */
+.stApp div[class*="st-key-ls_ex"] div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; direction: ltr; }
+.stApp div[class*="st-key-ls_ex"] div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+.stApp div[class*="st-key-ls_ex"] button[kind] { min-height: 54px !important; margin: 0 !important; padding: 4px 2px !important; background: rgba(8,18,28,.6) !important;
+   border: 1px solid rgba(143,214,232,.3) !important; box-shadow: none !important; border-radius: 12px !important; }
+.stApp div[class*="st-key-ls_ex"] button[kind] p { font-size: 14px !important; color: #E9F1F4 !important; white-space: nowrap; }
+.stApp div[class*="st-key-ls_row"] div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 10px !important; direction: rtl; }
+.stApp div[class*="st-key-ls_row"] div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+.stApp div[class*="st-key-ls_mode_k"] { --n: 2; }
+.stApp div[class*="st-key-ls_sec_"] .katex-display > .katex { font-size: 1em; }
+/* modes: three equal tiles */
+.stApp div[class*="st-key-ls_mode"] > div, .stApp div[class*="st-key-ls_mode"] [data-testid="stRadio"] { width: 100% !important; }
+.stApp div[class*="st-key-ls_mode"] div[role="radiogroup"] { direction: rtl; display: grid !important; grid-template-columns: repeat(var(--n,3), 1fr); gap: 8px !important; width: 100%; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] > div { width: 100%; height: 100%; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label { width: 100%; height: 100%; margin: 0 !important; padding: 9px 4px !important; display: flex; justify-content: center;
+   align-items: center; text-align: center; border-radius: 12px; background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.3); }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label > div { background: none !important; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label div:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])) { display: none; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label p { color: #E9F1F4 !important; font-size: 15px !important; font-weight: 700; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label:has(input:checked) { background: linear-gradient(135deg,#C98F2E,#F2C177) !important; border-color: #F2C177; }
+.stApp div[class*="st-key-ls_mode"] [role="radiogroup"] label:has(input:checked) p { color: #0F172A !important; }
+</style>"""
+
+
+def keyboard(key, f_latex, g_latex="", letters="un", f_label="", g_label="", go="حل", sync=0):
+    """the app's maths keyboard with the letters of the lesson -> {'f','g','n'} (ascii) or None"""
+    return _kbd(f_latex=f_latex, g_latex=g_latex, letters=letters, f_label=f_label, g_label=g_label, go=go, sync=sync, g_default="", key=key, default=None)
+
+
+def scroll_to(key, n):
+    """after the pupil pressed «حل»: bring the result on the screen (n changes at each press)"""
+    components.html("<script>const n=%d;setTimeout(()=>{try{const e=window.parent.document.querySelector('.st-key-%s');"
+                    "e&&e.scrollIntoView({behavior:'smooth',block:'start'})}catch(x){}},250)</script>" % (n, key), height=0)
+
+
+def _colour(t, c):
+    return re.sub(r"(?<!\\)\$([^$]+)\$", lambda m: "$\\color{" + c + "}{" + m.group(1) + "}$", t)
+
+
+def items(its):
+    """text: white, maths blue · math: white · result: green · ok: conclusion"""
+    for k, c in its:
+        if k in ("text", "ok"):
+            bold = "font-weight:bold;" if k == "ok" else ""
+            st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; {bold}'>\n\n{_colour(c, '#4ADE80' if k == 'ok' else '#38BDF8')}\n\n</div>",
+                        unsafe_allow_html=True)
+        else:
+            st.latex(c if k == "math" else r"\color{#4ADE80}{" + c + "}")
+
+
+def title(t, i):
+    """card title; its maths goes through Markdown"""
+    st.markdown(f"<div class='ls-h'><i>{i}</i><span>\n\n{t}\n\n</span></div>" if "$" in t else f"<div class='ls-h'><i>{i}</i><span>{html.escape(t)}</span></div>",
+                unsafe_allow_html=True)
+
+
+def sections(secs, start=1, pre="a"):
+    for i, (t, its) in enumerate(secs, start):
+        with st.container(key=f"ls_sec_{pre}{i}"):
+            title(t, i)
+            items(its)
+
+
+def run(fn, args, seconds=25):
+    """fn(*args) with a time limit -> its result, or None when it takes too long"""
+    if sys.platform == "emscripten":
+        return fn(*args)
+    box = {}
+
+    def work():
+        try:
+            box["r"] = fn(*args)
+        except SystemExit:
+            pass
+        except BaseException as e:
+            box["e"] = e
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    t.join(seconds)
+    if t.is_alive():      # stop the calculation, it would slow the server for everybody
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(SystemExit))
+        return None
+    if "e" in box:
+        raise box["e"]
+    return box.get("r")
+
+
+def full():
+    return activation.full()
+
+
+def locked(title, free):
+    """under the free part: what the subscription opens"""
+    activation.card(title, free)

@@ -52,10 +52,10 @@
 </style>
 </head>
 <body>
-  <div class="screen active" id="sf"><span class="lbl">f(x) =</span><math-field id="f"></math-field></div>
-  <div class="screen small" id="sg"><span class="lbl">y =</span><math-field id="g"></math-field></div>
+  <div class="screen active" id="sf"><span class="lbl" id="lf">f(x) =</span><math-field id="f"></math-field></div>
+  <div class="screen small" id="sg"><span class="lbl" id="lg">y =</span><math-field id="g"></math-field></div>
   <div class="bar"><button id="go">⏎ رسم الدالة</button><button id="clr">مسح</button></div>
-  <div id="kb"><div class="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
+  <div id="kb"><div class="tabs" id="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
 <script>
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
 const f = document.getElementById("f"), g = document.getElementById("g");
@@ -77,6 +77,20 @@ const PAGES = [
     [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["x","x","v"],["m","m","v"],["⏎","go","g"]],
   ],
 ];
+// lesson tools (lessonui.py): one page of keys; the letters are u_n and n, or n alone
+const lessonPage = v => [
+  [[...v[0],"v"],[...v[1],"v"],["(","(","o"],[")",")","o"],["","","sp"],["7","7"],["8","8"],["9","9"],["÷","\\div","o"]],
+  [["□²","#@^{2}","f"],["□ⁿ","#@^{#?}","f"],["√","\\sqrt{#0}","f"],["@abs","\\left|#0\\right|","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["×","\\times","o"]],
+  [["@frac","\\frac{#@}{#?}","f"],["@epow","e^{#0}","f"],["ln","\\ln\\left(#0\\right)","f"],["e","e","v"],["","","sp"],["1","1"],["2","2"],["3","3"],["−","-","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["@frac","\\frac{#@}{#?}","f"],["+","+","o"],["⏎","go","g"]],
+];
+const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n}"]] };
+let pages = PAGES, gDefault = "m";
+function setLabel(el, t) {                // "u_{n+1} =" -> u with a real subscript
+  el.textContent = "";
+  t.split(/_\{([^}]*)\}/).forEach((p, i) => {
+    const e = document.createElement(i % 2 ? "sub" : "span"); e.textContent = p; if (i % 2) e.style.fontSize = "62%"; el.appendChild(e); });
+}
 // labels drawn in HTML so they stay inside the key on narrow phones
 const ICON = {
   "@frac": '<span class="fr"><i></i><b></b><i></i></span>',
@@ -97,7 +111,7 @@ function press(act) {
 function drawPage(i) {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", +t.dataset.t === i));
   const box = document.getElementById("keys"); box.innerHTML = "";
-  for (const row of PAGES[i]) {
+  for (const row of pages[i]) {
     const r = document.createElement("div"); r.className = "row";
     for (const [label, act, cls] of row) {
       const k = document.createElement("button"); k.className = "k " + (cls || "");
@@ -117,7 +131,7 @@ function height() {
 }
 function submit() {
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || "m", n: ++count } });
+    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || gDefault, n: ++count } });
 }
 function focusField(mf) {
   current = mf;
@@ -135,7 +149,7 @@ customElements.whenDefined("math-field").then(() => {
     if (sink) sink.setAttribute("inputmode", "none");
   }
   document.getElementById("go").onclick = submit;
-  document.getElementById("clr").onclick = () => { current.value = current === g ? "m" : ""; current.focus(); };
+  document.getElementById("clr").onclick = () => { current.value = current === g ? gDefault : ""; current.focus(); };
   drawPage(0);
   f.focus();
   setTimeout(height, 150);
@@ -144,9 +158,17 @@ customElements.whenDefined("math-field").then(() => {
 window.addEventListener("message", (e) => {
   if (!e.data || e.data.type !== "streamlit:render") return;
   const a = e.data.args || {};
+  if (a.letters && LETTERS[a.letters] && pages === PAGES) {      // a lesson tool, not the function page
+    pages = [lessonPage(LETTERS[a.letters])]; gDefault = a.g_default || "";
+    document.getElementById("tabs").style.display = "none";
+    setLabel(document.getElementById("lf"), a.f_label || ""); setLabel(document.getElementById("lg"), a.g_label || "");
+    document.getElementById("sg").style.display = a.g_label ? "" : "none";
+    document.getElementById("go").textContent = "⏎ " + (a.go || "حل");
+    drawPage(0);
+  }
   if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, photo)
     lastSync = a.sync;
-    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || "m"; height(); });
+    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; height(); });
   }
   height();
 });

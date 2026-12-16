@@ -302,6 +302,9 @@ activation.render()   # «الاشتراك» button and its offers
 import library
 library.render()
 
+import lessons   # sequences… (teacher 2026-12-16): tiles on the home page, one page per lesson
+lessons.render()
+
 import bac
 bac.render()
 

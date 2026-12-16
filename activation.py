@@ -68,7 +68,7 @@ div[class*="st-key-act_card_"] { margin-bottom: 4px; }
 .stApp div.st-key-act_box button[kind^="primary"] p { color: #fff !important; font-size: 18px !important; font-weight: 900 !important; }
 </style>"""
 WHAT = ("<ul><li>المناقشة البيانية حسب قيم m</li><li>النهايات والمشتقة خطوة خطوة</li><li>جدول التغيرات والمقاربات والوضع النسبي</li>"
-        "<li>أسئلة البكالوريا (المماس، التناظر…)</li><li>قراءة الدالة من صورة، وتحميل الدراسة في ملف PDF</li></ul>")
+        "<li>أدوات الدروس: الحل الكامل للمتتاليات خطوة خطوة</li><li>أسئلة البكالوريا (المماس، التناظر…)</li><li>قراءة الدالة من صورة، وتحميل الدراسة في ملف PDF</li></ul>")
 
 
 def norm(s):
@@ -212,10 +212,9 @@ def render():
         st.rerun()
 
 
-def card():
-    """Under the free graph: what the code opens."""
-    st.markdown("<div class='act-card'><h3>🔒 الدراسة الكاملة لهذه الدالة</h3>الرسم مجاني. بالاشتراك يفتح لك:" + WHAT + "</div>",
-                unsafe_allow_html=True)
+def card(title="الدراسة الكاملة لهذه الدالة", free="الرسم مجاني"):
+    """Under the free part: what the code opens."""
+    st.markdown(f"<div class='act-card'><h3>🔒 {title}</h3>{free}. بالاشتراك يفتح لك:" + WHAT + "</div>", unsafe_allow_html=True)
     if st.button("🔑 تفعيل التطبيق" if _state()["play"] else "⭐ اشترك الآن", key="act_sub2", width="stretch"):
         st.session_state.act_open = True
         st.rerun()
