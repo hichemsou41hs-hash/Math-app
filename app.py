@@ -181,6 +181,8 @@ manifest_data = """
 b64_manifest = base64.b64encode(manifest_data.encode('utf-8')).decode('utf-8')
 
 try:
+    import lessonpdf
+    lessonpdf.browser_names()       # offline version: fpdf2 cannot be imported without these names
     from fpdf import FPDF
     import arabic_reshaper
     from bidi.algorithm import get_display

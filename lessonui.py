@@ -146,6 +146,24 @@ def run(fn, args, seconds=25):
     return box.get("r")
 
 
+def pdf_button(ident, make, name):
+    """under the full solution: the exercise in words and its solution in a PDF, made only when the pupil asks (ident = the data of the exercise)"""
+    with st.container(key="ls_pdf"):
+        if st.session_state.get("ls_pdf_id") != ident:
+            first = st.empty()
+            if not first.button("📄 حضّر ملف PDF: نص التمرين والحل", key="ls_pdf_go", width="stretch"):
+                return
+            first.empty()
+            st.session_state.ls_pdf_id = ident
+        with st.spinner("⏳ أكتب التمرين والحل في الملف…"):
+            b = make()
+        if not b:
+            st.session_state.ls_pdf_id = None
+            st.warning("⚠️ تعذّر تحضير الملف. أعد المحاولة من فضلك.")
+            return
+        st.download_button("📥 حمّل ملف PDF", data=b, file_name=name, mime="application/pdf", key="ls_pdf_dl", type="primary", width="stretch")
+
+
 def full():
     return activation.full()
 

@@ -5,7 +5,7 @@ Run after any change of the file list (new library previews, Bac images): python
 import json, os, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STLITE = "1.12.3"
-files = ['app.py', 'activation.py', 'bac.py', 'extras.py', 'library.py', 'lessons.py', 'lessonui.py', 'suites.py', 'suites_engine.py', 'suites_pair.py', 'suites_plot.html', 'integ.py', 'integ_engine.py', 'integ_prim.py', 'integ_tex.py', 'integ_plot.html', 'icons.py', 'proba.py', 'proba_engine.py', 'proba_words.py', 'proba_draw.py', 'mathinput_convert.py', 'pro_theme.css', 'teacher.jpg',
+files = ['app.py', 'activation.py', 'bac.py', 'extras.py', 'library.py', 'lessons.py', 'lessonui.py', 'suites.py', 'suites_engine.py', 'suites_pair.py', 'suites_plot.html', 'integ.py', 'integ_engine.py', 'integ_prim.py', 'integ_tex.py', 'integ_plot.html', 'icons.py', 'proba.py', 'proba_engine.py', 'proba_words.py', 'proba_draw.py', 'proba_text.py', 'lessonpdf.py', 'mathinput_convert.py', 'pro_theme.css', 'teacher.jpg',
          'mathinput/index.html', 'gate/index.html', 'fonts/Amiri-Regular.ttf', 'fonts/Amiri-Bold.ttf', 'fonts/DejaVuSans.ttf']
 for d in ('library', 'bac_dawal', 'icons'):
     for r, _, fs in os.walk(os.path.join(ROOT, d)):

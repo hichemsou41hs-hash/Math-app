@@ -355,7 +355,7 @@ def specs(u, k, how="sim"):
     return out
 
 
-FAMILY = {"c": "اللون أو الصنف", "n": "أرقام الكريات", "s": "مجموع الأرقام", "p": "جداء الأرقام", "o": "ترتيب السحب (الأولى، الثانية…)"}
+FAMILY = {"c": "اللون أو الصنف", "n": "الأرقام المسحوبة", "s": "مجموع الأرقام", "p": "جداء الأرقام", "o": "ترتيب السحب (الأولى، الثانية…)"}
 
 
 def _never(u, k, s, how):
@@ -435,7 +435,7 @@ def prob_of(d, e, name):
         its.append(("math", _pchain(nm, d, C)))
         return 1 - q, its + [("result", chain(f"P({name})", f"1-P({nm})", f"1-{num(q)}", num(1 - q)))]
     if mult:
-        its.append(("text", "الكريات تُسحب الواحدة بعد الأخرى، فنضرب في عدد الترتيبات الممكنة للأصناف." if KINDS[u.kind][1] else "الاختيار مرتّب، فنضرب في عدد الترتيبات الممكنة للأصناف."))
+        its.append(("text", f"ال{KINDS[u.kind][0][2]} تُسحب الواحدة بعد الأخرى، فنضرب في عدد الترتيبات الممكنة للأصناف." if KINDS[u.kind][1] else "الاختيار مرتّب، فنضرب في عدد الترتيبات الممكنة للأصناف."))
     its += _lines(d, T, e.hint)
     its.append(("result", _pchain(name, d, T)))
     return d.p(T), its
@@ -466,10 +466,10 @@ def _ordered(d, evs, name):
     its = []
     if d.how == "rep" and len(evs) == 1:
         n = sum(u.n(v) for k, v in cl.items() if k[0] is True)
-        return P, [("text", "السحب بالإرجاع، فمحتوى الكيس لا يتغيّر قبل كل سحب:"), ("result", chain(f"P({name})", frac(n, u.total), num(P)))]
+        return P, [("text", "السحب بالإرجاع، فالاحتمالات هي نفسها عند كل سحب:"), ("result", chain(f"P({name})", frac(n, u.total), num(P)))]
     if not S:
         return sp.Integer(0), [("text", "لا يوجد أي مسار ملائم:"), ("result", f"P({name})=0")]
-    its.append(("text", "نجمع احتمالات المسارات الملائمة (بعد كل سحب ينقص عدد الكريات بواحدة):" if d.how == "seq" else "نجمع احتمالات المسارات الملائمة:"))
+    its.append(("text", f"نجمع احتمالات المسارات الملائمة (بعد كل سحب ينقص عدد ال{KINDS[u.kind][0][2]} بواحد):" if d.how == "seq" else "نجمع احتمالات المسارات الملائمة:"))
     if len(S) <= 9:
         for s, fr, q in S:
             its.append(("text", "• " + " ثم ".join(u.words(cl[c], 1, hint=hint) for c in s) + ": $" + r"\times ".join(rf"\frac{{{a}}}{{{b}}}" for a, b in fr) + f"={num(q)}$"))

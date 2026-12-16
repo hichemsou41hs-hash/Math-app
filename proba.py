@@ -5,8 +5,10 @@ import re
 import streamlit as st
 
 import icons
+import lessonpdf
 import lessonui as ui
 import proba_engine as G
+import proba_text as T
 import proba_words as W
 from proba_words import Bad
 
@@ -96,33 +98,49 @@ def _solve(mode, a):
         V = G.variables(u, k, how if k > 1 else "sim")
         by = {plain(G.label(u, k, s, how if k > 1 else "sim")): s for s in S}
         ab, cond = _abc(ab, cond)
-        r = G.analyse_urn(u, k, how, [by[t] for t in ev if t in by], next((s for s, t in V if t == var), None), pair, ab, cond, W.prob(target, "P(A)", True),
+        ev = [by[t] for t in ev if t in by]
+        r = G.analyse_urn(u, k, how, ev, next((s for s, t in V if t == var), None), pair, ab, cond, W.prob(target, "P(A)", True),
                           "no" if tree == NO else next((s for s, t in G.tree_options(u, k, how) if t == tree), None))
+        words = lambda: T.urn(u, k, how, [G.event(u, k, s, how if k > 1 else "sim") for s in ev], var if any(t == var for _, t in V) else "", pair, ab, cond, W.prob(target, "P(A)", True), r)
     elif mode == "tree":
         kind, brs, ev, var, ab, cond = a
         bs = _branches(kind, brs)
         S, U, K = G.tree_specs(bs)
         by = {plain(G.label(U, K, s)): s for s in S}
         ab, cond = _abc(ab, cond)
-        r = G.analyse_tree(bs, [by[t] for t in ev if t in by], next((s for s, t in _tvars(kind, bs) if t == var), None), ab, cond)
+        ev = [by[t] for t in ev if t in by]
+        r = G.analyse_tree(bs, ev, next((s for s, t in _tvars(kind, bs) if t == var), None), ab, cond)
+        words = lambda: T.branches(bs, ev, var if any(t == var for _, t in _tvars(kind, bs)) else "", ab, cond, r)
     elif mode == "cond":
         sub, v, indep = a
         v = dict(v)
         P = lambda q, n: W.prob(v.get(q), n, True)
         if sub == "ev":
-            r = G.analyse_two({q: P(q, n) for q, n in (("A", "P(A)"), ("B", "P(B)"), ("I", r"P(A\cap B)"), ("U", r"P(A\cup B)"), ("AB", "P_A(B)"), ("BA", "P_B(A)"))}, indep)
+            g = {q: P(q, n) for q, n in (("A", "P(A)"), ("B", "P(B)"), ("I", r"P(A\cap B)"), ("U", r"P(A\cup B)"), ("AB", "P_A(B)"), ("BA", "P_B(A)"))}
+            r = G.analyse_two(g, indep)
+            words = lambda: T.two(g, indep, r)
         else:
             n = 2 if sub == "t2" else 3
             ps = [P(f"p{i + 1}", f"P(A_{i + 1})") for i in range(n)]
-            r = G.analyse_cond(ps, [P(f"q{i + 1}", "P(B)") for i in range(n)], P("pb", "P(B)"))
+            qs, pb = [P(f"q{i + 1}", "P(B)") for i in range(n)], P("pb", "P(B)")
+            r = G.analyse_cond(ps, qs, pb)
+            words = lambda: T.cond(ps, qs, pb, r)
     elif mode == "law":
         ab, cond = _abc(a[2], a[3])
         r = G.analyse_law(a[0], a[1], ab, cond)
+        words = lambda: T.law(ab, cond, r)
     elif a[0] == "c":
         r = G.analyse_count(a[1], a[2])
+        words = lambda: T.count(a[1], a[2], r)
     else:
         r = G.analyse_binom(_poly(a[1], "a"), _poly(a[2], "b"), a[3])
-    return {k: r.get(k, []) for k in ("free", "full", "lock")}
+        words = lambda: T.binom(r)
+    out = {k: r.get(k, []) for k in ("free", "full", "lock")}
+    try:
+        out["stmt"] = words()        # the exercise in words, for the PDF: never a reason to lose the solution
+    except Exception:
+        out["stmt"] = None
+    return out
 
 
 def _poly(t, name):
@@ -168,6 +186,22 @@ def solve(mode, args):
     except Exception:
         return {"error": "تعذّر الحساب لهذه المعطيات. راجعها من فضلك."}
     return d or {"error": "الحساب طويل جدًا لهذه المعطيات. قلّل عدد العناصر أو عدد السحبات."}
+
+
+@st.cache_data(show_spinner=False, max_entries=60)
+def _pdf(mode, args):
+    d = solve(mode, args)
+    b = ui.run(lessonpdf.make, ("الاحتمالات", d["stmt"], d["full"]), 40)
+    if not b:
+        raise RuntimeError("pdf")       # a failure is not kept in the cache
+    return b
+
+
+def pdf(mode, args):
+    try:
+        return _pdf(mode, args)
+    except Exception:
+        return None
 
 
 # ------------------------------------------------------------------ state of the fields
@@ -251,11 +285,11 @@ def _form_urn():
     else:
         show = "c"
     num = show != "c"
-    tip = "اكتب **أرقام الكريات** وبينها فراغ: $0\\ \\ 1\\ \\ 1\\ \\ 3$. وإذا حملت 4 كريات الرقم 2 فاكتب $2{\\times}4$." if num else "اكتب **عدد** العناصر من كل صنف، واترك الباقي فارغًا. العدد المجهول يُكتب n أو n+2."
+    tip = "اكتب **الأرقام** وبينها فراغ: $0\\ \\ 1\\ \\ 1\\ \\ 3$. وإذا تكرّر الرقم 2 أربع مرات فاكتب $2{\\times}4$." if num else "اكتب **عدد** العناصر من كل صنف، واترك الباقي فارغًا. العدد المجهول يُكتب n أو n+2."
     ui.items([("text", tip)])
     f = {}
     if show == "n":
-        f[""] = st.text_input("أرقام كل الكريات", key=_d("f_0", ""), placeholder="1 1 2 2 2 3")
+        f[""] = st.text_input("الأرقام كلها", key=_d("f_0", ""), placeholder="1 1 2 2 2 3")
     else:
         g = list(W.KINDS[kind][2])
         for i in range(0, len(g), 2):
@@ -430,3 +464,5 @@ def page():
         ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا")
         return
     ui.sections(d["full"], len(d["free"]) + 1, "s")
+    if d["stmt"]:
+        ui.pdf_button((mode, args), lambda: pdf(mode, args), "tamrin_ihtimalat.pdf")
