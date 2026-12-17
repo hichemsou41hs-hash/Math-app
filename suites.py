@@ -8,9 +8,11 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import icons
+import lessonpdf
 import lessonui as ui
 import suites_engine as S
 import suites_pair as P
+import suites_text as T
 from mathinput_convert import ascii_to_app
 
 DIR = os.path.dirname(os.path.abspath(__file__))
@@ -75,6 +77,16 @@ def _window(vals):
     return a - pad, b + pad
 
 
+def words(fn, *a):
+    """the exercise in words for the PDF; None (no PDF button) rather than no solution"""
+    try:
+        return fn(*a)
+    except Exception:
+        if os.environ.get("LESSON_TEST"):
+            raise
+        return None
+
+
 def _solve(mode, args):
     if mode == "sys":
         kind, a, b, s, cond = args
@@ -85,6 +97,7 @@ def _solve(mode, args):
         d["tiles"] = [("result", rf"u_{{{s}}}={S.L(u)}\quad;\quad {'r' if kind == 'a' else 'q'}={S.L(k)}") for u, k in r["first"]]
         k = r["first"][0][1]
         d["limit"] = 0.0 if kind == "g" and abs(S.num(k)) < 1 else None
+        d["stmt"] = words(T.system, r, kind, d["head"], s, cond)
         return d
     if mode in ("rec", "pair"):
         f = S.parse(args[0], ("x", "n"))
@@ -117,12 +130,15 @@ def _solve(mode, args):
         d["head"] = rf"u_{{{s}}}=" + S.L(u0) + r"\quad;\quad u_{n+1}=" + S.L(f.subs(S.x, S.U))
         if mode == "pair":
             d["head"] = r"\begin{gathered}" + d["head"] + r"\\[6pt] " + r["head_v"] + r"\end{gathered}"
+        d["stmt"] = words(T.rec, r, f, u0, s, d, r["head_v"] if mode == "pair" else None)
         return d
     if mode == "exp":
         g = S.parse(args[0], ("n",))
-        d = _pack(S.analyse_exp(g), "exp")
+        r = S.analyse_exp(g)
+        d = _pack(r, "exp")
         pt = S._split(g)      # the pupil's form 3 x (1/2)^n + 2, not 2 + 3 . 2^-n
         d["head"] = "u_{n}=" + (S.lin([(pt[0], S.powl(pt[1])), (pt[2], "n"), (pt[3], "")]) if pt and pt[1] is not None else S.L(g))
+        d["stmt"] = words(T.explicit, r, d["head"])
         return d
     kind, p, up, q, uq, ratio, s = args
     v = [S.parse(t, ()) if t else None for t in (up, uq, ratio)]
@@ -133,6 +149,7 @@ def _solve(mode, args):
         d["tiles"] = []
     d["limit"] = None if c[0] == 0 or abs(S.num(c[0])) >= 1 or kind == "a" else 0.0
     d["head"] = rf"u_{{{p}}}={S.L(v[0])}\quad;\quad " + (("r=" if kind == "a" else "q=") + S.L(v[2]) if v[2] is not None else rf"u_{{{q}}}={S.L(v[1])}")
+    d["stmt"] = words(T.known, r, kind, p, v[0], q, v[1], v[2], s)
     return d
 
 
@@ -146,6 +163,21 @@ def solve(mode, args):
     except Exception:
         return {"error": "تعذّر حل هذه المتتالية. راجع العبارة أو جرّب كتابة أبسط."}
     return d or {"error": "الحساب طويل جدًا لهذه العبارة. جرّب عبارة أبسط."}
+
+
+@st.cache_data(show_spinner=False, max_entries=40)
+def _pdf(mode, args):
+    b = ui.run(lessonpdf.make, ("المتتاليات العددية", solve(mode, args)["stmt"]), 40)
+    if not b:
+        raise RuntimeError("pdf")       # a failure is not kept in the cache
+    return b
+
+
+def pdf(mode, args):
+    try:
+        return _pdf(mode, args)
+    except Exception:
+        return None
 
 
 # ------------------------------------------------------------------ drawing
@@ -302,3 +334,5 @@ def page():
         ui.locked("الحل الكامل لهذه المتتالية", "الحدود الأولى والرسم مجانًا")
         return
     ui.sections(d["full"], len(d["free"]) + 2, "s")
+    if d.get("stmt"):
+        ui.pdf_button(("suites", mode, args), lambda: pdf(mode, args), "tamrin_mutataliyat.pdf")

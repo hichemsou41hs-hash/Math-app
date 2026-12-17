@@ -8,6 +8,8 @@ import streamlit.components.v1 as components
 
 import icons
 import integ_engine as G
+import integ_text as T
+import lessonpdf
 import lessonui as ui
 from integ_prim import Bad, parse
 from mathinput_convert import ascii_to_app
@@ -57,17 +59,34 @@ def _solve(mode, a):
         if (x0 is None) != (y0 is None):
             raise Bad("اكتب $x_0$ و $y_0$ معًا، أو اترك الخانتين فارغتين.")
         r = G.analyse_prim(f, _number(x0, "x_0"), _number(y0, "y_0"), a[4])
+        w = (T.prim, r)
     elif mode == "int":
-        r = G.analyse_int(parse(a[0]), _number(P(a[2]), "a"), _number(P(a[3]), "b"))
+        f, p, q = parse(a[0]), _number(P(a[2]), "a"), _number(P(a[3]), "b")
+        r = G.analyse_int(f, p, q)
+        w = (T.integral, r | {"f": f}, p, q)
     elif mode == "area":
         g = P(a[1])
         b = [_number(P(t, lam=True), n) for t, n in ((a[2], "a"), (a[3], "b"))]
-        r = G.analyse_area(parse(a[0]), g, *b, a[4], a[5], line=g is not None and g.is_polynomial(G.x) and G.sp.degree(g, G.x) <= 1 and g != 0, volume=a[6])
+        f, line = parse(a[0]), g is not None and g.is_polynomial(G.x) and G.sp.degree(g, G.x) <= 1 and g != 0
+        r = G.analyse_area(f, g, *b, a[4], a[5], line=line, volume=a[6])
+        w = (T.area, r, f, g, *b, a[4], a[5], line)
     else:
         if not str(a[1] or "").strip():
             raise Bad("اكتب الدالة $f(x)$ أيضًا.")
-        r = G.analyse_check(parse(a[0], "abc"), parse(a[1]))
-    return {k: r[k] for k in ("free", "full", "head", "tiles", "intervals", "k", "plot")}
+        F, f = parse(a[0], "abc"), parse(a[1])
+        r = G.analyse_check(F, f)
+        w = (T.check, r, F, f)
+    return {k: r[k] for k in ("free", "full", "head", "tiles", "intervals", "k", "plot")} | {"stmt": words(*w)}
+
+
+def words(fn, *a):
+    """the exercise in words for the PDF; None (no PDF button) rather than no solution"""
+    try:
+        return fn(*a)
+    except Exception:
+        if os.environ.get("LESSON_TEST"):
+            raise
+        return None
 
 
 def _number(v, name):
@@ -86,6 +105,24 @@ def solve(mode, args):
     except Exception:
         return {"error": "تعذّر الحساب لهذه العبارة. راجعها أو جرّب كتابة أبسط."}
     return d or {"error": "الحساب طويل جدًا لهذه العبارة. جرّب عبارة أبسط."}
+
+
+TITLE = {"prim": "الدوال الأصلية", "int": "الحساب التكاملي", "area": "حساب المساحات", "check": "الدوال الأصلية"}
+
+
+@st.cache_data(show_spinner=False, max_entries=40)
+def _pdf(mode, args):
+    b = ui.run(lessonpdf.make, (TITLE[mode], solve(mode, args)["stmt"]), 40)
+    if not b:
+        raise RuntimeError("pdf")       # a failure is not kept in the cache
+    return b
+
+
+def pdf(mode, args):
+    try:
+        return _pdf(mode, args)
+    except Exception:
+        return None
 
 
 # ------------------------------------------------------------------ drawing
@@ -182,6 +219,8 @@ def page():
         ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا")
         return
     ui.sections(d["full"], k + 1, "s")
+    if d.get("stmt"):
+        ui.pdf_button(("integ", mode, args), lambda: pdf(mode, args), "tamrin_takamul.pdf")
 
 
 def _int(v):

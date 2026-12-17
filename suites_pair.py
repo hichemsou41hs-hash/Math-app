@@ -5,6 +5,7 @@ analyse_sys: an arithmetic or geometric sequence given by two equations between 
 Every closed form is compared with the terms computed one by one; a section that does not agree is not shown."""
 import re
 
+import mpmath
 import sympy as sp
 
 import suites_engine as E
@@ -560,7 +561,10 @@ def _roots(P, t):
         rs = sp.roots(P) if P.degree() <= 4 else {}
         rs = list(rs) or [exact(sp.re(q)) for q in P.nroots(n=40, maxsteps=200) if abs(sp.im(q)) < 1e-25]
     else:
-        rs = [exact(sp.re(q)) for q in sp.Poly(sp.N(P.as_expr(), 50), t).nroots(n=40, maxsteps=300) if abs(sp.im(q)) < 1e-20]
+        with mpmath.workdps(60):            # not Poly.nroots: before sympy 1.14 (the phone's version) its coefficients keep 15 digits only
+            r = mpmath.polyroots([mpmath.mpf(str(sp.N(c, 60))) for c in P.all_coeffs()], maxsteps=300, extraprec=200) if P.degree() > 0 else []
+            rs = [sp.Float(str(mpmath.re(q)), 45) for q in r if abs(mpmath.im(q)) < mpmath.mpf(10) ** -20]
+        rs = [exact(q) for q in rs]
     for q in rs:
         if q is not None and abs(complex(sp.N(q)).imag) < 1e-12 and sp.count_ops(q) < 12 and not any(abs(num(q) - num(o)) < 1e-12 for o in out):
             out.append(sp.nsimplify(sp.radsimp(sp.simplify(q))) if q.is_Rational else sp.radsimp(sp.simplify(q)))

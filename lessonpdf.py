@@ -64,7 +64,9 @@ def _airy(t):
 
 
 def _clean(t):
-    t = t.replace("{,}", r",\!").replace(r"\dotsc", r"\ldots").replace(r"\mathrm{card}", r"\mathrm{card}")
+    t = re.sub(r"\\text\{([ ,;:.]+)\}", lambda m: m[1].replace(" ", r"\ "), t)             # before {,}: the decimal comma
+    t = t.replace(r"\displaystyle", "").replace(r"\dotsb", r"\cdots").replace("{,}", r",\!").replace(r"\dotsc", r"\ldots").replace(r"\mathrm{card}", r"\mathrm{card}")
+    t = re.sub(r"\\left\|((?:(?!\\left|\\d?frac).)*?)\\right\|", r"|\1|", t)             # the stretched bars of STIX are too short
     return re.sub(r"\\(?:big|Big|bigg|Bigg)[lr]?(?![a-zA-Z])", "", t).strip()
 
 
@@ -164,8 +166,10 @@ class Paper:
              ("l", x + r, y + h), ("c", x + r - k, y + h, x, y + h - r + k, x, y + h - r), ("l", x, y + r), ("c", x, y + r - k, x + r - k, y, x + r, y), ("h",)]
         self.path(P, fill, line, lw)
 
-    def path(self, P, fill=None, line=None, lw=.3):
+    def path(self, P, fill=None, line=None, lw=.3, dash=None):
         s = ["q"]
+        if dash:
+            s.append("[%.2f %.2f] 0 d" % tuple(v * self.k for v in dash))
         if fill:
             s.append("%.3f %.3f %.3f rg" % tuple(c / 255 for c in fill))
         if line:
@@ -260,14 +264,16 @@ class Paper:
         """right-to-left paragraph with $formulas$ and **bold**; -> height"""
         size, gap = size * (1 + (self.dense - 1) * .45), gap * self.dense
         msize = size * .92
-        groups, g, b = [], [], bold
+        groups, g, b, raw = [], [], bold, ""
         for piece in re.split(r"(\$[^$]+\$|\*\*|\s+)", t):
             if not piece:
                 continue
             if piece == "**":
                 b = not b
             elif piece.isspace():
-                if g:
+                if len(g) == 1 and g[0][0] == "t" and raw == "و":         # «و» never alone at the end of a line
+                    g.append(("t", " ", self.width(" ", size) * .9, 0, 0, "Amiri"))
+                elif g:
                     groups.append(g)
                     g = []
             elif piece[0] == "$" and len(piece) > 2:
@@ -276,7 +282,7 @@ class Paper:
                 z = min(1, (x1 - x0) / w) if w else 1
                 g.append(("m", f, w * z, u * z, d * z, msize * z))
             else:
-                s, f = self.shape(piece), "AmiriB" if b else "Amiri"
+                s, f, raw = self.shape(piece), "AmiriB" if b else "Amiri", piece
                 g.append(("t", s, self.width(s, size, f), size * .28, size * .12, f))
         if g:
             groups.append(g)
@@ -314,8 +320,45 @@ class Paper:
             self.y += gap
         return H + gap
 
+    def block(self, t, size, c):
+        """array (parts), gathered, cases -> True when t is one of them"""
+        m = re.fullmatch(r"\\begin\{(array|gathered|cases)\}(?:\{[lcr]+\})?(.*)\\end\{\1\}", t.strip(), re.S)
+        if not m:
+            return False
+        R = [[_airy(_depth0_dfrac(v.strip())) for v in r.split("&")] for r in re.split(r"\\\\(?:\[[^\]]*\])?", m[2]) if r.strip()]
+        S = [[self.math_size(v, size) for v in r] for r in R]
+        if m[1] == "gathered":          # side by side when the sheet is wide enough
+            one = r"\quad ;\quad ".join(v for r in R for v in r)
+            if self.math_size(one, size)[0] < W - 20:
+                self.display(one, size, c)
+                return True
+            for r in R:
+                self.display(r[0], size, c)
+            return True
+        ws = [max(s[j][0] for s in S if len(s) > j) for j in range(max(map(len, S)))]
+        gap, hs = 14.0, [(max(v[1] for v in s) + 1.5, max(v[2] for v in s) + 1.5) for s in S]
+        H = sum(a + b for a, b in hs)
+        self.room(H + 3)
+        tw = sum(ws) + gap * (len(ws) - 1)
+        x0, y = (X0 + X1 - tw) / 2, self.y + 1
+        if m[1] == "cases":             # the brace
+            b, y2, q = x0 - 2.5, y + H, 1.5
+            mid = (y + y2) / 2
+            self.path([("m", b, y), ("c", b - q, y, b - q, y + q, b - q, y + 2 * q), ("l", b - q, mid - q), ("c", b - q, mid - .3, b - 1.6 * q, mid, b - 2 * q, mid),
+                       ("c", b - 1.6 * q, mid, b - q, mid + .3, b - q, mid + q), ("l", b - q, y2 - 2 * q), ("c", b - q, y2 - q, b - q, y2, b, y2)], None, c, .35)
+        for r, s, (up, dn) in zip(R, S, hs):
+            x = x0
+            for v, w in zip(r, ws):
+                self.math(x, y + up, v, size, c)
+                x += w + gap
+            y += up + dn
+        self.y = y + 2.5
+        return True
+
     def display(self, t, size=13.5, c=BLACK, box=False):
         """formula alone on its line; a chain cut for the phone is written again on one line when the sheet is wide enough"""
+        if self.block(t, size, c):
+            return
         rows = _split(t)
         rows = rows and [(a, re.sub(r"^(?:\\q?quad\s*)+", "", b)) for a, b in rows]
         big = lambda q: _airy(_depth0_dfrac(q))
@@ -361,6 +404,10 @@ class Paper:
         if s.startswith("$") and s.endswith("$") and s.count("$") == 2:
             return ("m", s[1:-1], *self.math_size(s[1:-1], size * .92))
         f = "AmiriB" if bold else "Amiri"
+        if re.search(r"\$[^$]+\$", s):          # words and formulas: from right to left
+            P = [("m", q[1:-1], *self.math_size(q[1:-1], size * .92)) if q[0] == "$" else ("t", self.shape(q), self.width(self.shape(q), size, f), size * .28, size * .1)
+                 for q in re.split(r"(\$[^$]+\$)|\s+", s) if q and q.strip()]
+            return ("x", P, sum(q[2] for q in P) + 1.3 * (len(P) - 1), max(q[3] for q in P), max(q[4] for q in P), f)
         t = re.sub(r"[$*\\]", "", s)
         z = self.shape(t) if t else ""
         return ("t", z, self.width(z, size, f) if z else 0, size * .28, size * .1, f)
@@ -384,6 +431,15 @@ class Paper:
                 yb = y + (h + c[3] - c[4]) / 2
                 if c[0] == "m":
                     self.math(xx + (w - c[2]) / 2, yb, c[1], size * .92, BLACK)
+                elif c[0] == "x":
+                    z = xx + (w + c[2]) / 2
+                    for q in c[1]:
+                        z -= q[2]
+                        if q[0] == "m":
+                            self.math(z, yb, q[1], size * .92, BLACK)
+                        else:
+                            self.latin(z, yb, q[1], size, BLACK, c[5])
+                        z -= 1.3
                 elif c[1]:
                     self.latin(xx + (w - c[2]) / 2, yb, c[1], size, BLACK, c[5])
                 x += w if not rtl else -w
@@ -406,9 +462,21 @@ class Paper:
             x += w * k + 6
         self.y += h + 3.5
 
+    def figure(self, f, k=1.0):
+        """(width, height, elements) in millimetres (lessonfig.py)"""
+        w, h, els = f
+        self.room(h * k + 2)
+        self.svg(els, (X0 + X1 - w * k) / 2, self.y, k)
+        self.y += h * k + 2.5
+
     def svg(self, els, x0, y0, k):
         for e in els:
-            if e[0] == "t":
+            if e[0] == "m":
+                _, x, y, t, size, c, a = e
+                pt = size * k * self.k
+                w = self.math_size(t, pt)[0]
+                self.math(x0 + x * k - (w / 2 if a == "middle" else w if a == "end" else 0), y0 + y * k, t, pt, c)
+            elif e[0] == "t":
                 _, x, y, s, size, c, a = e
                 if not s:
                     continue
@@ -420,8 +488,8 @@ class Paper:
                 _, x, y, w, h, r, f, l, lw = e
                 self.rect(x0 + x * k, y0 + y * k, w * k, h * k, f, l, lw * k, min(r, w / 2, h / 2) * k)
             else:
-                _, P, f, l, lw = e
-                self.path([(o, *(x0 + v * k if not i % 2 else y0 + v * k for i, v in enumerate(a))) for o, *a in P], f, l, lw * k)
+                _, P, f, l, lw, *da = e
+                self.path([(o, *(x0 + v * k if not i % 2 else y0 + v * k for i, v in enumerate(a))) for o, *a in P], f, l, lw * k, da[0] if da else None)
 
     # ---- titles
     def banner(self, t, sub=""):
@@ -440,11 +508,13 @@ class Paper:
 
     def heading(self, tag, t, its=()):
         """number of the question in a small box, then the title of the section"""
-        need = 34
-        for k, c in [] if not its else list(its)[:2]:          # never a title, or a sentence that announces a table or a drawing, alone at the foot of a page
-            need = 56 if k in ("table", "tabler") else max(need, 16 + min(150, svg_parts(c)[1] * .36 * .72)) if k == "svg" else need
+        its = list(its)
+        need = 52 if len(its) > 1 and its[0][0] == "text" and its[0][1].rstrip().endswith(":") and its[1][0] not in ("text", "ok") else 34
+        for k, c in its[:2]:          # never a title, or a sentence that announces a table or a drawing, alone at the foot of a page
+            need = 56 if k in ("table", "tabler") else max(need, 16 + min(150, svg_parts(c)[1] * .36 * .72)) if k == "svg" else max(need, 18 + c[1]) if k == "fig" else need
         self.y += 1.5
         self.room(need)
+        tag = self.shape(tag) if tag else tag
         w = max(9.5, self.width(tag, 13, "AmiriB") + 5) if tag else 0
         if tag:
             self.rect(X1 - w, self.y, w, 8, BLUE, r=1.5)
@@ -468,6 +538,8 @@ class Paper:
                 self.display(c, box=k == "result", c=DARK if k == "result" else BLACK)
             elif k in ("table", "tabler"):
                 self.table(c, k == "tabler")
+            elif k == "fig":
+                self.figure(c, .62 + .38 * self.dense if stmt else 1.0)
             elif k in ("svg", "svg2"):
                 self.drawings([c] if k == "svg" else c, .4 * self.dense if stmt else .36)
 
@@ -600,11 +672,12 @@ def svg_parts(s):
 
 
 # ------------------------------------------------------------------ the document
-LET = ["أ", "ب", "جـ", "د", "هـ", "و"]
+LET = ["أ", "ب", "جـ", "د", "هـ", "و", "ز", "ح", "ط", "ي"]
 
 
-def make(title, stmt, sections, sub="تمرين وحلّه المفصّل"):
-    """stmt: proba_text.statement ; sections: the full solution of the page, in the order of the questions"""
+def make(title, stmt, sections=None, sub="تمرين وحلّه المفصّل"):
+    """stmt: proba_text.statement or lessontext.Quiz.out ; sections: the full solution of the page, in the order of the questions"""
+    sections = stmt["sections"] if sections is None else sections
     for dense in (1, .85, .7, .55, 1):          # the exercise on one page, if it can be
         D = Paper(dense)
         D.banner(title, sub)
@@ -612,14 +685,16 @@ def make(title, stmt, sections, sub="تمرين وحلّه المفصّل"):
         D.items(stmt["text"], True)
         for i, (t, subs, n) in enumerate(stmt["q"], 1):
             D.room(12)
-            D.para(f"**{i}.** {t}" if len(stmt["q"]) > 1 else t, gap=.8)
             lets = iter(LET)
+            if not t:               # no sentence over the parts: «1. (أ) …» on the same line
+                t, subs = f"**({next(lets)})** {subs[0]}", subs[1:]
+            D.para(f"**{i}.** {t}" if len(stmt["q"]) > 1 else t, gap=.8)
             for s in subs:          # an event or a result is named by its own letter
                 D.para((f"**({next(lets)})** " if not re.match(r"\$[^$]+\$:", s) else "• ") + s, x1=X1 - 8, gap=.6)
             D.y += 1.2 * dense
         if D.p.page == 1:
             break
-    tags = [str(i) if len(stmt["q"]) > 1 else "" for i, q in enumerate(stmt["q"], 1) for _ in range(q[2])]
+    tags = stmt.get("tags") or [str(i) if len(stmt["q"]) > 1 else "" for i, q in enumerate(stmt["q"], 1) for _ in range(q[2])]
     D.dense = 1.0
     D.page()
     D.banner("الإجابة النموذجية")
