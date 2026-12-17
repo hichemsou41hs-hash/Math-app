@@ -320,7 +320,7 @@ class Paper:
             self.y += gap
         return H + gap
 
-    def block(self, t, size, c):
+    def block(self, t, size, c, box=False):
         """array (parts), gathered, cases -> True when t is one of them"""
         m = re.fullmatch(r"\\begin\{(array|gathered|cases)\}(?:\{[lcr]+\})?(.*)\\end\{\1\}", t.strip(), re.S)
         if not m:
@@ -330,10 +330,16 @@ class Paper:
         if m[1] == "gathered":          # side by side when the sheet is wide enough
             one = r"\quad ;\quad ".join(v for r in R for v in r)
             if self.math_size(one, size)[0] < W - 20:
-                self.display(one, size, c)
+                self.display(one, size, c, box)
                 return True
-            for r in R:
-                self.display(r[0], size, c)
+            M = [self.math_size(r[0], size) for r in R]
+            if box and sum(q[1] + q[2] + 2.2 for q in M) < 200:
+                self.plate(max(q[0] for q in M), sum(q[1] + q[2] + 2.2 for q in M) + 1.2)
+            for r, (w, u, d) in zip(R, M):
+                self.room(u + d + 2.2)
+                self.math((X0 + X1 - w) / 2, self.y + 1.1 + u, r[0], size, c)
+                self.y += u + d + 2.2
+            self.y += 3.2 if box else 1.2
             return True
         ws = [max(s[j][0] for s in S if len(s) > j) for j in range(max(map(len, S)))]
         gap, hs = 14.0, [(max(v[1] for v in s) + 1.5, max(v[2] for v in s) + 1.5) for s in S]
@@ -355,16 +361,23 @@ class Paper:
         self.y = y + 2.5
         return True
 
+    def plate(self, w, h):
+        """coloured box under a result of several lines"""
+        self.room(h + 3)
+        self.rect((X0 + X1 - w) / 2 - 4, self.y, w + 8, h, PALE, r=1.6)
+        self.y += .6
+
     def display(self, t, size=13.5, c=BLACK, box=False):
         """formula alone on its line; a chain cut for the phone is written again on one line when the sheet is wide enough"""
-        if self.block(t, size, c):
+        if self.block(t, size, c, box):
             return
         rows = _split(t)
         rows = rows and [(a, re.sub(r"^(?:\\q?quad\s*)+", "", b)) for a, b in rows]
         big = lambda q: _airy(_depth0_dfrac(q))
+        apart = bool(rows) and any(a for a, _ in rows[1:])            # several equalities, each with its own left side: one line each
         one = big(t if not rows else " ".join(a + " " + b for a, b in rows))
         w, u, d = self.math_size(one, size)
-        if rows and w > W - 12:
+        if rows and (apart or w > W - 12):
             R = [(big(a), big(b)) for a, b in rows]
             # rows joined as long as they fit
             J = [list(R[0])]
@@ -374,9 +387,13 @@ class Paper:
                     J[-1][1] = q
                 else:
                     J.append([a, b])
+            J = [(a, re.sub(r"^(=|\\equiv|\\leqslant|\\approx)\s*", r"\1\\ ", b)) for a, b in J]        # as much room after the sign as before it
             S = [(self.math_size(a, size) if a else (0, 0, 0), self.math_size(b, size) if b else (0, 0, 0)) for a, b in J]
             wl, wr = max(s[0][0] for s in S), max(s[1][0] for s in S)
             x = (X0 + X1 - wl - wr - 1.5) / 2
+            hs = sum(max(a[1], b[1]) + max(a[2], b[2]) + 2.6 for a, b in S)
+            if box and hs < 200:
+                self.plate(wl + wr + 1.5, hs + 1.2)
             for (a, b), (sa, sb) in zip(J, S):
                 up, dn = max(sa[1], sb[1]) + 1.3, max(sa[2], sb[2]) + 1.3
                 self.room(up + dn)
@@ -385,7 +402,7 @@ class Paper:
                 if b:
                     self.math(x + wl + 1.5, self.y + up, b, size, c)
                 self.y += up + dn
-            self.y += 1.6
+            self.y += 3.4 if box else 1.6
             return
         if w > W - 8:
             size *= (W - 8) / w
@@ -588,7 +605,7 @@ def _box(font, ch):
 
 
 # ------------------------------------------------------------------ SVG of proba_draw.py -> shapes with the colours of white paper
-PAPER_INK = {"#E9F1F4": "#1B2A3A", "#8FD6E8": "#1F6F93", "#F2C177": "#B06A00", "#9FB3C4": "#6B7C8C", "#10243A": "#FFFFFF", "#14293F": "#FFFFFF", "#4ADE80": "#15803D"}
+PAPER_INK = {"#E9F1F4": "#1B2A3A", "#8FD6E8": "#1F6F93", "#F2C177": "#B06A00", "#9FB3C4": "#6B7C8C", "#10243A": "#FFFFFF", "#14293F": "#FFFFFF", "#4ADE80": "#15803D", "#0F2236": "#F6F9FB", "#2C4A66": "#C3D0DB"}
 NS = "{http://www.w3.org/2000/svg}"
 
 

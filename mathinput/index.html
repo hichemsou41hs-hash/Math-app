@@ -45,6 +45,9 @@
   .fr .one { font-size: 15px; line-height: 13px; white-space: nowrap; }
   .ab { display: inline-block; vertical-align: middle; border-left: 2px solid currentColor; border-right: 2px solid currentColor; padding: 2px 3px; }
   .ab i { display: block; width: 10px; height: 13px; }   /* |□| drawn as one narrow block: fits a 360 px phone */
+  .pw { display: inline-flex; align-items: flex-end; } .pw > i { width: 11px; height: 12px; border: 1.6px solid currentColor; border-radius: 2px; } .pw sup { font-size: 13px; line-height: 12px; margin: 0 0 9px 1px; letter-spacing: -.5px; white-space: nowrap; }
+  .pw.xs > i { width: 9px; height: 11px; } .pw.xs sup { font-size: 10.5px; letter-spacing: -.7px; margin-left: 0; }
+  .pw sup i { display: block; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 2px; }
   .ep { font-size: 21px; } .ep sup { display: inline-block; vertical-align: 9px; margin-left: 1px; } .ep i { width: 9px; height: 8px; }
   :root { --keyboard-zindex: 1; --keyboard-background: #112336; --keycap-background: #1B2F45; --keycap-text: #E9F1F4;
           --keycap-secondary-background: #1E3A55; --keycap-secondary-text: #9BE3F5; --keycap-primary-background: #E8B56A;
@@ -94,10 +97,20 @@ const SYS = [
   [["(","(","o"],[")",")","o"],["√","\\sqrt{#0}","f"],["ln","\\ln\\left(#0\\right)","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
   [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["e","e","v"],["","","sp"],["0","0"],[",",".","o"],["=","=","o"],["⏎","go","g"]],
 ];
+// arithmetic: whole numbers, powers of n (arn) or of x (arx)
+const ARITH = v => [
+  [[v,v,"v"],["(","(","o"],[")",")","o"],["@^2","#@^{2}","f"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  v === "n" ? [["@^n","#@^{n}","f"],["@^2n","#@^{2n}","f"],["@^3n","#@^{3n}","f"],["@^3","#@^{3}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]]
+            : [["x²","x^{2}","f"],["x³","x^{3}","f"],["@^3","#@^{3}","f"],["@^4","#@^{4}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  v === "n" ? [["@^n+1","#@^{n+1}","f"],["@^2n+1","#@^{2n+1}","f"],["n²","n^{2}","f"],["@^□","#@^{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]]
+            : [["2x","2x","v"],["3x","3x","v"],["5x","5x","v"],["@^□","#@^{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["()","\\left(#0\\right)","f"],["","","sp"],["0","0"],["10","10"],["","","sp"],["⏎","go","g"]],
+];
 const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n}"]] };
 let pages = PAGES, gDefault = "m", idx = false;
 function lesson(k) {                      // the page of keys of a lesson tool
   if (k === "sys") return SYS;
+  if (k === "arn" || k === "arx") return ARITH(k[2]);
   if (k[0] === "x") {                     // functions of x (antiderivatives, integrals): x, xl (with lambda), xabc (letters to find)
     const p = lessonPage([["x","x"],["π","\\pi"]]), S = [["sin","\\sin\\left(#0\\right)","f"],["cos","\\cos\\left(#0\\right)","f"]];
     p.unshift([...(k === "xl" ? [["λ","\\lambda","v"]] : k === "xabc" ? ["a","b","c"].map(t => [t,t,"v"]) : []), ...S, ["eˣ","e^{x}","f"], ["e⁻ˣ","e^{-x}","f"], ["1/x","\\frac{1}{x}","f"]]);
@@ -139,7 +152,8 @@ function drawPage(i) {
     const r = document.createElement("div"); r.className = "row";
     for (const [label, act, cls] of row) {
       const k = document.createElement("button"); k.className = "k " + (cls || "");
-      if (ICON[label]) k.innerHTML = ICON[label]; else k.textContent = label;
+      if (label.startsWith("@^")) k.innerHTML = '<span class="pw' + (label.length > 4 ? " xs" : "") + '"><i></i><sup>' + (label[2] === "□" ? "<i></i>" : label.slice(2)) + "</sup></span>";
+      else if (ICON[label]) k.innerHTML = ICON[label]; else k.textContent = label;
       k.addEventListener("pointerdown", ev => { ev.preventDefault(); if (act) press(act); });   // keep the caret in the field
       r.appendChild(k);
     }

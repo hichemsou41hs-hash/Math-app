@@ -13,7 +13,7 @@ LESSONS = [
     ("suites", "المتتاليات العددية", "suites"),
     ("primitives", "الدوال الأصلية والتكامل", "integ"),
     ("proba", "الاحتمالات", "proba"),
-    ("arith", "الأعداد والحساب", None),
+    ("arith", "الأعداد والحساب", "arith"),
     ("complexes", "الأعداد المركبة", None),
     ("espace", "الهندسة في الفضاء", None),
 ]
