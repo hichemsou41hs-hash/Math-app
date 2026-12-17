@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Probability page: drawings in SVG (urn, tree, bars, Venn diagram). No library, the text is real text."""
+"""Probability page: drawings in SVG (urn, tree, Venn diagram). No library, the text is real text."""
 import math
 from fractions import Fraction
 
@@ -174,21 +174,6 @@ def urn(balls, label="محتوى الكيس", title="", per=6):
         o += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{c}" stroke="{"#5B6B7B" if c != "#F4F7FA" else "#B9C6D2"}" stroke-width="1"/><circle cx="{x - r * .32:.1f}" cy="{y - r * .36:.1f}" r="{r * .22:.1f}" fill="#fff" opacity=".55"/>'
               + (_t(x, y + 5, s, 14 if len(str(s)) < 3 else 11, "#0F172A" if dark else "#fff", "middle", 800) if s != "" else ""))
     return wrap(w, top + H + 4, o, label)
-
-
-def bars(xs, ps, label="قانون الاحتمال"):
-    """bar chart of a probability law; xs = texts"""
-    n = len(xs)
-    bw = min(46, 290 / n * .62)
-    w, h = 330, 170
-    m = max(ps) or 1
-    o = f'<path d="M16 {h - 28}h{w - 28}" stroke="{MUT}" stroke-width="1.4"/>'
-    for i, (a, p) in enumerate(zip(xs, ps)):
-        x = 22 + (w - 44) / n * (i + .5)
-        bh = float(p) / float(m) * (h - 82)
-        o += (f'<rect x="{x - bw / 2:.1f}" y="{h - 28 - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" rx="4" fill="{SKY}" opacity=".85"/>' + _t(x, h - 10, a, 13.5, GOLD, "middle", 800, 'direction="ltr"')
-              + _val(x, h - 28 - bh - (19 if p.denominator != 1 else 10), p, 12))
-    return wrap(w, h, o, label)
 
 
 def venn(a, i, b, o, names=("A", "B"), shade=None):

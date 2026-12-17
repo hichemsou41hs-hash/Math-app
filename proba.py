@@ -12,7 +12,7 @@ import proba_text as T
 import proba_words as W
 from proba_words import Bad
 
-MODES = {"urn": "كيس واحد  \nحوادث و $X$", "tree": "عدة أكياس  \nوشجرة", "cond": "احتمال شرطي  \n$P_A(B)$", "law": "قانون احتمال  \n$E(X)$، $\\alpha$", "count": "العدّ  \n$C_n^p$، $A_n^p$، $(a+b)^n$"}
+MODES = {"urn": "كيس واحد  \nحوادث و $X$", "tree": "عدة أكياس  \n$P_{U_1}(A)$", "cond": "احتمال شرطي  \n$P_A(B)$", "law": "قانون احتمال  \n$E(X)$، $\\alpha$", "count": "العدّ  \n$C_n^p$، $A_n^p$، $(a+b)^n$"}
 KIND = {"ball": "كريات", "card": "بطاقات", "part": "قطع (سليمة / معيبة)", "people": "رجال ونساء", "pupils": "تلاميذ (ذكور / إناث)"}
 TKIND = {"ball": "كريات ملوّنة", "parity": "أرقام زوجية / فردية", "part": "قطع (سليمة / معيبة)", "people": "رجال ونساء"}
 SHOW = {"c": "الألوان فقط", "cn": "ألوان وأرقام", "n": "أرقام فقط"}
@@ -46,7 +46,7 @@ EX = {
     "law": [("علوم  \n2026", dict(x="1 2 3", p="1/10 a 2a")), ("رياضيات  \n2021", dict(x="1 2 3 4", p="1/3 1/6 1/4 1/4")), ("لعبة  \n2018", dict(x="100-a 50-a -a", p="1/7 4/7 2/7")), ("قيم  \nسالبة", dict(x="-2 -1 1 3", p="0,12 0,5 0,08 0,3", cond=(">", "0")))],
     "count": [("لجنة", dict(sub="c", n=7, p=2)), ("سحب  \n3 من 10", dict(sub="c", n=10, p=3)), ("$(x+2)^5$", dict(sub="b", a="x", b="2", m=5)), ("$(2x-3)^4$", dict(sub="b", a="2x", b="-3", m=4))],
 }
-GO = {"urn": "حل التمرين", "tree": "حل التمرين", "cond": "أكمل الشجرة واحسب", "law": "ادرس القانون", "count": "احسب"}
+GO = {"urn": "حل التمرين", "tree": "حل التمرين", "cond": "احسب", "law": "ادرس القانون", "count": "احسب"}
 CSS = """<style>
 .stApp div[class*="st-key-pb_"] input { direction: ltr; text-align: center; }
 .stApp div[class*="st-key-pb_"] label p { font-size: 14.5px !important; }
@@ -103,28 +103,28 @@ def _solve(mode, a):
                           "no" if tree == NO else next((s for s, t in G.tree_options(u, k, how) if t == tree), None))
         words = lambda: T.urn(u, k, how, [G.event(u, k, s, how if k > 1 else "sim") for s in ev], var if any(t == var for _, t in V) else "", pair, ab, cond, W.prob(target, "P(A)", True), r)
     elif mode == "tree":
-        kind, brs, ev, var, ab, cond = a
+        kind, brs, ev, var, ab, cond, tree = a
         bs = _branches(kind, brs)
         S, U, K = G.tree_specs(bs)
         by = {plain(G.label(U, K, s)): s for s in S}
         ab, cond = _abc(ab, cond)
         ev = [by[t] for t in ev if t in by]
-        r = G.analyse_tree(bs, ev, next((s for s, t in _tvars(kind, bs) if t == var), None), ab, cond)
-        words = lambda: T.branches(bs, ev, var if any(t == var for _, t in _tvars(kind, bs)) else "", ab, cond, r)
+        r = G.analyse_tree(bs, ev, next((s for s, t in _tvars(kind, bs) if t == var), None), ab, cond, tree)
+        words = lambda: T.branches(bs, ev, var if any(t == var for _, t in _tvars(kind, bs)) else "", ab, cond, r, tree)
     elif mode == "cond":
-        sub, v, indep = a
+        sub, v, indep, tree = a
         v = dict(v)
         P = lambda q, n: W.prob(v.get(q), n, True)
         if sub == "ev":
             g = {q: P(q, n) for q, n in (("A", "P(A)"), ("B", "P(B)"), ("I", r"P(A\cap B)"), ("U", r"P(A\cup B)"), ("AB", "P_A(B)"), ("BA", "P_B(A)"))}
-            r = G.analyse_two(g, indep)
-            words = lambda: T.two(g, indep, r)
+            r = G.analyse_two(g, indep, tree)
+            words = lambda: T.two(g, indep, r, tree)
         else:
             n = 2 if sub == "t2" else 3
             ps = [P(f"p{i + 1}", f"P(A_{i + 1})") for i in range(n)]
             qs, pb = [P(f"q{i + 1}", "P(B)") for i in range(n)], P("pb", "P(B)")
-            r = G.analyse_cond(ps, qs, pb)
-            words = lambda: T.cond(ps, qs, pb, r)
+            r = G.analyse_cond(ps, qs, pb, tree)
+            words = lambda: T.cond(ps, qs, pb, r, tree)
     elif mode == "law":
         ab, cond = _abc(a[2], a[3])
         r = G.analyse_law(a[0], a[1], ab, cond)
@@ -163,13 +163,13 @@ def _branches(kind, brs):
         try:
             u = G.make_urn(kind, dict(f), False)
         except Bad as e:
-            raise Bad(f"الفرع $U_{i + 1}$: " + str(e))
+            raise Bad(f"$U_{i + 1}$: " + str(e))
         if u.sym:
             raise Bad("هنا اكتب أعدادًا معلومة (دون $n$).")
         try:
             out.append(G.Branch(W.COLOURS[first][0] + "_1" if first and len({b[4] for b in brs}) == len(brs) else f"U_{i + 1}", W.prob(p, f"P(U_{i + 1})"), u, k, how, first))
         except Bad as e:
-            raise Bad(f"الفرع $U_{i + 1}$: " + str(e))
+            raise Bad(f"$U_{i + 1}$: " + str(e))
     return out
 
 
@@ -219,7 +219,7 @@ def _set(**kw):
 
 def _load(mode, e):
     if mode == "urn":
-        _set(kind=e["kind"], show=e["show"], k=e["k"], how=e["how"], target=e.get("target", ""), pair=e.get("pair", 0), tree=AUTO)
+        _set(kind=e["kind"], show=e["show"], k=e["k"], how=e["how"], target=e.get("target", ""), pair=e.get("pair", 0), tree=AUTO)     # the answer on the tree (wt) stays as the pupil left it
         for c in ALL + ["0"]:
             _set(**{"f_" + c: e["f"].get("" if c == "0" else c, "")})
         u = G.make_urn(e["kind"], e["f"], e["show"] != "c")
@@ -271,6 +271,13 @@ def _extras(mode):
             o = _select("الشرط", list(OPS), key=_d(f"op_{mode}", ">"), format_func=OPS.get)
         v = c[3].text_input("c", key=_d(f"cv_{mode}", ""), placeholder="…")
     return (a.strip(), b.strip()), (o, v.strip())
+
+
+def _ask_tree(n):
+    """the tree is drawn only when the pupil wants it"""
+    st.markdown(f"<div class='ls-step'>{n} هل تريد استعمال شجرة الاحتمالات؟</div>", unsafe_allow_html=True)
+    with st.container(key="ls_mode_k_pbwt"):
+        return st.radio("شجرة الاحتمالات", [True, False], horizontal=True, label_visibility="collapsed", format_func={True: "نعم", False: "لا"}.get, key=_d("wt", False))
 
 
 # ------------------------------------------------------------------ the five forms -> arguments of solve()
@@ -326,9 +333,8 @@ def _form_urn():
     ab, cond = _extras("urn") if var != NO and not u.sym else (("", ""), (">", ""))
     T = [t for _, t in G.tree_options(u, k, how)]
     tree = NO
-    if T:
-        st.markdown("<div class='ls-step'>⑤ شجرة الاحتمالات</div>", unsafe_allow_html=True)
-        tree = _pick("ماذا نكتب على الفروع؟", [AUTO] + T + [NO], "tree", AUTO)
+    if T and _ask_tree("⑤"):
+        tree = _pick("ماذا نكتب على الفروع؟", [AUTO] + T, "tree", AUTO)
     return (kind, num, tuple(f.items()), k, how, tuple(ev), var, pair, ab, cond, target, tree), None
 
 
@@ -338,21 +344,21 @@ def _form_tree():
     with c1:
         kind = _select("العناصر", list(TKIND), key=_d("tkind", "ball"), format_func=TKIND.get)
     with c2:
-        nb = _select("عدد الفروع", [2, 3], key=_d("nb", 2))
+        nb = _select("عدد المجموعات" if kind == "people" else "عدد الأكياس", [2, 3], key=_d("nb", 2))
     g = list(W.KINDS[kind][2])
     if len(g) > 2:
         cols = st.multiselect("الألوان الموجودة", g, key=_d("cols", ["R", "V"]), format_func=W.LABEL.get, max_selections=4)
         g = [c for c in g if c in cols]
-    first = st.toggle("الفرع هو لون الكرية الأولى، وتُحسب مع المسحوبة", key=_d("first", False))
+    first = st.toggle("المحتوى يتعلّق بلون الكرية الأولى، وتُحسب مع المسحوبة", key=_d("first", False))
     if len(g) < 2:
         return None, "اختر لونين على الأقل."
     brs = []
     for i in range(nb):
         with st.container(key=f"pb_br{i}"):
-            st.markdown(f"<div class='pb-br'>الفرع {'الأول' if not i else 'الثاني' if i == 1 else 'الثالث'} <b>U{i + 1}</b></div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='pb-br'>{'المجموعة' if kind == 'people' else 'الكيس'} {('الأولى', 'الثانية', 'الثالثة')[i] if kind == 'people' else ('الأول', 'الثاني', 'الثالث')[i]} <b>U{i + 1}</b></div>", unsafe_allow_html=True)
             with st.container(key=f"pb_gb{i}"):
                 c = st.columns(2)
-            p = c[0].text_input("احتمال الفرع", key=_d(f"bp{i}", "1/2" if nb == 2 else "1/3"))
+            p = c[0].text_input("احتمال اختياره" if kind != "people" else "احتمال اختيارها", key=_d(f"bp{i}", "1/2" if nb == 2 else "1/3"))
             k = c[1].number_input("عدد المسحوبة", 1, 4, step=1, key=_d(f"bk{i}", 2))
             f = {}
             for j in range(0, len(g), 2 if len(g) in (2, 4) else 3):
@@ -373,10 +379,10 @@ def _form_tree():
     ev = [t for t in (_pick(f"الحادثة {'EF'[i]}", [NO] + L, f"tev{i}", NO) for i in range(2)) if t != NO]
     var = _pick("المتغير العشوائي X", [NO] + [t for _, t in _tvars(kind, bs)], "tvar", NO)
     ab, cond = _extras("tree") if var != NO else (("", ""), (">", ""))
-    return (kind, tuple(brs), tuple(ev), var, ab, cond), None
+    return (kind, tuple(brs), tuple(ev), var, ab, cond, _ask_tree("④")), None
 
 
-SUB = {"t2": "شجرة: فرعان  \n$A$، $\\overline{A}$", "t3": "شجرة: 3 فروع  \n$A_1$، $A_2$، $A_3$", "ev": "حادثتان  \n$A\\cup B$، $A\\cap B$"}
+SUB = {"t2": "حادثة وعكسها  \n$A$، $\\overline{A}$", "t3": "3 حوادث  \n$A_1$، $A_2$، $A_3$", "ev": "حادثتان  \n$A\\cup B$، $A\\cap B$"}
 
 
 def _form_cond():
@@ -400,7 +406,7 @@ def _form_cond():
             v[f"p{i + 1}"] = T(c1, f"p{i + 1}", f"$P({nm[i]})$")
             v[f"q{i + 1}"] = T(c2, f"q{i + 1}", f"$P_{{{nm[i]}}}(B)$")
         v["pb"] = T(st, "pb", "$P(B)$ إن أُعطي")
-    return (sub, tuple(v.items()), indep), None
+    return (sub, tuple(v.items()), indep, _ask_tree("③")), None
 
 
 def _form_law():

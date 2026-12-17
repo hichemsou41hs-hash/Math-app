@@ -15,20 +15,20 @@ import proba_engine as G  # noqa: E402
 EMPTY = (("", ""), (">", ""))
 
 
-def args(mode, e):
+def args(mode, e, tree=True):
     """an example of the page -> the arguments of solve()"""
     if mode == "urn":
         num = e["show"] != "c"
         u = G.make_urn(e["kind"], e["f"], num)
         how = e["how"]
         return (e["kind"], num, tuple(e["f"].items()), e["k"], how, tuple(P.plain(G.label(u, e["k"], s, how)) for s in e["ev"]), next((t for s, t in G.variables(u, e["k"], how) if s == e["var"]), P.NO),
-                [(0, 1), (0, 2), (1, 2)][e.get("pair", 0)] if len(e["ev"]) == 3 else None, e.get("ab", EMPTY[0]), e.get("cond", EMPTY[1]), e.get("target", ""), e.get("tree", P.AUTO))
+                [(0, 1), (0, 2), (1, 2)][e.get("pair", 0)] if len(e["ev"]) == 3 else None, e.get("ab", EMPTY[0]), e.get("cond", EMPTY[1]), e.get("target", ""), e.get("tree", P.AUTO if tree else P.NO))
     if mode == "tree":
         brs = tuple((p, tuple(f.items()), k, h, x) for p, f, k, h, x in e["br"])
         S, U, K = G.tree_specs(P._branches(e["kind"], brs))
-        return (e["kind"], brs, tuple(P.plain(G.label(U, K, s)) for s in e["ev"]), G.tree_var_text(e["kind"], e["var"]) if e["var"] else P.NO, e.get("ab", EMPTY[0]), e.get("cond", EMPTY[1]))
+        return (e["kind"], brs, tuple(P.plain(G.label(U, K, s)) for s in e["ev"]), G.tree_var_text(e["kind"], e["var"]) if e["var"] else P.NO, e.get("ab", EMPTY[0]), e.get("cond", EMPTY[1]), tree)
     if mode == "cond":
-        return (e["sub"], tuple(e["v"].items()), bool(e.get("indep")))
+        return (e["sub"], tuple(e["v"].items()), bool(e.get("indep")), tree)
     if mode == "law":
         return (e["x"], e["p"], e.get("ab", EMPTY[0]), e.get("cond", EMPTY[1]))
     return ("c", e["n"], e["p"]) if e["sub"] == "c" else ("b", e["a"], e["b"], e["m"])
@@ -44,6 +44,12 @@ def check(mode, a):
     for t in words:
         assert t.count("$") % 2 == 0 and "None" not in t and not re.search(r"  |\.\.|،،|«»|: *\.", t), t
         assert re.search(r"[.:؛؟]$", t), t
+    if mode in ("urn", "tree", "cond") and a[-1] in (False, P.NO):        # the pupil said no: nothing in the solution speaks of a tree
+        for part in ("free", "full", "lock"):
+            for t, its in d[part]:
+                assert not re.search("شجر|فرع|فروع|مسار", " ".join([t] + [c for k, c in its if k in ("text", "ok")])), (mode, a, t)
+        assert not any(re.search("شجر|فرع|فروع|مسار", t) for t in words), words
+    assert "قانون الاحتمال" not in "".join(c for t, its in d["full"] + d["free"] for k, c in its if k == "svg")       # no bar chart (teacher)
     return d
 
 
@@ -68,8 +74,9 @@ def some(n):
 
 
 @pytest.mark.parametrize("mode,i", [(m, i) for m in P.EX for i in range(len(P.EX[m]))])
-def test_examples(mode, i):
-    a = args(mode, P.EX[mode][i][1])
+@pytest.mark.parametrize("tree", [True, False])
+def test_examples(mode, i, tree):
+    a = args(mode, P.EX[mode][i][1], tree)
     d = check(mode, a)
     L.MISSED.clear()
     b = L.make("الاحتمالات", d["stmt"], d["full"])
@@ -88,14 +95,17 @@ def test_words_of_trees():
                 br = [("2/5", {c: str(3 + j) for j, c in enumerate(cols)}, k1, "sim", cols[0] if first else None), ("3/5", {c: str(5 - j) for j, c in enumerate(cols)}, k2, "rep", cols[1] if first else None)]
                 S = G.tree_specs(P._branches(kind, [(p, tuple(f.items()), k, h, x) for p, f, k, h, x in br]))[0]
                 for ev in ([], S[:1], S[1:3]):
-                    check("tree", args("tree", dict(kind=kind, br=br, ev=ev, var=("cnt", cols[0]))))
+                    for yes in (True, False):
+                        check("tree", args("tree", dict(kind=kind, br=br, ev=ev, var=("cnt", cols[0])), yes))
 
 
 def test_words_of_the_other_kinds():
     for v in ({"p1": "1/4", "q1": "1/2", "q2": "0"}, {"p1": "1/4", "q1": "0", "q2": "0"}, {"p2": "0,3", "q1": "1", "q2": "1"}, {"q1": "1/2", "q2": "1/3", "pb": "2/5"}):
-        check("cond", ("t2", tuple(v.items()), False))
+        check("cond", ("t2", tuple(v.items()), False, True))
+        check("cond", ("t2", tuple(v.items()), False, False))
     for v, ind in (({"A": "1/2", "B": "1/3", "I": "1/6", "U": "2/3"}, True), ({"A": "1/2", "AB": "1/3", "BA": "1/4"}, False), ({"A": "1", "B": "1/3", "I": "1/3"}, False)):
-        check("cond", ("ev", tuple(v.items()), ind))
+        check("cond", ("ev", tuple(v.items()), ind, True))
+        check("cond", ("ev", tuple(v.items()), ind, False))
     for x, p in (("1 2 3", "a 2a 3a"), ("a 2", "1/2 1/2"), ("a 2a", "1/3 2/3")):
         check("law", (x, p, ("2", "1"), (">", "1")))
     for n, p in ((3, 5), (1, 1), (2, 1), (2, 2), (12, 11), (30, 4)):

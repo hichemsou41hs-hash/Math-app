@@ -468,8 +468,8 @@ def _ordered(d, evs, name):
         n = sum(u.n(v) for k, v in cl.items() if k[0] is True)
         return P, [("text", "السحب بالإرجاع، فالاحتمالات هي نفسها عند كل سحب:"), ("result", chain(f"P({name})", frac(n, u.total), num(P)))]
     if not S:
-        return sp.Integer(0), [("text", "لا يوجد أي مسار ملائم:"), ("result", f"P({name})=0")]
-    its.append(("text", f"نجمع احتمالات المسارات الملائمة (بعد كل سحب ينقص عدد ال{KINDS[u.kind][0][2]} بواحد):" if d.how == "seq" else "نجمع احتمالات المسارات الملائمة:"))
+        return sp.Integer(0), [("text", "لا توجد أي حالة ملائمة:"), ("result", f"P({name})=0")]
+    its.append(("text", f"نجمع احتمالات الحالات الملائمة (بعد كل سحب ينقص عدد ال{KINDS[u.kind][0][2]} بواحد):" if d.how == "seq" else "نجمع احتمالات الحالات الملائمة:"))
     if len(S) <= 9:
         for s, fr, q in S:
             its.append(("text", "• " + " ثم ".join(u.words(cl[c], 1, hint=hint) for c in s) + ": $" + r"\times ".join(rf"\frac{{{a}}}{{{b}}}" for a, b in fr) + f"={num(q)}$"))
@@ -768,7 +768,6 @@ def _law_section(d, var, L, hint, ab, cond):
     t = [("text", "نلخّص القانون في جدول:")] + law_table(xs, ps, common=common if common and common < 10000 else None)
     if not u.sym:
         t.append(("text", "تحقق: $" + "+".join(num(p * common) for p in ps) + f"={common}$ أي المجموع يساوي $1$ ✓"))
-        t.append(("svg", D.bars([_plain(v) for v in xs], [F(p) for p in ps])))
     E, m, tiles = moments(xs, ps, common=common, ab=ab, cond=cond)
     return sec + [("جدول القانون", t), ("الأمل الرياضياتي والتباين" if not u.sym else "الأمل الرياضياتي", m)], tiles
 
@@ -920,7 +919,7 @@ def seq_tree(d, E=(), var=None, spec=None):
             _, g, x = ready(o)
             return all(g) and (x is not None or not var)
         better = next((t for o, t in tree_options(u, k, d.how) if all_of(o)), None)
-        its.append(("text", "على هذه الفروع لا يظهر " + " و ".join(f"${m}$" for m in miss) + ". " + (f"لإظهار كل الأسئلة اختر «{better}» من قائمة «شجرة الاحتمالات»." if better else "الحساب بالعدّ في الأسفل.")))
+        its.append(("text", "على هذه الفروع لا يظهر " + " و ".join(f"${m}$" for m in miss) + ". " + (f"لإظهار كل الأسئلة اختر «{better}» من قائمة «ماذا نكتب على الفروع؟»." if better else "الحساب بالعدّ في الأسفل.")))
     empty = lambda b: [(n, None, empty(ch)) for n, _, ch in b]
     return {"blank": D.tree(empty(nodes), blank=True, colours=cmap), "items": its, "P": P, "paths": paths, "spec": spec}
 
@@ -1043,12 +1042,13 @@ def tree_specs(bs):
     return S, u, K
 
 
-def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
+def analyse_tree(bs, evs=(), var=None, ab=None, cond=None, tree=True):
+    """tree=False: the same solution written without any tree"""
     if len(bs) < 2:
         raise Bad("اكتب محتوى كيسين على الأقل.")
     s = sum(b.p for b in bs)
     if s != 1:
-        raise Bad(f"مجموع احتمالات الفروع يجب أن يساوي $1$، وهو هنا ${num(s)}$.")
+        raise Bad(f"مجموع الاحتمالات ${"+".join(f"P({b.name})" for b in bs)}$ يجب أن يساوي $1$، وهو هنا ${num(s)}$.")
     cols = _all_cols(bs)
     O, same = outcomes(bs)
     used = {b.name for b in bs}
@@ -1061,7 +1061,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
     nodes = lambda blank: [(b.name, F(b.p), [(o[0], None if blank else F(data[b.name, o[0]][0]), []) for o in O if data[b.name, o[0]][0] != 0]) for b in bs]
     cmap = {COLOURS[c][0]: (COLOURS[c][1] if c != "N" else "#7C8B9A") for c in cols}
     free = [("التجربة", [("svg2", [picture(b.u, title=_bt(b)) for b in bs])] + [("text", f"• {_bl(b)}: الاحتمال ${num(b.p)}$، ثم نسحب {noun(b.u.kind, b.k)}" + (f" {HOW[b.how]}" if b.k > 1 else "") + ".") for b in bs])]
-    lock = [("شجرة الاحتمالات", [("svg", D.tree(nodes(True), blank=True, colours=cmap)), ("text", "تُكتب الاحتمالات على كل الفروع والنتائج في آخرها في الحل الكامل.")])]
+    lock = [("شجرة الاحتمالات", [("svg", D.tree(nodes(True), blank=True, colours=cmap)), ("text", "تُكتب الاحتمالات على كل الفروع والنتائج في آخرها في الحل الكامل.")])] if tree else []
     full = []
     for b in bs:
         its = [("math", _card_line(b))]
@@ -1073,10 +1073,12 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
             up = "+".join(b.d.tex(t) for t in T)
             ct = b.d.tex(((frozenset(b.u.atoms), b.k),))
             its.append(("math", chain(f"P_{{{b.name}}}({o[0]})", frac(up, ct) if b.k > 1 and width(up) < 22 else "", frac(num(c), num(b.d.card)), num(p))))
-        full.append((f"الاحتمالات على فروع ${b.name}$", its))
+        full.append((f"الاحتمالات على فروع ${b.name}$" if tree else f"الاحتمالات الشرطية علمًا أن ${b.name}$ محققة", its))
     leg = [("text", f"• ${o[0]}$: {o[1]}") for o in O]
     ti = len(full)
-    full.append(("الشجرة كاملة", [None] + leg + [("text", "مجموع احتمالات الفروع الخارجة من عقدة واحدة يساوي $1$، واحتمال المسار هو جداء احتمالات فروعه.")]))
+    if not tree:
+        full.insert(0, ("رموز النتائج", leg))
+    full += [] if not tree else [("الشجرة كاملة", [None] + leg + [("text", "مجموع احتمالات الفروع الخارجة من عقدة واحدة يساوي $1$، واحتمال المسار هو جداء احتمالات فروعه.")])]
     tiles = []
     its = [("text", "حسب دستور الاحتمالات الكلية:")]
     tot = {}
@@ -1088,14 +1090,14 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
         tiles.append(("result", f"P({o[0]})={num(p)}"))
     its.append(("text", "تحقق: $" + "+".join(num(p) for p in tot.values()) + "=1$ ✓"))
     full.append(("الاحتمالات الكلية", its))
-    its = [("text", "علمًا أن النتيجة تحققت، ما احتمال أن تكون من كل فرع؟")]
+    its = [("text", "علمًا أن النتيجة تحققت، ما احتمال أن تكون من كل فرع؟" if tree else "نطبّق تعريف الاحتمال الشرطي:")]
     for o in O:
         for b in bs[:1] if len(bs) == 2 else bs:
             q = data[b.name, o[0]][0]
             its.append(("math", chain(f"P_{{{o[0]}}}({b.name})", rf"\frac{{P({b.name}\cap {o[0]})}}{{P({o[0]})}}", r"\dfrac{%s}{%s}" % (num(b.p * q), num(tot[o[0]])), num(b.p * q / tot[o[0]]))))
     if len(bs) == 2:
-        its.append(("text", f"والاحتمال الآخر هو المتمّم: $P_E({bs[1].name})=1-P_E({bs[0].name})$."))
-    full.append(("الاحتمال الشرطي (قلب الشجرة)", its))
+        its.append(("text", f"والاحتمال الآخر هو المتمّم، فمن أجل كل نتيجة $E$: $P_E({bs[1].name})=1-P_E({bs[0].name})$."))
+    full.append(("الاحتمال الشرطي (قلب الشجرة)" if tree else "الاحتمال الشرطي", its))
     # extra events
     S, U, K = tree_specs(bs)
     free_names = [x for x in "EFGHMT" if x not in used and x not in tot]
@@ -1135,7 +1137,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
             its.append(("math", chain(f"P(X={num(v)})", "+".join(rf"{num(b.p)}\times {num(q)}" for b, q in z), num(p))))
         full.append(("قانون احتمال $X$: " + tree_var_text(bs[0].u.kind, var), its))
         com = int(sp.ilcm(*[p.q for p in ps]))
-        t = law_table(xs, ps, common=com if com < 10000 else None) + [("text", "تحقق: المجموع يساوي $1$ ✓"), ("svg", D.bars([_plain(v) for v in xs], [F(p) for p in ps]))]
+        t = law_table(xs, ps, common=com if com < 10000 else None) + [("text", "تحقق: المجموع يساوي $1$ ✓")]
         E, m, tl = moments(xs, ps, common=com, ab=ab, cond=cond)
         full += [("جدول القانون", t), ("الأمل الرياضياتي والتباين", m)]
         tiles += tl
@@ -1156,7 +1158,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None):
     bad = {m[0][i + 1] for m in marks for i, q in enumerate(m[0]) if q == "?"}       # an event that a leaf does not decide is not written
     noX = any(m[1] == "?" for m in marks)
     marks = [("".join(c for c in m[0] if c != "?" and c not in bad), None if noX else m[1]) for m in marks]
-    sec = full[ti][1]
+    sec = full[ti][1] if tree else [None]
     if any(m[0] for m in marks) or any(m[1] is not None for m in marks):
         sec.insert(1, ("text", "أمام كل مسار: احتماله" + ("، والحوادث التي يحققها" if any(m[0] for m in marks) else "") + ("، وقيمة $X$" if any(m[1] is not None for m in marks) else "") + "."))
     sec[0] = ("svg", D.tree(nodes(False), colours=cmap, marks=marks, names="".join(free_names[:len(evs)])))
@@ -1184,7 +1186,7 @@ def _bt(b):
 
 
 def _bl(b):
-    return f"الفرع ${b.name}$" if not b.first else f"السحب الأول {COLOURS[b.first][2][0]} (${b.name}$)"
+    return f"{'المجموعة' if b.u.kind == 'people' else 'الكيس'} ${b.name}$" if not b.first else f"السحب الأول {COLOURS[b.first][2][0]} (${b.name}$)"
 
 
 def _card_line(b):
@@ -1192,8 +1194,8 @@ def _card_line(b):
 
 
 # ------------------------------------------------------------------ page 3: a tree given by its numbers ; two events
-def analyse_cond(ps, qs, pb=None):
-    """P(A_i) and P_{A_i}(B), None = not given ; pb = P(B) if it is given"""
+def analyse_cond(ps, qs, pb=None, tree=True):
+    """P(A_i) and P_{A_i}(B), None = not given ; pb = P(B) if it is given ; tree=False: no tree in the solution"""
     n = len(ps)
     names = ["A", "~A"] if n == 2 else [f"A_{i + 1}" for i in range(n)]
     T = {"A": "A", "~A": r"\overline{A}"}
@@ -1217,9 +1219,9 @@ def analyse_cond(ps, qs, pb=None):
             raise Bad("مجموع الاحتمالات المعطاة أكبر من $1$.")
         find.append(("math", chain(f"P({tx[i]})", "1-" + (num(ps[1 - i]) if n == 2 else r"\left(" + "+".join(num(p) for j, p in enumerate(ps) if j != i) + r"\right)"), num(ps[i]))))
     elif miss:
-        raise Bad("اكتب احتمالات الفروع الأولى (يمكن ترك واحدة فارغة فقط).")
+        raise Bad(f"اكتب ${"$ و $".join(f"P({t})" for t in tx)}$ (يمكن ترك واحدة فارغة فقط).")
     if sum(ps) != 1:
-        raise Bad(f"مجموع احتمالات الفروع الأولى يجب أن يساوي $1$، وهو هنا ${num(sum(ps))}$.")
+        raise Bad(f"المجموع ${"+".join(f"P({t})" for t in tx)}$ يجب أن يساوي $1$، وهو هنا ${num(sum(ps))}$.")
     if len(mq) == 1 and pb is not None:
         i = mq[0]
         rest = sum(p * q for j, (p, q) in enumerate(zip(ps, qs)) if j != i)
@@ -1237,11 +1239,13 @@ def analyse_cond(ps, qs, pb=None):
     g1, g2 = given
     free = [("شجرة الاحتمالات", [("svg", D.tree([(names[i], shown(ps[i], g1[i]), [("B", shown(qs[i], g2[i]), []), ("~B", None, [])]) for i in range(n)], blank=True)),
                                  ("text", "كل فرع عليه نقط هو قيمة مطلوبة.")])]
+    if not tree:
+        free = [("المعطيات", [("text", "، ".join([f"$P({t})={num(p)}$" for t, p in zip(tx, given[0]) if p is not None] + [f"$P_{{{t}}}(B)={num(q)}$" for t, q in zip(tx, given[1]) if q is not None] + ([f"$P(B)={num(pb)}$"] if pb is not None else [])) + ".")])]
     full = []
-    its = find + [("text", "مجموع احتمالات الفروع الخارجة من عقدة واحدة يساوي $1$:")]
+    its = find + [("text", "مجموع احتمالات الفروع الخارجة من عقدة واحدة يساوي $1$:" if tree else r"$\overline{B}$ هي الحادثة العكسية للحادثة $B$، إذن:")]
     for i in range(n):
         its.append(("math", chain(rf"P_{{{tx[i]}}}(\overline{{B}})", f"1-{num(qs[i])}", num(1 - qs[i]))))
-    full.append(("إكمال الشجرة", its + [("svg", D.tree([(names[i], F(ps[i]), [("B", F(qs[i]), []), ("~B", F(1 - qs[i]), [])]) for i in range(n)]))]))
+    full.append(("إكمال الشجرة" if tree else "الاحتمالات الناقصة", its if not tree else its + [("svg", D.tree([(names[i], F(ps[i]), [("B", F(qs[i]), []), ("~B", F(1 - qs[i]), [])]) for i in range(n)]))]))
     its = []
     for i in range(n):
         its.append(("math", chain(rf"P({tx[i]}\cap B)", rf"P({tx[i]})\times P_{{{tx[i]}}}(B)", rf"{num(ps[i])}\times {num(qs[i])}", num(ps[i] * qs[i]))))
@@ -1260,7 +1264,7 @@ def analyse_cond(ps, qs, pb=None):
         for i in range(n):
             a = ps[i] * (1 - qs[i])
             its.append(("math", chain(rf"P_{{\overline{{B}}}}({tx[i]})", rf"\frac{{P({tx[i]}\cap \overline{{B}})}}{{P(\overline{{B}})}}", r"\dfrac{%s}{%s}" % (num(a), num(1 - P)), num(a / (1 - P)))))
-    full.append(("الاحتمال الشرطي (قلب الشجرة)", its))
+    full.append(("الاحتمال الشرطي (قلب الشجرة)" if tree else "الاحتمال الشرطي", its))
     if n == 2:
         s, t = relations(ps[0], P, ps[0] * qs[0], "A", "B")
         full.append(("الاتحاد والاستقلال", [q for q in s if not (q[0] == "math" and q[1].startswith(("P_", r"\begin{aligned}P_")))]))
@@ -1268,7 +1272,7 @@ def analyse_cond(ps, qs, pb=None):
     return {"free": free, "full": full, "head": r",\quad ".join(f"P({t})={num(p)}" if g is not None or pb is None else f"P({t})=?" for t, p, g in zip(tx[:1] if n == 2 else tx, ps, g1)), "tiles": tiles, "P": P, "ps": ps, "qs": qs}
 
 
-def analyse_two(g, indep=False):
+def analyse_two(g, indep=False, tree=True):
     """two events: g = {'A','B','I','U','AB','BA'} -> value or None (AB = P_A(B), BA = P_B(A))"""
     v = {k: q for k, q in g.items() if q is not None}
     given = dict(v)
@@ -1324,7 +1328,7 @@ def analyse_two(g, indep=False):
     free = [("الحادثتان", [("svg", reg(False)), ("text", "المعطيات: " + "، ".join(f"${tx[k]}={num(q)}$" for k, q in given.items()) + ("، والحادثتان مستقلتان." if indep else "."))])]
     full = [("حساب الاحتمالات الناقصة", its or [("text", "كل القيم معطاة.")]), ("مخطط الحادثتين كاملًا", [("svg", reg(True)), ("text", "في كل منطقة احتمالها، ومجموعها يساوي $1$.")])]
     na, nb = r"\overline{A}", r"\overline{B}"
-    if 0 < a < 1:
+    if tree and 0 < a < 1:
         q1, q2 = i / a, (b - i) / (1 - a)
         sub = lambda q: [(n, F(p), []) for n, p in (("B", q), ("~B", 1 - q)) if p]
         full.append(("شجرة الاحتمالات", [("svg", D.tree([("A", F(a), sub(q1)), ("~A", F(1 - a), sub(q2))])), ("text", f"على الفروع الأولى $P(A)$ و $P({na})$، وعلى الثانية الاحتمالات الشرطية $P_A(B)={num(q1)}$ و $P_{{{na}}}(B)={num(q2)}$."),
@@ -1395,10 +1399,7 @@ def analyse_law(xt, pt, ab=None, cond=None, fair=False):
             tiles.append(("result", rf"E(X)=0\ \ :\ \ \alpha={num(r)}"))
         full.append((r"الأمل الرياضياتي بدلالة $\alpha$", its))
     else:
-        free.append(("التمثيل البياني", [("svg", D.bars([_plain(v) for v in xs], [F(p) for p in ps]))])) if al is None else None
         E, m, t = moments(xs, ps, common=com, ab=ab, cond=cond)
-        if al is not None:
-            full.append(("تمثيل القانون", [("svg", D.bars([_plain(v) for v in xs], [F(p) for p in ps]))]))
         full.append(("الأمل الرياضياتي والتباين", m))
         if E == 0:
             full[-1][1].append(("ok", "$E(X)=0$: لو كانت لعبة لكانت عادلة."))

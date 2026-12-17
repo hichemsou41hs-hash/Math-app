@@ -126,7 +126,7 @@ def urn(u, k, how, E=(), X="", pair=None, ab=None, cond=None, target=None, r=Non
 ORD3 = ["الأول", "الثاني", "الثالث"]
 
 
-def branches(bs, evs=(), X="", ab=None, cond=None, r=None):
+def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True):
     u0, first = bs[0].u, bs[0].first
     ppl = _people(u0)
     nm = [f"${b.name}$" for b in bs]
@@ -148,8 +148,10 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None):
     O, _ = G.outcomes(bs)
     live = [o for o in O if any(b.d.count([t for t, c in G._comps(b.d, G._col) if o[2](c)]) for b in bs)]
     what = "الاختيار" if ppl else "السحب"
-    q = [(f"أنشئ شجرة الاحتمالات الموافقة، وعلّل الاحتمالات المكتوبة على فروعها. نرمز لنتائج {what}{' الثاني' if first else ''} كما يلي:",
-          [f"${o[0]}$: «الحصول على {o[1]}»." for o in live], len(bs) + 1),
+    sign = f"نرمز لنتائج {what}{' الثاني' if first else ''} كما يلي:"
+    given = [f"احسب الاحتمالات الشرطية علمًا أن ${b.name}$ محققة: " + _join([f"$P_{{{b.name}}}({o[0]})$" for o in live if b.d.count([t for t, c in G._comps(b.d, G._col) if o[2](c)])]) + "." for b in bs]
+    q = [(f"أنشئ شجرة الاحتمالات الموافقة، وعلّل الاحتمالات المكتوبة على فروعها. {sign}" if tree else sign,
+          [f"${o[0]}$: «الحصول على {o[1]}»." for o in live] + ([] if tree else given), len(bs) + 1),
          ("احسب احتمال كل نتيجة: " + _join([f"$P({o[0]})$" for o in live]) + ".", [], 1),
          ("احسب الاحتمالات الشرطية: " + _join([f"$P_{{{o[0]}}}({b.name})$" for o in live for b in (bs[:1] if len(bs) == 2 else bs)]) + ".", [], 1)]
     if evs:
@@ -168,12 +170,13 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None):
     return {"text": its, "q": q, "pre": []}
 
 
-def cond(ps, qs, pb, r):
+def cond(ps, qs, pb, r, tree=True):
     n = len(ps)
     tx = ["A", r"\overline{A}"] if n == 2 else [f"A_{i + 1}" for i in range(n)]
     giv = [f"$P({t})={num(p)}$" for t, p in zip(tx, ps) if p is not None] + [f"$P_{{{t}}}(B)={num(q)}$" for t, q in zip(tx, qs) if q is not None] + ([f"$P(B)={num(pb)}$"] if pb is not None else [])
     a = "$A$ و $B$ حادثتان مرتبطتان بتجربة عشوائية" if n == 2 else r"$A_1$ و $A_2$ و $A_3$ حوادث تشكّل تجزئة لمجموعة الإمكانيات $\Omega$، و $B$ حادثة"
-    q = [("أكمل شجرة الاحتمالات الموافقة لهذه المعطيات.", [], 1),
+    miss = [f"$P({t})$" for t, p in zip(tx, ps) if p is None] + [f"$P_{{{t}}}(B)$" for t, q in zip(tx, qs) if q is None] + [rf"$P_{{{t}}}(\overline{{B}})$" for t in tx]
+    q = [("أكمل شجرة الاحتمالات الموافقة لهذه المعطيات." if tree else f"احسب {_join(miss)}.", [], 1),
          ("احسب " + _join([rf"$P({t}\cap B)$" for t in tx]) + ".", [], 1),
          (r"احسب $P(B)$، ثم استنتج $P(\overline{B})$." if pb is None else r"تحقّق من قيمة $P(B)$ باستعمال دستور الاحتمالات الكلية، ثم احسب $P(\overline{B})$.", [], 1)]
     s = ([r"علمًا أن الحادثة $B$ محققة، احسب " + _join([f"$P_B({t})$" for t in tx]) + "."] if r["P"] else []) + ([r"علمًا أن الحادثة $\overline{B}$ محققة، احسب " + _join([rf"$P_{{\overline{{B}}}}({t})$" for t in tx]) + "."] if r["P"] != 1 else [])
@@ -183,12 +186,12 @@ def cond(ps, qs, pb, r):
     return {"text": [("text", f"{a}، حيث: " + "، ".join(giv) + ".")] + [("svg", c) for k, c in r["free"][0][1] if k == "svg"], "q": q, "pre": []}
 
 
-def two(g, indep, r):
+def two(g, indep, r, tree=True):
     tx = {"A": "P(A)", "B": "P(B)", "I": r"P(A\cap B)", "U": r"P(A\cup B)", "AB": "P_A(B)", "BA": "P_B(A)"}
     v = r["v"]
     miss = [f"${tx[k]}$" for k in tx if k in v and g.get(k) is None]
     q = [("احسب " + _join(miss) + "." if miss else "تحقّق من أن هذه المعطيات غير متناقضة.", [], 1), ("مثّل الحادثتين بمخطط، واكتب في كل منطقة احتمالها.", [], 1)]
-    if 0 < v["A"] < 1:
+    if tree and 0 < v["A"] < 1:
         q.append(("أنشئ شجرة الاحتمالات التي تبدأ بالحادثتين $A$ و $\\overline{A}$.", [], 1))
     q.append(("احسب " + _join([r"$P(\overline{A})$", r"$P(\overline{B})$", r"$P(A\cap \overline{B})$", r"$P(\overline{A}\cap B)$", r"$P(\overline{A}\cap \overline{B})$"] + ([r"$P_{\overline{A}}(B)$"] if v["A"] != 1 else [])) + ".", [], 1))
     if not indep:
@@ -208,8 +211,6 @@ def law(ab, cond_, r):
             s += [r"عيّن قيمة $\alpha$ التي تكون من أجلها اللعبة عادلة.", r"عيّن قيم $\alpha$ التي تكون من أجلها اللعبة في صالح اللاعب."]
         q.append((s[0], [], 1) if len(s) == 1 else ("الأمل الرياضياتي:", s, 1))
     else:
-        if al:
-            q.append(("مثّل قانون احتمال $X$ بيانيًا.", [], 1))
         m = _moments("", "", ab, cond_, 1)
         q.append(("مميزات المتغير العشوائي $X$:", m[1], 1) if len(m[1]) > 1 else (m[1][0], [], 1))
     return {"text": its, "q": q, "pre": []}
