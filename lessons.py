@@ -15,7 +15,7 @@ LESSONS = [
     ("proba", "الاحتمالات", "proba"),
     ("arith", "الأعداد والحساب", "arith"),
     ("complexes", "الأعداد المركبة", "cplx"),
-    ("espace", "الهندسة في الفضاء", None),
+    ("espace", "الهندسة في الفضاء", "space"),
 ]
 CSS = """<style>
 .ls-home { font-family: Tajawal, sans-serif; direction: rtl; text-align: center; color: #F2C177; font-size: 20px; font-weight: 900; margin: 10px 0 6px 0; }

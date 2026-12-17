@@ -114,12 +114,20 @@ const CPLX = z => [
   [["@eia","e^{i#0}","f"],["cos","\\cos\\left(#0\\right)","f"],["sin","\\sin\\left(#0\\right)","f"],["i√3","i\\sqrt{3}","v"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
   [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["@frac","\\frac{#@}{#?}","f"],["","","sp"],["⏎","go","g"]],
 ];
+// space geometry: coordinates (1;-2;3), equations of planes, x y z t s
+const SPACE = [
+  [["x","x","v"],["y","y","v"],["z","z","v"],["t","t","v"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  [[";",";","o"],["=","=","o"],["s","s","v"],["□²","#@^{2}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  [["(","(","o"],[")",")","o"],["√","\\sqrt{#0}","f"],["@frac","\\frac{#@}{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["=0","=0","o"],["","","sp"],["⏎","go","g"]],
+];
 const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n}"]] };
 let pages = PAGES, gDefault = "m", idx = false, cplx = false;
 function lesson(k) {                      // the page of keys of a lesson tool
   if (k === "sys") return SYS;
   if (k === "arn" || k === "arx") return ARITH(k[2]);
   if (k === "cx" || k === "cz") return CPLX(k === "cz");
+  if (k === "sp") return SPACE;
   if (k[0] === "x") {                     // functions of x (antiderivatives, integrals): x, xl (with lambda), xabc (letters to find)
     const p = lessonPage([["x","x"],["π","\\pi"]]), S = [["sin","\\sin\\left(#0\\right)","f"],["cos","\\cos\\left(#0\\right)","f"]];
     p.unshift([...(k === "xl" ? [["λ","\\lambda","v"]] : k === "xabc" ? ["a","b","c"].map(t => [t,t,"v"]) : []), ...S, ["eˣ","e^{x}","f"], ["e⁻ˣ","e^{-x}","f"], ["1/x","\\frac{1}{x}","f"]]);
@@ -232,7 +240,7 @@ window.addEventListener("message", (e) => {
   if (!e.data || e.data.type !== "streamlit:render") return;
   const a = e.data.args || {};
   if (a.letters && pages === PAGES) {      // a lesson tool, not the function page
-    cplx = a.letters === "cx" || a.letters === "cz";
+    cplx = a.letters === "cx" || a.letters === "cz" || a.letters === "sp";
     pages = [lesson(a.letters)]; gDefault = a.g_default || "";
     document.getElementById("tabs").style.display = "none";
     if (a.letters === "sys") document.getElementById("sg").classList.remove("small");

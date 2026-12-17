@@ -356,8 +356,13 @@ class Paper:
     def block(self, t, size, c, box=False):
         """array (parts), gathered, cases -> True when t is one of them"""
         m = re.fullmatch(r"\\begin\{(array|gathered|cases)\}(?:\{[lcr]+\})?(.*)\\end\{\1\}", t.strip(), re.S)
-        if not m:
-            return False
+        pre = post = ""
+        if not m:                       # (D): {x = ... (t in R): a name before the brace, the parameter after it
+            m = re.fullmatch(r"(.*?)\\begin\{(cases)\}(.*)\\end\{cases\}(.*)", t.strip(), re.S)
+            if not m or "begin" in m[1] + m[4] or not (m[1] + m[4]).strip():
+                return False
+            pre, post = m[1].strip(), m[4].strip()
+            m = re.fullmatch(r"\\begin\{(cases)\}(.*)\\end\{cases\}", r"\begin{cases}" + m[3] + r"\end{cases}", re.S)
         R = [[_airy(_depth0_dfrac(v.strip())) for v in r.split("&")] for r in re.split(r"\\\\(?:\[[^\]]*\])?", m[2]) if r.strip()]
         S = [[self.math_size(v, size) for v in r] for r in R]
         if m[1] == "gathered":          # side by side when the sheet is wide enough
@@ -379,7 +384,12 @@ class Paper:
         H = sum(a + b for a, b in hs)
         self.room(H + 3)
         tw = sum(ws) + gap * (len(ws) - 1)
-        x0, y = (X0 + X1 - tw) / 2, self.y + 1
+        P1, P2 = [self.math_size(q, size) if q else (0, 0, 0) for q in (pre, post)]
+        xs, y = (X0 + X1 - tw - P1[0] - P2[0] - (6.5 if pre else 0) - (4 if post else 0)) / 2, self.y + 1
+        x0 = xs + (P1[0] + 6.5 if pre else 0)
+        for q, (w, u, d), x in ((pre, P1, xs), (post, P2, x0 + tw + 4)):    # formulas run left to right: the name, the brace, the parameter
+            if q:
+                self.math(x, y + H / 2 + (u - d) / 2, q, size, c)
         if m[1] == "cases":             # the brace
             b, y2, q = x0 - 2.5, y + H, 1.5
             mid = (y + y2) / 2
