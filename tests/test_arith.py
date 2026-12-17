@@ -25,7 +25,7 @@ def lines(tex):
     return re.split(r"\\\\(?:\[\d+pt\])?", t)
 
 
-def style(d, name=""):
+def style(d, name="", wide=4):
     """the writing of one solution"""
     s = d["stmt"]
     for t, its in d["free"] + d["full"]:
@@ -34,7 +34,7 @@ def style(d, name=""):
             assert k in ("text", "ok", "math", "result", "table", "svg"), k
             if k in ("math", "result"):
                 for q in lines(c):
-                    assert width(q) <= MAX + 4, (name, round(width(q), 1), q)
+                    assert width(q) <= MAX + wide, (name, round(width(q), 1), q)
                 assert c.count("{") == c.count("}") and c.count(r"\left") == c.count(r"\right"), c
             for q in [c] if isinstance(c, str) and k != "svg" else [x for r in c for x in r] if k == "table" else []:
                 assert "None" not in q and not re.search(r"\+-|-\+|--|\+\+|(?<![\d{,])1[kn]\b(?!\d)|\+0(?=[+=-])", q), (name, q)
@@ -216,6 +216,8 @@ def test_powers(i):
     for name, sec in d["full"]:
         for k, c in sec:
             if k == "table" and c[0][0] == "$n$":
+                # the table lies along the page: n on the first line
+                c = [list(x) for x in zip(*c)]
                 h = c[0][-1]
                 for row in c[1:]:
                     q = row[0].strip("$")

@@ -106,11 +106,20 @@ const ARITH = v => [
             : [["2x","2x","v"],["3x","3x","v"],["5x","5x","v"],["@^□","#@^{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
   [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["()","\\left(#0\\right)","f"],["","","sp"],["0","0"],["10","10"],["","","sp"],["⏎","go","g"]],
 ];
+// complex numbers: cx (a number), cz (an expression of z: one more row with z and its conjugate)
+const CPLX = z => [
+  ...(z ? [[["z","z","v"],["@bz","\\overline{z}","v"],["@bar","\\overline{#0}","f"],["@abs","\\left|#0\\right|","f"],["z²","z^{2}","v"],["z³","z^{3}","v"]]] : []),
+  [["i","i","v"],["π","\\pi","v"],["(","(","o"],[")",")","o"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  [["√","\\sqrt{#0}","f"],["@frac","\\frac{#@}{#?}","f"],["□²","#@^{2}","f"],["□ⁿ","#@^{#?}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  [["@eia","e^{i#0}","f"],["cos","\\cos\\left(#0\\right)","f"],["sin","\\sin\\left(#0\\right)","f"],["i√3","i\\sqrt{3}","v"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["@frac","\\frac{#@}{#?}","f"],["","","sp"],["⏎","go","g"]],
+];
 const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n}"]] };
-let pages = PAGES, gDefault = "m", idx = false;
+let pages = PAGES, gDefault = "m", idx = false, cplx = false;
 function lesson(k) {                      // the page of keys of a lesson tool
   if (k === "sys") return SYS;
   if (k === "arn" || k === "arx") return ARITH(k[2]);
+  if (k === "cx" || k === "cz") return CPLX(k === "cz");
   if (k[0] === "x") {                     // functions of x (antiderivatives, integrals): x, xl (with lambda), xabc (letters to find)
     const p = lessonPage([["x","x"],["π","\\pi"]]), S = [["sin","\\sin\\left(#0\\right)","f"],["cos","\\cos\\left(#0\\right)","f"]];
     p.unshift([...(k === "xl" ? [["λ","\\lambda","v"]] : k === "xabc" ? ["a","b","c"].map(t => [t,t,"v"]) : []), ...S, ["eˣ","e^{x}","f"], ["e⁻ˣ","e^{-x}","f"], ["1/x","\\frac{1}{x}","f"]]);
@@ -132,6 +141,9 @@ const ICON = {
   "@epow": '<span class="ep">e<sup><i></i></sup></span>',
   "@lnx": '<span class="fr"><span class="one">ln x</span><b></b><span class="one">x</span></span>',
   "@uk": '<span class="ep" style="font-style:italic">u<sub><i style="display:inline-block"></i></sub></span>',
+  "@eia": '<span class="ep">e<sup><em style="font-size:13px">i</em><i style="display:inline-block"></i></sup></span>',
+  "@bz": '<span style="text-decoration:overline">z</span>',
+  "@bar": '<span style="display:inline-block;border-top:2px solid currentColor;padding:3px 2px 0;line-height:0"><i style="display:block;width:12px;height:11px;border:1.6px solid currentColor;border-radius:2px"></i></span>',
   "@inv": '<span class="fr"><span class="one">1</span><b></b><i></i></span>',
 };
 function press(act) {
@@ -167,9 +179,29 @@ function height() {
   const h = document.body.scrollHeight + 24;
   send("streamlit:setFrameHeight", { height: Math.ceil(h) });
 }
+// the ascii text of a field; complex numbers: the bar of the conjugate and cos of a fraction are lost by MathLive, so they are written as functions first
+function group(s, i) {                    // s[i] = "{" -> index after the closing brace
+  let d = 0;
+  for (; i < s.length; i++) { if (s[i] === "{") d++; else if (s[i] === "}" && !--d) return i + 1; }
+  return i;
+}
+function asc(mf) {
+  let s = mf.getValue();
+  if (!cplx || !/\\overline|\\(cos|sin)\s*\\frac/.test(s)) return mf.getValue("ascii-math");
+  for (let i; (i = s.search(/\\overline\s*\{/)) >= 0;) {
+    const a = s.indexOf("{", i), b = group(s, a);
+    s = s.slice(0, i) + "\\operatorname{conj}\\left(" + s.slice(a + 1, b - 1) + "\\right)" + s.slice(b);
+  }
+  s = s.replace(/\\overline\s*([a-z])/g, "\\operatorname{conj}\\left($1\\right)");
+  for (let m; (m = /\\(cos|sin)\s*\\frac\s*\{/.exec(s));) {
+    const a = m.index + m[0].indexOf("\\frac"), b = group(s, group(s, s.indexOf("{", a)));
+    s = s.slice(0, a) + "\\left(" + s.slice(a, b) + "\\right)" + s.slice(b);
+  }
+  return MathLive.convertLatexToAsciiMath(s);
+}
 function submit() {
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || gDefault, h: h.getValue("ascii-math"), k: k4.getValue("ascii-math"), n: ++count } });
+    value: { f: asc(f), g: asc(g) || gDefault, h: asc(h), k: asc(k4), n: ++count } });
 }
 function focusField(mf) {
   if (current !== mf) idx = false;
@@ -185,7 +217,7 @@ customElements.whenDefined("math-field").then(() => {
     mf.mathVirtualKeyboardPolicy = "manual";        // our keyboard below; no phone keyboard
     mf.smartFence = true;
     mf.addEventListener("focusin", () => focusField(mf));
-    mf.addEventListener("change", submit);           // Enter
+    mf.addEventListener("change", () => { if (!cplx || mf.hasFocus()) submit(); });   // Enter (complex numbers: not when the pupil goes to the next field)
     const sink = mf.shadowRoot && mf.shadowRoot.querySelector("[part=keyboard-sink], [contenteditable], textarea");
     if (sink) sink.setAttribute("inputmode", "none");
   }
@@ -200,6 +232,7 @@ window.addEventListener("message", (e) => {
   if (!e.data || e.data.type !== "streamlit:render") return;
   const a = e.data.args || {};
   if (a.letters && pages === PAGES) {      // a lesson tool, not the function page
+    cplx = a.letters === "cx" || a.letters === "cz";
     pages = [lesson(a.letters)]; gDefault = a.g_default || "";
     document.getElementById("tabs").style.display = "none";
     if (a.letters === "sys") document.getElementById("sg").classList.remove("small");
@@ -212,7 +245,9 @@ window.addEventListener("message", (e) => {
       if (box) document.getElementById(box).style.display = a[k + "_label"] ? "" : "none";
     }
   }
-  if (a.letters && a.k_label) { document.querySelector(".two").classList.add("both"); document.getElementById("sh").classList.add("small"); }
+  if (cplx) for (const b of ["sf", "sg", "sh", "sk"]) document.getElementById(b).classList.toggle("small", !!a.g_label);
+  if (cplx) document.querySelector(".two").classList.toggle("both", !!a.k_label);
+  else if (a.letters && a.k_label) { document.querySelector(".two").classList.add("both"); document.getElementById("sh").classList.add("small"); }
   if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, photo)
     lastSync = a.sync;
     customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; h.value = a.h_latex || ""; k4.value = a.k_latex || ""; height(); });

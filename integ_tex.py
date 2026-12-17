@@ -81,9 +81,9 @@ def width(s, lv=0):
     return w
 
 
-def _cut(s):
-    """top-level terms of a formula: 'a + b - c' -> ['a', '+b', '-c']"""
-    out, d, b, k = [], 0, 0, 0
+def _cut(s, par=False):
+    """top-level terms of a formula: 'a + b - c' -> ['a', '+b', '-c'] (par: also inside the round brackets)"""
+    out, d, b, k, bar = [], 0, 0, 0, False
     while k < len(s):
         if s.startswith(r"\left", k) and not s.startswith(r"\left.", k) or s.startswith(r"\Big[", k):
             b += 1
@@ -95,7 +95,11 @@ def _cut(s):
             continue
         c = s[k]
         d += {"{": 1, "}": -1}.get(c, 0)
-        if c in "+-" and d == 0 and b == 0 and k > 0 and s[:k].strip() and s[:k].rstrip()[-1] not in "=(&{" and not s[:k].rstrip().endswith((r"\times", r"\approx")) and not re.search(r"\\int_\{[^ ]*\}\^\{[^ ]*\}$|\\int_\S+$", s[:k].rstrip()):
+        if not par:
+            b += {"(": 1, ")": -1}.get(c, 0)
+        if c == "|" and not s[:k].endswith((r"\left", r"\right")):      # |1+i| stays in one piece
+            bar = not bar
+        if c in "+-" and not bar and d == 0 and b == 0 and k > 0 and s[:k].strip() and s[:k].rstrip()[-1] not in "=(&{" and not s[:k].rstrip().endswith((r"\times", r"\approx")) and not re.search(r"\\int_\{[^ ]*\}\^\{[^ ]*\}$|\\int_\S+$", s[:k].rstrip()):
             out.append(s[:k])
             s, k = s[k:], 0
         k += 1
@@ -117,7 +121,7 @@ def chain(lhs, *rhs, last=""):
     for i, (a, r) in enumerate(zip(sg, rhs)):
         lead = (lhs + " &" if i == 0 and not long else "&") + a
         room, cur = MAX - 2 - (0 if long else wl), ""
-        for p in _cut(r):
+        for p in [q for t in _cut(r) for q in ([t] if width(t) <= room else _cut(t, True))]:
             if cur and width(cur + p) > room:
                 rows.append(lead + cur)
                 lead, cur = r"&\quad ", p

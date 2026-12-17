@@ -12,6 +12,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import activation
+from integ_tex import width
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
 _kbd = components.declare_component("lesson_kbd", path=os.path.join(_DIR, "mathinput"))
@@ -92,6 +93,17 @@ def _svg_w(v):
     return float(re.search(r'viewBox="0 0 ([\d.]+)', v)[1]) * 1.25
 
 
+def fit(c):
+    """a formula a little too wide for a phone is written smaller"""
+    if len(c) < 60:
+        return c
+    try:
+        w = max(width(q) for q in re.split(r"\\\\(?:\[\d+pt\])?", re.sub(r"\\(begin|end)\{\w+\}|&", "", c)))
+    except Exception:
+        return c
+    return c if w <= 32 else (r"\small " if w <= 35.5 else r"\footnotesize " if w <= 40 else r"\scriptsize ") + c
+
+
 def items(its):
     """text: white, maths blue · math: white · result: green · ok: conclusion"""
     for k, c in its:
@@ -106,6 +118,7 @@ def items(its):
             st.markdown(f"<div class='ls-tab{' rtl' if k == 'tabler' else ''}' dir='ltr'>\n\n" + "\n".join("| " + " | ".join(r) + " |" + ("\n|" + ":-:|" * len(r) if not i else "") for i, r in enumerate(c)) + "\n\n</div>",
                         unsafe_allow_html=True)
         else:
+            c = fit(c)
             st.latex(c if k == "math" else r"\color{#4ADE80}{" + c + "}")
 
 

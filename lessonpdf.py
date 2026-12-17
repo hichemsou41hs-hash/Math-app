@@ -63,7 +63,23 @@ def _airy(t):
     return "".join(out)
 
 
+def _exponents(t):
+    r"""the fractions of an exponent, e^{i\frac{\pi}{12}}, big enough to be read on paper"""
+    out, i = [], 0
+    while True:
+        j = t.find("^{", i)
+        if j < 0:
+            return "".join(out) + t[i:]
+        d, k = 1, j + 2
+        while k < len(t) and d:
+            d += (t[k] == "{") - (t[k] == "}")
+            k += 1
+        out += [t[i:j], t[j:k].replace(r"\frac", r"\dfrac")]
+        i = k
+
+
 def _clean(t):
+    t = _exponents(re.sub(r"i\\(sin|cos)", r"i\\,\\\1", t)).replace(r"\;;\;", r"\quad;\quad ")
     t = re.sub(r"\\text\{([ ,;:.]+)\}", lambda m: m[1].replace(" ", r"\ "), t)             # before {,}: the decimal comma
     t = t.replace(r"\displaystyle", "").replace(r"\dotsb", r"\cdots").replace("{,}", r",\!").replace(r"\dotsc", r"\ldots").replace(r"\mathrm{card}", r"\mathrm{card}")
     t = re.sub(r"\\left\|((?:(?!\\left|\\d?frac).)*?)\\right\|", r"|\1|", t)             # the stretched bars of STIX are too short
@@ -107,7 +123,24 @@ def outline(t):
         else:
             ops.append(("h", ()))
             i += 1
-    return float(w), up, -lo, ops
+    return float(w), up, -lo, _thin(ops)
+
+
+def _thin(ops):
+    """the tall bars |...| of STIX are stretched and become thick: back to the width of a normal bar"""
+    out, i = list(ops), 0
+    while i < len(out):
+        j = i
+        while j < len(out) and out[j][0] != "h":
+            j += 1
+        sub = out[i:j]
+        if 4 <= len(sub) <= 6 and all(o in "ml" for o, _ in sub):
+            X, Y = [p[0][0] for _, p in sub], [p[0][1] for _, p in sub]
+            w, h, m = max(X) - min(X), max(Y) - min(Y), (max(X) + min(X)) / 2
+            if h > 110 and 6 < w < h / 4:
+                out[i:j] = [(o, ((m + (p[0][0] - m) * 5.5 / w, p[0][1]),)) for o, p in sub]
+        i = j + 1
+    return out
 
 
 def _split(t):
@@ -605,7 +638,7 @@ def _box(font, ch):
 
 
 # ------------------------------------------------------------------ SVG of proba_draw.py -> shapes with the colours of white paper
-PAPER_INK = {"#E9F1F4": "#1B2A3A", "#8FD6E8": "#1F6F93", "#F2C177": "#B06A00", "#9FB3C4": "#6B7C8C", "#10243A": "#FFFFFF", "#14293F": "#FFFFFF", "#4ADE80": "#15803D", "#0F2236": "#F6F9FB", "#2C4A66": "#C3D0DB"}
+PAPER_INK = {"#E9F1F4": "#1B2A3A", "#8FD6E8": "#1F6F93", "#F2C177": "#B06A00", "#9FB3C4": "#6B7C8C", "#10243A": "#FFFFFF", "#14293F": "#FFFFFF", "#4ADE80": "#15803D", "#0F2236": "#F6F9FB", "#2C4A66": "#C3D0DB", "#F2A0A0": "#B3261E", "#9BE7C0": "#15803D"}
 NS = "{http://www.w3.org/2000/svg}"
 
 

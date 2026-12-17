@@ -14,7 +14,7 @@ LESSONS = [
     ("primitives", "الدوال الأصلية والتكامل", "integ"),
     ("proba", "الاحتمالات", "proba"),
     ("arith", "الأعداد والحساب", "arith"),
-    ("complexes", "الأعداد المركبة", None),
+    ("complexes", "الأعداد المركبة", "cplx"),
     ("espace", "الهندسة في الفضاء", None),
 ]
 CSS = """<style>

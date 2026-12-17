@@ -8,11 +8,12 @@ analyse_cong / analyse_sys : P(x) = Q(x) [n]; x = r1 [m1], x = r2 [m2]
 Each returns {'free', 'full', 'stmt', ...}: sections (title, [(kind, content)]) as in the other lessons, and the exercise in words for the PDF.
 The method is the one of the teacher's summary (documents/3as/arithmetique); the tests compare every result with a direct search."""
 import math
+import re
 
 import arith_draw as D
 from arith_num import (N, Z, Bad, al, bezout_items, cg, divisors, dset, euclid, euclid_items, exact, factor, has, k_, lcm, lin, lincong, listed, mod, par, period, rows,
                        setof, shrink, size, tex)
-from integ_tex import MAX, chain, width
+from integ_tex import MAX, _cut, chain, width
 from lessontext import Quiz
 
 E = "$(E)$"
@@ -36,17 +37,78 @@ def _let(lead, name, nd, t):
     return f"{lead}:", ("math", al([f"{name}&={L[0]}"] + [rf"&\quad {q}" for q in L[1:]]))
 
 
+def _w(c):
+    a = len(re.findall("[\u0600-\u06ff]", c))
+    return 1.15 * len(c) if "$" not in c else width(re.sub("[\u0600-\u06ff]", "", c.replace("$", ""))) + .8 * a
+
+
+def wrap(t):
+    """an equality too wide for a phone, even in small letters -> two or three lines"""
+    if "&" in t or r"\\" in t or "cases" in t or width(t) <= 37.4:
+        return t
+    d, c = 0, 0
+    for i, q in enumerate(t):
+        d += {"{": 1, "}": -1}.get(q, 0)
+        if q == "=" and not d:
+            c = i
+            break
+    if not c:
+        return t
+    a, b = t[:c], t[c + 1:]
+
+    def cut(u, lead):
+        L, cur = [], ""
+        for q in _cut(u):
+            if cur and width(cur + q) > 28:
+                L.append(cur)
+                cur = q
+            else:
+                cur += q
+        return [lead + L_ if not i else r"&\quad " + L_ for i, L_ in enumerate(L + [cur])]
+    if width(b) < 4:
+        L = cut(a, "&")
+        L[-1] += "=" + b
+        return al(L)
+    return al([a + " &=" + cut(b, "")[0]] + cut(b, "")[1:]) if width(a) < 8 else al(cut(a, "&") + cut(b, "&="))
+
+
+def lying(its):
+    """tables of values lie along the page (teacher 2026-12-17): n on the first line, the remainders under it; cut in equal parts on a phone"""
+    out = []
+    for k, c in its:
+        if k in ("math", "result"):
+            c = wrap(c)
+        if k != "table" or not c[0][0].startswith("$") or len(c) < 3:
+            out.append((k, c))
+            continue
+        lab, cols = c[0], c[1:]
+        first, ws = max(map(_w, lab)) + 1.5, [max(map(_w, r)) + 1.5 for r in cols]
+        n = 1                                          # number of parts
+        while n < len(cols):
+            m = -(-len(cols) // n)
+            if all(first + sum(ws[i:i + m]) <= 41 for i in range(0, len(cols), m)) and m <= 8:
+                break
+            n += 1
+        m = -(-len(cols) // n)
+        if m < 3 and len(cols) > 3 and any(len(q) > 11 and "$" not in q for r in cols for q in r):                    # long words in the cells: the table stays as it is
+            out.append((k, c))
+            continue
+        out += [("table", [list(r) for r in zip(lab, *cols[i:i + m])]) for i in range(0, len(cols), m)]
+    return out
+
+
 class Sol:
     """free sections, full sections, and the question answered by each section"""
     def __init__(s, *text):
         s.free, s.full, s.quiz, s.text, s.data = [], [], Quiz(), [t if isinstance(t, tuple) else ("text", t) for t in text], {}
 
     def add(s, title, its, key, q=None, lead="", one=None):
+        its = lying(its)
         s.full.append((title, its))
         s.quiz.add((title, its), key, q, lead, one)
 
     def out(s):
-        return {"free": s.free, "full": s.full, "stmt": s.quiz.out(s.text), **s.data}
+        return {"free": [(t, lying(its)) for t, its in s.free], "full": s.full, "stmt": s.quiz.out(s.text), **s.data}
 
 
 def G(a, b):
