@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from functools import lru_cache
 
 _DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+FONTS = {"Amiri": "Amiri-Regular.ttf", "AmiriB": "Amiri-Bold.ttf", "DejaVu": "DejaVuSans.ttf", "TajB": "Tajawal-Bold.ttf", "TajX": "Tajawal-ExtraBold.ttf"}
 NAME = "الأستاذ سوايسية هشام"
 BLUE, DARK, BLACK, GREEN, GREY, PALE, GOLD = (31, 78, 156), (23, 50, 92), (25, 28, 34), (21, 110, 62), (107, 114, 128), (227, 236, 248), (176, 106, 0)
 X0, X1, TOP, BOT = 16.0, 194.0, 16.0, 279.0
@@ -93,7 +94,7 @@ def outline(t):
     from matplotlib.textpath import text_to_path
     try:
         f = FontProperties(size=100)
-        f.set_math_fontfamily("stix")
+        f.set_math_fontfamily("cm")          # Computer Modern: the formulas look like LaTeX, as in his files
         s = "$" + _clean(t) + "$"
         w, h, d = text_to_path.get_text_width_height_descent(s, f, ismath=True)
         v, c = text_to_path.get_text_path(f, s, ismath=True)
@@ -166,7 +167,8 @@ class Paper:
         self._shape = lambda s: get_display(arabic_reshaper.reshape(s), base_dir="R")
         p = self.p = FPDF(orientation="P", unit="mm", format="A4")
         p.set_auto_page_break(False)
-        for n, f in (("Amiri", "Amiri-Regular.ttf"), ("AmiriB", "Amiri-Bold.ttf"), ("DejaVu", "DejaVuSans.ttf")):
+        self.bfont = "AmiriB"          # bold words; titles in Tajawal (teacher 2026-12-18: the fonts of his physics files)
+        for n, f in FONTS.items():
             p.add_font(n, "", os.path.join(_DIR, f))
         self.k = p.k
         self.page()
@@ -238,7 +240,7 @@ class Paper:
         """pieces that one font can write"""
         out = []
         for ch in s:
-            f = font if ch in " " or ord(ch) in _cmap_of(font) else "DejaVu"
+            f = font if ch in " " or ord(ch) in _cmap_of(font) else "AmiriB" if font.startswith("Taj") and ord(ch) in _cmap_of("AmiriB") else "DejaVu"
             if out and out[-1][0] == f:
                 out[-1][1] += ch
             else:
@@ -315,7 +317,7 @@ class Paper:
                 z = min(1, (x1 - x0) / w) if w else 1
                 g.append(("m", f, w * z, u * z, d * z, msize * z))
             else:
-                s, f, raw = self.shape(piece), "AmiriB" if b else "Amiri", piece
+                s, f, raw = self.shape(piece), self.bfont if b else "Amiri", piece
                 g.append(("t", s, self.width(s, size, f), size * .28, size * .12, f))
         if g:
             groups.append(g)
@@ -560,7 +562,7 @@ class Paper:
         self.rect(X0, self.y, W, h, PALE, BLUE, .45, 2.4)
         y = self.y
         z = self.shape_line(t)
-        self.latin((X0 + X1 - self.width(z, 21, "AmiriB")) / 2, y + 9.4, z, 21, DARK, "AmiriB")
+        self.latin((X0 + X1 - self.width(z, 20, "TajX")) / 2, y + 9.6, z, 20, DARK, "TajX")
         if sub:
             z = self.shape_line(sub)
             self.latin((X0 + X1 - self.width(z, 12.5)) / 2, y + 15.8, z, 12.5, GREY)
@@ -578,12 +580,14 @@ class Paper:
         self.y += 1.5
         self.room(need)
         tag = self.shape(tag) if tag else tag
-        w = max(9.5, self.width(tag, 13, "AmiriB") + 5) if tag else 0
+        w = max(9.5, self.width(tag, 12.5, "TajB") + 5) if tag else 0
         if tag:
             self.rect(X1 - w, self.y, w, 8, BLUE, r=1.5)
-            self.latin(X1 - w / 2 - self.width(tag, 13, "AmiriB") / 2, self.y + 5.7, tag, 13, (255, 255, 255), "AmiriB")
+            self.latin(X1 - w / 2 - self.width(tag, 12.5, "TajB") / 2, self.y + 5.7, tag, 12.5, (255, 255, 255), "TajB")
         y = self.y
-        self.para(t, 15, BLUE, True, x1=X1 - w - (2.5 if tag else 0), gap=0)
+        self.bfont = "TajB"
+        self.para(t, 14, BLUE, True, x1=X1 - w - (2.5 if tag else 0), gap=0)
+        self.bfont = "AmiriB"
         self.y = max(self.y, y + 8)
         self.path([("m", X0, self.y + .8), ("l", X1, self.y + .8)], None, (190, 205, 228), .25)
         self.y += 3.2
@@ -631,7 +635,7 @@ class Shaped(str):
 @lru_cache(maxsize=8)
 def _ttf(font):
     from fontTools.ttLib import TTFont
-    return TTFont(os.path.join(_DIR, {"Amiri": "Amiri-Regular.ttf", "AmiriB": "Amiri-Bold.ttf", "DejaVu": "DejaVuSans.ttf"}[font]), lazy=True)
+    return TTFont(os.path.join(_DIR, FONTS[font]), lazy=True)
 
 
 @lru_cache(maxsize=8)
