@@ -53,7 +53,7 @@ def test_free_phone_sees_the_graph_only():
 def test_subscription_page_and_code():
     at = app()
     at.button(key="act_sub").click().run()
-    for oid, price in (("app", 1000), ("1as", 2000), ("2as", 2500), ("3as", 3000), ("all", 4000)):
+    for oid, price in (("app", 2000), ("1as", 3000), ("2as", 3500), ("3as", 4000), ("all", 5000)):
         at.button(key=f"act_of_{oid}").click().run()
         assert not at.exception, at.exception
         t = texts(at)
