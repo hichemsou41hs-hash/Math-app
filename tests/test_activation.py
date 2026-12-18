@@ -89,3 +89,13 @@ def test_activate_button_goes_to_the_code_box():
     at.text_input[0].set_value(activation.dash(activation.make_code(SECRET, DEV)))
     next(b for b in at.button if b.label == "تفعيل").click().run()
     assert at.session_state["act"]["ok"] and is_open(at)
+
+
+def test_google_play_bac_page_has_no_order_link():
+    at = app(play=True, code=activation.make_code(SECRET, DEV), ok=True)
+    at.radio(key="nav").set_value("bac").run()
+    at.selectbox(key="bac_year").set_value("2024").run()
+    at.radio(key="bac_stream_2024").set_value("SE").run()
+    at.radio(key="bac_subj_2024_SE").set_value("1").run()
+    assert not at.exception, at.exception
+    assert "الملف الشامل" not in texts(at)

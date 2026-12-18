@@ -57,6 +57,8 @@ def _year_label(key):
 
 
 def contact_card():
+    if st.session_state.get("act", {}).get("play"):      # Google Play: no way to order a paid file outside its own payment system
+        return
     st.markdown(
         "<div class='bac-card'>🔒 <b>الحلول المفصّلة</b> موجودة في <b>الملف الشامل</b>.<br>"
         "للحصول عليه تواصل مع الأستاذ سوايسية هشام:"
