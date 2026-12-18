@@ -279,22 +279,16 @@ if os.path.exists(_theme):
     with open(_theme, encoding="utf-8") as _tf:
         st.markdown("<style>" + _tf.read() + "</style>", unsafe_allow_html=True)
 
-st.markdown("<div class='title-dis'>المناقشة البيانية ودراسة تغيرات دالة</div>", unsafe_allow_html=True)
-_photo = os.path.join(_APP_DIR, "teacher.jpg")   # teacher's photo (2026-12-05); without it: name only
-if os.path.exists(_photo):
-    with open(_photo, "rb") as _ph:
-        _ph64 = base64.b64encode(_ph.read()).decode()
-    st.markdown(
-        "<div style='text-align:center; direction:rtl; margin:4px 0 22px 0;'>"
-        f"<img class='teacher-photo' src='data:image/jpeg;base64,{_ph64}' alt='الأستاذ سوايسية هشام' style='width:120px; height:120px; "
-        "border-radius:50%; object-fit:cover; border:3px solid #FFD700; box-shadow:0 0 18px rgba(255,215,0,0.35);'>"
-        "<div class='title-hes' style='margin:8px 0 0 0;'>الأستاذ سوايسية هشام</div>"
-        "<div style='color:#CBD5E1; font-size:16px;'>أستاذ الرياضيات — ولاية سوق أهراس</div></div>",
-        unsafe_allow_html=True)
-else:
-    st.markdown("<div class='title-hes' style='margin-bottom:4px;'>الأستاذ سوايسية هشام</div>"
-                "<div style='text-align:center; direction:rtl; color:#CBD5E1; font-size:16px; margin-bottom:22px;'>"
-                "أستاذ الرياضيات — ولاية سوق أهراس</div>", unsafe_allow_html=True)
+import shell   # top bar + bar of sections (2026-12-18)
+import lessonui as _lui
+
+
+def _latex(body, *a, **k):
+    """st.latex, a formula too wide for a phone written smaller (lessonui.fit)"""
+    return st.latex(_lui.fit(body).replace("\\scriptsize ", "\\footnotesize ") if isinstance(body, str) else body, *a, **k)
+
+
+shell.header()
 
 import activation
 activation.sync()   # phone number and code (activation.py); nothing without ACTIVATION_SECRET = the whole app open
@@ -302,13 +296,15 @@ activation.sync()   # phone number and code (activation.py); nothing without ACT
 activation.render()   # «الاشتراك» button and its offers
 
 import library
-library.render()
-
-import lessons   # sequences… (teacher 2026-12-16): tiles on the home page, one page per lesson
-lessons.render()
-
+import lessons   # sequences… (teacher 2026-12-16): one page per lesson
 import bac
-bac.render()
+
+_tab = shell.nav()   # four sections; every one but the study ends here (st.stop)
+if _tab != "study":
+    {"lib": library.render, "lessons": lessons.render, "bac": bac.render}[_tab]()
+    library.footer()
+    st.stop()
+shell.hero("study", "دراسة دالة", "النهايات، المشتقة، جدول التغيرات، المقاربات والمناقشة البيانية")
 
 NUMPY_MATH_MAP = {
     'E': np.e, 'e': np.e, 'pi': np.pi,
@@ -697,6 +693,81 @@ def sanitize_latex(expr):
         expr = sp.latex(expr)
     s = str(expr).replace('log', 'ln').replace(r'\left', '').replace(r'\right', '').replace(r'\operatorname', r'\mathrm')
     return s
+
+def _lp(e):
+    """LaTeX of e as a factor of a product: in brackets when it is a sum or starts with a minus"""
+    l = sanitize_latex(e)
+    try:
+        if e.is_Add or (e.is_number and e < 0) or l.lstrip().startswith("-"):
+            return r"\left(" + l + r"\right)"
+    except Exception:
+        pass
+    return l
+
+
+def _prod(a, b):
+    """a·b written as in class: no factor 1, no (-1), a number in front, × between two plain factors"""
+    if a == 0 or b == 0:
+        return "0"
+    if a == 1:
+        return _lp(b) if b.is_Add else sanitize_latex(b)
+    if b == 1:
+        return _lp(a) if a.is_Add else sanitize_latex(a)
+    if a == -1:
+        return "-" + _lp(b)
+    if b == -1:
+        return "-" + _lp(a)
+    la = sanitize_latex(a) if (a.is_number and not a.is_Add) else _lp(a)
+    lb = _lp(b)
+    if lb.startswith(r"\left(") or la.endswith(r"\right)"):
+        sep = ""
+    elif b.func == sp.exp:
+        sep = " "
+    else:
+        sep = r" \times "
+    return la + sep + lb
+
+
+def _sq(e):
+    """e² written as in class: x^2, (x-1)^2, (e^{x}+1)^2"""
+    t = sanitize_latex(e)
+    return (r"\left(" + t + r"\right)^2") if (e.is_Add or e.is_Mul or e.is_Pow or e.func == sp.exp) else t + "^2"
+
+
+def _diff2(a, b):
+    """«a - b» with «- -» written «+»"""
+    return (a + " - " + b).replace("- -", "+ ")
+
+
+def _no_lead_minus(e):
+    """-(2x - e^{2x} - 1) e^{-2x}  ->  (e^{2x} + 1 - 2x) e^{-2x}: the minus goes into the bracket (display only)"""
+    try:
+        if e.is_Mul:
+            c, rest = e.as_coeff_mul()
+            if c == -1:
+                adds = [f for f in rest if f.is_Add]
+                if adds:
+                    k = rest.index(adds[0])
+                    inner = sp.Add(*sorted(sp.Add.make_args(sp.expand(-adds[0])), key=lambda t: t.could_extract_minus_sign()), evaluate=False)
+                    out = sp.Mul(*(rest[:k] + (inner,) + rest[k + 1:]), evaluate=False)
+                    if sp.simplify(out - e) == 0:
+                        return out
+    except Exception:
+        pass
+    return e
+
+
+def minus_ax(a_lat):
+    """«f(x) - a x» without (1)x: a = 1 -> - x, a = -1 -> + x, a = -k -> + k x"""
+    a = a_lat.strip()
+    if a == "1":
+        return "- x"
+    if a == "-1":
+        return "+ x"
+    if a.startswith("-"):
+        return "+ " + a[1:].strip() + " x"
+    return "- " + a + " x"
+
 
 def format_lim_val(lim_sym):
     lim_sym = elim_hyperbolic(lim_sym)
@@ -1135,7 +1206,7 @@ def kbd_preview(text):
     except Exception:
         return None
 
-st.markdown("<div style='text-align:right; direction:rtl; color:#00E5FF; font-weight:bold; font-size:17px;'>✍️ اكتب الدالة في الشاشة (الكسر بخانة للبسط وخانة للمقام) ثم اضغط «رسم الدالة»:</div>", unsafe_allow_html=True)
+shell.step(1, "اكتب الدالة ثم اضغط «رسم الدالة»")
 mi_val = _mathinput(f_latex=kbd_preview(st.session_state.active_f) or "", g_latex=kbd_preview(st.session_state.active_g) or "m",
                     sync=st.session_state.get("mi_sync", 0), key="mathinput", default=None)
 if mi_val and mi_val.get("n") != st.session_state.get("mi_n"):
@@ -1152,10 +1223,11 @@ try:
 except Exception:
     pass
 
-col_text, col_img = st.columns(2)
-with col_img:
-    img_file = st.file_uploader("🖼 ارفع صورة الدالة لاستخراجها آلياً:", type=['png', 'jpg', 'jpeg', 'webp'])
-    st.markdown("<div style='font-size:14px; color:#94A3B8; text-align:right; direction:rtl; margin-top:-10px; margin-bottom:10px;'>💡 <b>ملاحظة:</b> في حال وجود ضغط على خادم الذكاء الاصطناعي وفشل قراءة الصورة، يرجى كتابة الدالة يدوياً في الخانة المجاورة.</div>", unsafe_allow_html=True)
+shell.step("أو", "اقرأها من صورة، أو اكتبها نصًّا")
+col_text = st.container()
+with st.expander("📷 قراءة الدالة من صورة", expanded=False):
+    img_file = st.file_uploader("صورة الدالة", label_visibility="collapsed", type=['png', 'jpg', 'jpeg', 'webp'])
+    st.markdown("<div style='font-size:13.5px; color:#94A3B8; text-align:right; direction:rtl; margin-top:-6px;'>إن تعذّرت قراءة الصورة اكتب الدالة بلوحة المفاتيح.</div>", unsafe_allow_html=True)
     if img_file:
         if not api_key:
             st.error("⚠ خاصية الذكاء الاصطناعي غير مفعلة (ينقص مفتاح API).")
@@ -1176,7 +1248,7 @@ with col_img:
                     else:
                         st.error(f"❌ تعذر استخراج الدالة حالياً: {err_msg}")
 
-with col_text, st.expander("⌨ الكتابة النصية (اختياري)", expanded=False):
+with col_text, st.expander("⌨ الكتابة النصية", expanded=False):
     st.text_input("أدخل عبارة الدالة f(x) أو الدالة الوسيطية f_m(x):", key="f_val", max_chars=200, placeholder="مثال: (x^2+m*x+1)/(x-1)", on_change=apply_current_inputs)
     st.text_input("أدخل معادلة المستقيم بدلالة m (تُترك m للمناقشة الأفقية):", key="g_val", max_chars=200, placeholder="m", on_change=apply_current_inputs)
     if st.button("✅ تأكيد ورسم الدالة", width='stretch'):
@@ -1460,7 +1532,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 pass
         else:
             df_simp = df_clean
-        df_latex_str_safe = sanitize_latex(df_simp)
+        df_latex_str_safe = sanitize_latex(_no_lead_minus(df_simp))
 
         sym_extrema = []
         try:
@@ -1540,29 +1612,61 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     u_l, v_l = sanitize_latex(num), sanitize_latex(den)
                     du_l, dv_l = sanitize_latex(du), sanitize_latex(dv)
                     steps.append({'label': 'قانون مشتق حاصل قسمة:', 'math_list': [r"f'(x) = \frac{u'(x) \cdot v(x) - v'(x) \cdot u(x)}{(v(x))^2}"]})
-                    steps.append({'label': 'حساب مشتق البسط والمقام:', 'math_list': [fr"u(x) = {u_l} \Rightarrow u'(x) = {du_l}", fr"v(x) = {v_l} \Rightarrow v'(x) = {dv_l}"]})
-                    steps.append({'label': 'بالتعويض في القانون:', 'math_list': [fr"f'(x) = \frac{{({du_l})({v_l}) - ({dv_l})({u_l})}}{{({v_l})^2}}"]})
+                    steps.append({'label': 'حساب مشتق البسط والمقام:', 'math_list': [fr"u(x) = {u_l} \quad ; \quad u'(x) = {du_l}", fr"v(x) = {v_l} \quad ; \quad v'(x) = {dv_l}"]})
+                    steps.append({'label': 'بالتعويض في القانون:', 'math_list': ["f'(x) = \\frac{" + _diff2(_prod(du, den), _prod(dv, num)) + "}{" + _sq(den) + "}"]})
                 elif f_expr.is_Add:
+                    # as in class: the constants are dropped, the polynomial part is derived at once, each other term by its rule
                     term_derivs, sub_rules = [], []
+                    poly = sp.Add(*[a for a in f_expr.args if a.has(x_sym) and a.is_polynomial(x_sym)])
+                    if poly != 0:
+                        d_poly = sp.expand(sp.diff(poly, x_sym))
+                        sub_rules.append(fr"\left({sanitize_latex(poly)}\right)' = {sanitize_latex(d_poly)}")
+                        term_derivs.append(d_poly)
                     for arg in f_expr.args:
+                        if not arg.has(x_sym) or arg.is_polynomial(x_sym):
+                            continue
                         d_arg = elim_hyperbolic(sp.simplify(sp.diff(arg, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
-                        if arg.is_number:
-                            sub_rules.append(fr"({sanitize_latex(arg)})' = 0")
-                        else:
-                            num_a, den_a = sp.fraction(arg)
-                            if den_a != 1 and den_a.has(x_sym):
-                                du_a = elim_hyperbolic(sp.simplify(sp.diff(num_a, x_sym)))
-                                dv_a = elim_hyperbolic(sp.simplify(sp.diff(den_a, x_sym)))
-                                sub_rules.append(fr"\left({sanitize_latex(arg)}\right)' = \frac{{({sanitize_latex(du_a)})({sanitize_latex(den_a)}) - ({sanitize_latex(dv_a)})({sanitize_latex(num_a)})}}{{({sanitize_latex(den_a)})^2}} = {sanitize_latex(d_arg)}")
+                        neg = arg.could_extract_minus_sign()
+                        g_a = -arg if neg else arg            # -g: (-g)' = -(g)'
+                        xf = [f for f in g_a.as_ordered_factors() if f.has(x_sym)] if g_a.is_Mul else []
+                        num_a, den_a = sp.fraction(g_a)
+                        exp_den = all(f.func == sp.exp for f in sp.Mul.make_args(den_a) if f.has(x_sym))   # x e^{-2x}: a product, not a quotient
+                        mid = None
+                        if den_a.has(x_sym) and not exp_den:     # quotient u/v ; k/v: -k v'/v^2
+                            du_a = elim_hyperbolic(sp.simplify(sp.diff(num_a, x_sym)))
+                            dv_a = elim_hyperbolic(sp.simplify(sp.diff(den_a, x_sym)))
+                            if num_a.has(x_sym):
+                                mid = r"\frac{" + _diff2(_prod(du_a, den_a), _prod(dv_a, num_a)) + "}{" + _sq(den_a) + "}"
+                                top = sp.factor(sp.expand(du_a * den_a - dv_a * num_a))
                             else:
-                                sub_rules.append(fr"\left({sanitize_latex(arg)}\right)' = {sanitize_latex(d_arg)}")
+                                k_dv = num_a * dv_a
+                                mid = (r"\frac{" + sanitize_latex(-k_dv) + "}{" + _sq(den_a) + "}") if k_dv.could_extract_minus_sign() else (r"-\frac{" + _prod(num_a, dv_a) + "}{" + _sq(den_a) + "}")
+                                top = sp.factor(-k_dv)
+                            d_g = sp.Mul(top, sp.Pow(sp.Pow(den_a, 2, evaluate=False), -1, evaluate=False), evaluate=False)
+                            if top.could_extract_minus_sign():
+                                d_g = -sp.Mul(-top, sp.Pow(sp.Pow(den_a, 2, evaluate=False), -1, evaluate=False), evaluate=False)
+                            if sp.simplify(sp.diff(g_a, x_sym) - d_g) == 0:
+                                d_arg = -d_g if neg else d_g
+                        elif len(xf) >= 2:      # product u·v: (uv)' = u'v + uv'
+                            u_a = xf[0] * sp.Mul(*[f for f in g_a.as_ordered_factors() if not f.has(x_sym)])
+                            v_a = sp.Mul(*xf[1:])
+                            du_a = elim_hyperbolic(sp.simplify(sp.diff(u_a, x_sym)))
+                            dv_a = elim_hyperbolic(sp.simplify(sp.diff(v_a, x_sym)))
+                            mid = (_prod(du_a, v_a) + " + " + _prod(u_a, dv_a)).replace("+ -", "- ")
+                        if mid is None:
+                            sub_rules.append(fr"\left({sanitize_latex(arg)}\right)' = {sanitize_latex(d_arg)}")
+                        else:
+                            if neg:
+                                mid = "-" + (mid if mid.startswith(r"\frac") else r"\left(" + mid + r"\right)")
+                                mid = mid.replace(r"-\frac{-", r"\frac{").replace(r"--\frac", r"\frac")
+                            sub_rules.append(fr"\left({sanitize_latex(arg)}\right)' = {mid} = {sanitize_latex(d_arg)}")
                         if d_arg != 0:
                             term_derivs.append(d_arg)
                     for idx_s, rule_str in enumerate(sub_rules):
-                        steps.append({'label': f'مشتق الحد ({idx_s + 1}):', 'math_list': [rule_str]})
+                        steps.append({'label': f'مشتق الحد ({idx_s + 1}):' if len(sub_rules) > 1 else 'مشتق الحد غير الثابت:', 'math_list': [rule_str]})
                     raw_sum = elim_hyperbolic(sp.Add(*term_derivs)) if term_derivs else sp.Integer(0)
                     if sanitize_latex(raw_sum) != df_latex_str_safe:
-                        steps.append({'label': 'بجمع المشتقات الجزئية وتبسيط العبارة:', 'math_list': [fr"f'(x) = {sanitize_latex(raw_sum)}"]})
+                        steps.append({'label': 'بجمع المشتقات وتبسيط العبارة:', 'math_list': [fr"f'(x) = {sanitize_latex(raw_sum)}"]})
                 elif f_expr.is_Mul:
                     x_factors = [f for f in f_expr.as_ordered_factors() if f.has(x_sym)]
                     c_factors = [f for f in f_expr.as_ordered_factors() if not f.has(x_sym)]
@@ -1571,8 +1675,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                         du_p = elim_hyperbolic(sp.simplify(sp.diff(u_p, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
                         dv_p = elim_hyperbolic(sp.simplify(sp.diff(v_p, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
                         steps.append({'label': 'قانون مشتق جداء:', 'math_list': [r"f'(x) = u'(x) \cdot v(x) + v'(x) \cdot u(x)"]})
-                        steps.append({'label': 'حساب المشتقات الجزئية:', 'math_list': [fr"u(x) = {sanitize_latex(u_p)} \Rightarrow u'(x) = {sanitize_latex(du_p)}", fr"v(x) = {sanitize_latex(v_p)} \Rightarrow v'(x) = {sanitize_latex(dv_p)}"]})
-                        steps.append({'label': 'بالتعويض في القانون:', 'math_list': [fr"f'(x) = ({sanitize_latex(du_p)})({sanitize_latex(v_p)}) + ({sanitize_latex(dv_p)})({sanitize_latex(u_p)})"]})
+                        steps.append({'label': 'حساب المشتقات الجزئية:', 'math_list': [fr"u(x) = {sanitize_latex(u_p)} \quad ; \quad u'(x) = {sanitize_latex(du_p)}", fr"v(x) = {sanitize_latex(v_p)} \quad ; \quad v'(x) = {sanitize_latex(dv_p)}"]})
+                        steps.append({'label': 'بالتعويض في القانون:', 'math_list': [("f'(x) = " + _prod(du_p, v_p) + " + " + _prod(dv_p, u_p)).replace("+ -", "- ")]})
             except Exception:
                 pass
             return steps
@@ -2223,7 +2327,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             ax_ob.set_ylim(0, 5.0)
             ax_ob.text(9.7, 4.4, fix_arabic_mpl("طريقة استنتاج معادلة المستقيم المقارب المائل:"), fontsize=14, ha='right', va='center', color='#0F5E6B', fontweight='bold')
             try:
-                ax_ob.text(5.0, 3.5, fr"$a = \lim_{{x \to {od['target_latex']}}} \frac{{f(x)}}{{x}} = {od['a_lat']} \quad , \quad b = \lim_{{x \to {od['target_latex']}}} [f(x) - ({od['a_lat']})x] = {od['b_lat']}$", fontsize=15, ha='center', va='center', color='#1F3A5F')
+                ax_ob.text(5.0, 3.5, fr"$a = \lim_{{x \to {od['target_latex']}}} \frac{{f(x)}}{{x}} = {od['a_lat']} \quad , \quad b = \lim_{{x \to {od['target_latex']}}} [f(x) {minus_ax(od['a_lat'])}] = {od['b_lat']}$", fontsize=15, ha='center', va='center', color='#1F3A5F')
                 ax_ob.text(5.0, 2.5, fr"$\lim_{{x \to {od['target_latex']}}} [f(x) - ({od['line_lat']})] = \lim_{{x \to {od['target_latex']}}} \left({od['rem_lat']}\right) = 0$", fontsize=15, ha='center', va='center', color='#1F2937')
                 ax_ob.text(9.7, 1.5, fix_arabic_mpl("ومنه معادلة المقارب المائل وعبارة الفرق للوضع النسبي:"), fontsize=14, ha='right', va='center', color='#0F5E6B', fontweight='bold')
                 ax_ob.text(5.0, 0.6, fr"$(\Delta): y = {od['line_lat']} \quad , \quad f(x) - y = {od['rem_lat']}$", fontsize=16, ha='center', va='center', color='#0F5E6B', fontweight='bold')
@@ -3234,10 +3338,11 @@ if not cache.get('valid'):
         st.error(f"⚠️ صيغة الدالة غير مكتملة. تأكد من كتابة العبارة الرياضية بشكل صحيح ثم اضغط على زر «تأكيد ورسم الدالة». ({cache.get('error', '')})")
 else:
     g_latex_disp = sanitize_latex(cache['g_expr'])
+    shell.step(2, "الدراسة")
     if is_param_mode:
-        st.latex(rf"\color{{#FFD700}} \begin{{cases}} f_m(x) = {param_family_info['fm_latex']} \\ f_{{{fmt(m_val_param_selected)}}}(x) = {sanitize_latex(cache['f_expr'])} \end{{cases}}")
+        _latex(rf"\color{{#FFD700}} \begin{{cases}} f_m(x) = {param_family_info['fm_latex']} \\ f_{{{fmt(m_val_param_selected)}}}(x) = {sanitize_latex(cache['f_expr'])} \end{{cases}}")
     else:
-        st.latex(rf"\color{{#FFD700}} \begin{{cases}} f(x) = {sanitize_latex(cache['f_expr'])} \\ y = {g_latex_disp} \end{{cases}}")
+        _latex(rf"\color{{#FFD700}} \begin{{cases}} f(x) = {sanitize_latex(cache['f_expr'])} \\ y = {g_latex_disp} \end{{cases}}")
 
     m_min_val, m_max_val, m_critical_num = cache['m_min_val'], cache['m_max_val'], cache['m_critical_num']
 
@@ -3359,12 +3464,12 @@ else:
 
     with study_box:
         if is_param_mode:
-            st.markdown("<h3 style='color:#FFD700; text-align:center; direction:rtl; margin-top:15px; margin-bottom:5px;'>📌 دراسة تغيرات الدالة الوسيطية f_m(x) حسب قيم المعلمة m</h3>", unsafe_allow_html=True)
+            st.markdown("<h3 class='sec-band'>دراسة تغيرات الدالة الوسيطية f_m(x) حسب قيم المعلمة m</h3>", unsafe_allow_html=True)
             st.info("🔹 عبارة الدالة المشتقة بدلالة المعلمة الحقيقية $m$:")
-            st.latex(fr"\color{{#4ADE80}}{{f'_m(x) = {param_family_info['dfm_latex']}}}")
+            _latex(fr"\color{{#4ADE80}}{{f'_m(x) = {param_family_info['dfm_latex']}}}")
             if param_family_info.get('delta_latex'):
                 st.markdown("<div class='step-box-deriv'>🔸 إشارة المشتقة من إشارة البسط، نحسب المميز Δ_m بدلالة m:</div>", unsafe_allow_html=True)
-                st.latex(fr"\color{{#FDE68A}}{{{param_family_info['delta_latex']}}}")
+                _latex(fr"\color{{#FDE68A}}{{{param_family_info['delta_latex']}}}")
             md_param = "| اتجاه التغير ووجود القيم الحدية (العظمى أو الصغرى) | مجال / قيم المعلمة $m$ |\n| :---: | :---: |\n"
             for m_lat_p, desc_p, Lp, Hp in param_family_info.get('extrema_table', []):
                 c_p = get_sol_color_html(desc_p)
@@ -3380,7 +3485,7 @@ else:
 
 
     with disc_box:
-        st.markdown("<h3 style='color:#FFD700; text-align:center; direction:rtl; margin-top:15px; margin-bottom:5px;'>📌 المناقشة البيانية</h3>", unsafe_allow_html=True)
+        shell.step(3, "المناقشة البيانية")
         st.info(fr"🔹 حلول المعادلة $f(x) = {g_latex_disp}$ هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذو المعادلة: $y = {g_latex_disp}$")
         if cache.get('m_dom_latex'):
             st.info(fr"🔹 العبارة ${g_latex_disp}$ معرّفة من أجل $m \in {cache['m_dom_latex']}$ ، فالمناقشة على هذا المجال فقط.")
@@ -3690,15 +3795,15 @@ else:
         plt.close(fig_dark)
         
     with study_box:
-        with st.expander("📊 عرض دراسة الدالة الشاملة بالترتيب المنهجي", expanded=True):
+        with st.expander("الدراسة الكاملة للدالة بالترتيب المنهجي", expanded=True):
             st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>1. حساب النهايات واستنتاج المقارب العمودي أو الأفقي:</h4>", unsafe_allow_html=True)
-            st.latex(cache['domain_latex_st'])
+            _latex(cache['domain_latex_st'])
             for lim_item in cache['limits_data_detailed']:
-                st.latex(lim_item['main'])
+                _latex(lim_item['main'])
                 if lim_item['steps']:
                     st.markdown("<div class='step-box-lim'>التعليل (خطوات الحساب):</div>", unsafe_allow_html=True)
                     for stp in lim_item['steps']:
-                        st.latex(fr"\color{{#CBD5E1}}{{{stp}}}")
+                        _latex(fr"\color{{#CBD5E1}}{{{stp}}}")
                     if lim_item.get('step_note'):
                         st.markdown(f"<div style='text-align:center; direction:rtl; color:#94A3B8; font-size:14px; font-style:italic;'>({lim_item['step_note']})</div>", unsafe_allow_html=True)
                 if lim_item.get('geo_txt'):
@@ -3708,21 +3813,21 @@ else:
             for d_step in cache.get('deriv_steps_detailed', []):
                 st.markdown(f"<div class='step-box-deriv'>{d_step['label']}</div>", unsafe_allow_html=True)
                 for m_str in d_step['math_list']:
-                    st.latex(fr"\color{{#F1F5F9}}{{{m_str}}}")
+                    _latex(fr"\color{{#F1F5F9}}{{{m_str}}}")
             st.markdown("<div class='step-box-final'>العبارة النهائية للمشتقة:</div>", unsafe_allow_html=True)
-            st.latex(fr"\color{{#4ADE80}}{{f'(x) = {cache['df_latex_str_safe']}}}")
+            _latex(fr"\color{{#4ADE80}}{{f'(x) = {cache['df_latex_str_safe']}}}")
             if cache.get('df_pieces'):
                 pcs = cache['df_pieces']
                 st.markdown("<div class='step-box-deriv'>كتابة f(x) دون رمز القيمة المطلقة:</div>", unsafe_allow_html=True)
                 for ln in pcs['f_lines']:
-                    st.latex(fr"\color{{#F1F5F9}}{{{ln}}}")
+                    _latex(fr"\color{{#F1F5F9}}{{{ln}}}")
                 st.markdown("<div class='step-box-final'>كتابة المشتقة على مجالات:</div>", unsafe_allow_html=True)
                 for ln in pcs['df_lines']:
-                    st.latex(fr"\color{{#4ADE80}}{{{ln}}}")
+                    _latex(fr"\color{{#4ADE80}}{{{ln}}}")
                 if pcs['notes']:
                     st.markdown("<div class='step-box-deriv'>العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن f غير قابلة للاشتقاق عند هذه القيمة (نقطة زاوية):</div>", unsafe_allow_html=True)
                     for ln in pcs['notes']:
-                        st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
+                        _latex(fr"\color{{#FBBF24}}{{{ln}}}")
         
             st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>3. جدول التغيرات:</h4>", unsafe_allow_html=True)
             if cache.get('var_table_bytes'):
@@ -3731,7 +3836,7 @@ else:
             for a_n in cache.get('alpha_notes', []):   # α, its bound, f(α) and its bound under the table
                 st.markdown(f"<div class='step-box-deriv'>{a_n['label']}</div>", unsafe_allow_html=True)
                 for ln in a_n['lines']:
-                    st.latex(fr"\color{{#FBBF24}}{{{ln}}}")
+                    _latex(fr"\color{{#FBBF24}}{{{ln}}}")
 
             if cache.get('rel_pos_tables_info'):
                 st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>4. استنتاج معادلة المستقيم المقارب المائل (Δ) وشرح طريقة استنتاجها:</h4>", unsafe_allow_html=True)
@@ -3739,15 +3844,15 @@ else:
                     st.markdown("<div dir='rtl' style='text-align:right; color:#CBD5E1'>\n\n"   # \n must be real line breaks (not in a raw string)
                                 + fr"بما أن $\lim_{{x \to {od['target_latex']}}} f(x) = \pm\infty$، نبحث عن معامل التوجيه $a$ ثم $b$ بجوار ${od['target_latex']}$:"
                                 + "\n\n</div>", unsafe_allow_html=True)
-                    st.latex(fr"\color{{#F1F5F9}}{{a = \lim_{{x \to {od['target_latex']}}} \frac{{f(x)}}{{x}} = {od['a_lat']}}}")
-                    st.latex(fr"\color{{#F1F5F9}}{{b = \lim_{{x \to {od['target_latex']}}} [f(x) - ({od['a_lat']})x] = {od['b_lat']}}}")
-                    st.latex(fr"\color{{#F1F5F9}}{{\lim_{{x \to {od['target_latex']}}} \left[ f(x) - ({od['line_lat']}) \right] = \lim_{{x \to {od['target_latex']}}} \left( {od['rem_lat']} \right) = 0}}")
+                    _latex(fr"\color{{#F1F5F9}}{{a = \lim_{{x \to {od['target_latex']}}} \frac{{f(x)}}{{x}} = {od['a_lat']}}}")
+                    _latex(fr"\color{{#F1F5F9}}{{b = \lim_{{x \to {od['target_latex']}}} [f(x) {minus_ax(od['a_lat'])}] = {od['b_lat']}}}")
+                    _latex(fr"\color{{#F1F5F9}}{{\lim_{{x \to {od['target_latex']}}} \left[ f(x) - ({od['line_lat']}) \right] = \lim_{{x \to {od['target_latex']}}} \left( {od['rem_lat']} \right) = 0}}")
                     st.success(fr"ومنه المنحنى $(C_f)$ يقبل مستقيماً مقارباً مائلاً $(\Delta)$ بجوار ${od['target_latex']}$ معادلته: $y = {od['line_lat']}$")
 
                 st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>5. جدول الوضع النسبي بين المقارب المائل (Δ) والمنحنى (Cf):</h4>", unsafe_allow_html=True)
                 for od in cache['rel_pos_tables_info']:
                     st.markdown("<div class='step-box-deriv'>ندرس إشارة الفرق بين عبارة الدالة ومعادلة المستقيم المقارب المائل:</div>", unsafe_allow_html=True)
-                    st.latex(fr"\color{{#F1F5F9}}{{f(x) - y = {od['rem_lat']}}}")
+                    _latex(fr"\color{{#F1F5F9}}{{f(x) - y = {od['rem_lat']}}}")
                     if od.get('rel_pos_bytes'):
                         st.markdown("<span class='vt-mark'></span>", unsafe_allow_html=True)   # next image = a table: shown dark (CSS), PDF keeps white
                         st.image(od['rel_pos_bytes'], width='stretch')
@@ -3778,19 +3883,19 @@ else:
             elif kind_k == 'ok':   # Arabic conclusion: white text that wraps on a phone, maths in green
                 st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; font-weight:bold'>\n\n{colour_math(content_k, '#4ADE80')}\n\n</div>", unsafe_allow_html=True)
             elif kind_k == 'math':
-                st.latex(content_k)
+                _latex(content_k)
             else:
-                st.latex(r"\color{#4ADE80}{" + content_k + "}")
+                _latex(r"\color{#4ADE80}{" + content_k + "}")
 
     with extras_box:
         if not st.session_state.auto_play:
             _vas = tuple(sorted({round(a_v['val'], 6) for a_v in cache['unique_asymptotes'] if a_v['type'] == 'v' and a_v['val'] is not None}))
-            with st.expander("🧭 أسئلة البكالوريا المكمّلة: التقاطع مع المحورين، القيم المتوسطة، المماس، الانعطاف", expanded=False):
+            with st.expander("أسئلة مكمّلة: التقاطع مع المحورين، القيم المتوسطة، المماس، الانعطاف", expanded=False):
                 x0_user = st.session_state.get("tan_x0")   # its input box is drawn just above the tangent section
                 extra_sections = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], None if x0_user is None else float(x0_user), _vas)
                 if not any(s_c.name == 'x' for s_c in cache['f_expr'].free_symbols):
                     st.info("ℹ️ الدالة ثابتة: منحناها مستقيم يوازي حامل محور الفواصل، فلا توجد مماسات مائلة ولا قيم متوسطة ولا انعطاف.")
-                    st.latex(r"f(x) = " + sp.latex(cache['f_expr']))
+                    _latex(r"f(x) = " + sp.latex(cache['f_expr']))
                 elif not extra_sections or isinstance(extra_sections, dict):
                     st.warning("⚠️ تعذّر إكمال هذه الأسئلة لهذه الدالة (حساب طويل جداً).")
                 else:

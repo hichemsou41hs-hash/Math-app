@@ -191,11 +191,10 @@ def _packs(level, stream):
 def _library():
     """level -> stream -> summary card -> two tabs (lessons / furud and tests by term) -> order (rearranged 2026-12-16)"""
     cat = catalog()
-    st.markdown("<div class='lib-hero'><div class='lib-head'>📚 مكتبة الأستاذ سوايسية هشام</div>"
-                "<div class='lib-sub' style='margin:0'>ملخصات، سلاسل، فروض، اختبارات، بكالوريا ومذكرات حسب التوزيع الرسمي</div></div>",
-                unsafe_allow_html=True)
+    import shell
+    shell.hero("lib", "مكتبة الأستاذ", "ملخصات، سلاسل، فروض، اختبارات ومذكرات حسب التوزيع الرسمي")
     levels = cat["levels"]
-    st.markdown("<div class='lib-step'>① اختر المستوى</div>", unsafe_allow_html=True)
+    shell.step(1, "اختر المستوى")
     with st.container(key="lib_levels"):
         for col, lv in zip(st.columns(len(levels)), levels):
             kind = "primary" if st.session_state.get("lib_level") == lv["id"] else "secondary"
@@ -207,7 +206,7 @@ def _library():
         return
     stream = level["streams"][0]
     if len(level["streams"]) > 1:
-        st.markdown("<div class='lib-step'>② اختر الشعبة</div>", unsafe_allow_html=True)
+        shell.step(2, "اختر الشعبة")
         with st.container(key="lib_streams"):
             sid = st.radio("اختر الشعبة:", [s["id"] for s in level["streams"]], index=None, horizontal=True, label_visibility="collapsed",
                            format_func={s["id"]: s["name"] for s in level["streams"]}.get, key=f"lib_st_{level['id']}")
@@ -229,53 +228,37 @@ def _library():
 
 
 def _restore():
-    """after a reload (phone killed the page in the background) come back to the same place, from the URL"""
+    """after a reload (phone killed the page in the background) come back to the same level, from the URL"""
     if st.session_state.get("lib_restored"):
         return
     st.session_state.lib_restored = True
-    qp = st.query_params
-    if qp.get("lib") == "1":
-        st.session_state.lib_open = True
-        lv = qp.get("lv")
-        if lv and any(l["id"] == lv for l in catalog().get("levels", [])):
-            st.session_state.lib_level = lv
+    lv = st.query_params.get("lv")
+    if lv and any(l["id"] == lv for l in catalog().get("levels", [])):
+        st.session_state.lib_level = lv
 
 
 def _remember():
-    """keep the place in the URL (lib / lv)"""
+    """keep the level in the URL"""
     try:
-        if st.session_state.get("lib_open"):
-            st.query_params["lib"] = "1"
-            if st.session_state.get("lib_level"):
-                st.query_params["lv"] = st.session_state.lib_level
-        else:
-            for k in ("lib", "lv"):
-                if k in st.query_params:
-                    del st.query_params[k]
+        if st.session_state.get("lib_level"):
+            st.query_params["lv"] = st.session_state.lib_level
     except Exception:
         pass
 
 
+def available():
+    """the library section exists (not in the Google Play app: no price and no order there, payments policy)"""
+    return bool(catalog()) and not st.session_state.get("act", {}).get("play")
+
+
 def render():
-    """The library button; when open, the library replaces the rest of the page (st.stop)."""
-    if not catalog():
-        return
-    if st.session_state.get("act", {}).get("play"):   # Google Play app: no price and no order there (payments policy)
+    """the library section of the bar (shell.nav)"""
+    if not available():
         return
     _restore()
     _remember()
     st.markdown(CSS, unsafe_allow_html=True)
-    if not st.session_state.get("lib_open"):
-        if st.button("📚 مكتبة الأستاذ سوايسية هشام — اطلب من هنا", key="lib_open_btn", width="stretch"):
-            st.session_state.lib_open = True
-            st.rerun()
-        return
-    st.markdown(PAGE_CSS, unsafe_allow_html=True)
-    if st.button("➡️ رجوع إلى المناقشة البيانية", key="lib_close_btn", width="stretch"):
-        st.session_state.lib_open = False
-        st.rerun()
     _library()
-    st.stop()
 
 
 def footer():

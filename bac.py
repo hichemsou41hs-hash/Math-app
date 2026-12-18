@@ -21,6 +21,16 @@ CSS = """<style>
 .bac-links a { padding: 7px 15px; border-radius: 30px; color: white !important; text-decoration: none !important; font-weight: bold; }
 .bac-wa { background: #16A34A; } .bac-fb { background: #1877F2; }
 .bac-ig { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
+/* stream and subject = tiles */
+.stApp div.st-key-bac_box [data-testid="stRadio"], .stApp div.st-key-bac_box [data-testid="stRadio"] > div { width: 100% !important; }
+.stApp div.st-key-bac_box div[role="radiogroup"] { direction: rtl; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; width: 100%; }
+.stApp div.st-key-bac_box [role="radiogroup"] label { width: 100%; margin: 0 !important; padding: 10px 6px !important; display: flex; justify-content: center; border-radius: 12px;
+  background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.3); }
+.stApp div.st-key-bac_box [role="radiogroup"] label > div { background: none !important; }
+.stApp div.st-key-bac_box [role="radiogroup"] label div:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])) { display: none; }
+.stApp div.st-key-bac_box [role="radiogroup"] label p { color: #E9F1F4 !important; font-size: 15px !important; font-weight: 700; text-align: center; }
+.stApp div.st-key-bac_box [role="radiogroup"] label:has(input:checked) { background: linear-gradient(135deg,#C98F2E,#F2C177) !important; border-color: #F2C177; }
+.stApp div.st-key-bac_box [role="radiogroup"] label:has(input:checked) p { color: #0F172A !important; }
 </style>"""
 
 
@@ -62,19 +72,27 @@ def render():
     if not index:
         return
     st.markdown(CSS, unsafe_allow_html=True)
-    with st.expander("📚 تمارين الدوال في البكالوريا", expanded=False):
+    import shell
+    shell.hero("bac", "مواضيع البكالوريا", "تمارين الدوال: اختر السنة ثم الشعبة ثم الموضوع")
+    with st.container(key="bac_box"):
         years = sorted(index, key=lambda k: (k[:4], k[4:]), reverse=True)
-        year = st.selectbox("اختر السنة:", years, index=None, format_func=_year_label,
-                            placeholder="السنة", key="bac_year")
+        shell.step(1, "اختر السنة")
+        kw = dict(index=None, format_func=_year_label, placeholder="السنة", key="bac_year", label_visibility="collapsed")
+        try:        # no phone keyboard over the list (older Streamlit: an ordinary list)
+            year = st.selectbox("اختر السنة:", years, filter_mode=None, **kw)
+        except TypeError:
+            year = st.selectbox("اختر السنة:", years, **kw)
         if not year:
             return
         streams = [(c, n) for c, n in STREAMS if c in index[year]]
-        stream = st.radio("اختر الشعبة:", [c for c, _ in streams], index=None, horizontal=True,
+        shell.step(2, "اختر الشعبة")
+        stream = st.radio("اختر الشعبة:", [c for c, _ in streams], index=None, horizontal=True, label_visibility="collapsed",
                           format_func=dict(streams).get, key=f"bac_stream_{year}")
         if not stream:
             return
         subjects = index[year][stream]
-        subj = st.radio("اختر الموضوع:", sorted(subjects), index=None, horizontal=True,
+        shell.step(3, "اختر الموضوع")
+        subj = st.radio("اختر الموضوع:", sorted(subjects), index=None, horizontal=True, label_visibility="collapsed",
                         format_func=SUBJ.get, key=f"bac_subj_{year}_{stream}")
         if not subj:
             return

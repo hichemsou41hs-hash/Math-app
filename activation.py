@@ -27,7 +27,7 @@ div.st-key-act_gate { position: absolute; width: 1px; height: 1px; overflow: hid
 .act-card b { color: #FFD700; }
 .act-card ul { margin: 4px 0; padding-right: 20px; }
 .act-step { direction: rtl; text-align: right; color: #8FD6E8; font-weight: bold; font-size: 16px; margin: 10px 0 2px 0; }
-.act-ok { direction: rtl; text-align: center; color: #4ADE80; font-size: 14px; }
+.act-ok { direction: rtl; display: table; margin: 0 auto; padding: 3px 14px; border-radius: 20px; background: rgba(74,222,128,.10); border: 1px solid rgba(74,222,128,.35); color: #86EFAC; font-size: 13px; font-weight: 700; }
 /* the moving button: a slow beat and a light passing over it */
 @keyframes actBeat { 0%,100% { transform: scale(1); box-shadow: 0 0 10px rgba(232,181,106,.45); } 50% { transform: scale(1.035); box-shadow: 0 0 26px rgba(232,181,106,.95); } }
 @keyframes actShine { 0% { left: -40%; } 45%,100% { left: 130%; } }

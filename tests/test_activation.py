@@ -73,7 +73,7 @@ def test_activated_phone_is_open():
 
 def test_google_play_version_has_no_price_and_no_library():
     at = app(play=True)
-    assert not any(b.key == "lib_open_btn" for b in at.button)
+    assert not any(o in ("lib", "المكتبة") for o in at.radio(key="nav").options)   # no library section
     at.button(key="act_sub").click().run()
     t = texts(at)
     assert "دج" not in t and "wa.me" not in t and activation.dash(DEV) in t

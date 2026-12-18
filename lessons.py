@@ -44,7 +44,8 @@ def render():
         if "les" in q:
             del q["les"]
         st.markdown(CSS.replace("</style>", "\n".join(icons.css(f".stApp div.st-key-ls_t_{i}", i) for i, _, _ in LESSONS) + "</style>"), unsafe_allow_html=True)
-        st.markdown("<div class='ls-home'>أدوات دروس البكالوريا<small>اكتب معطيات تمرينك يظهر لك الحل بالخطوات</small></div>", unsafe_allow_html=True)
+        import shell
+        shell.hero("lessons", "أدوات دروس البكالوريا", "اختر الدرس، اكتب معطيات تمرينك، يظهر لك الحل المفصّل بالخطوات")
         with st.container(key="ls_tiles"):
             for k in range(0, len(LESSONS), 3):
                 for col, (i, name, mod) in zip(st.columns(3), LESSONS[k:k + 3]):
@@ -55,7 +56,7 @@ def render():
     q["les"] = cur
     st.markdown(library.PAGE_CSS, unsafe_allow_html=True)      # two calls: one <style> block per Markdown text
     st.markdown(ui.CSS, unsafe_allow_html=True)
-    if st.button("➡️ رجوع إلى التطبيق", key="ls_close", width="stretch"):
+    if st.button("➡️ كل الدروس", key="ls_close", width="stretch"):
         st.session_state.ls_open = None
         st.rerun()
     importlib.import_module(next(m for i, _, m in LESSONS if i == cur)).page()

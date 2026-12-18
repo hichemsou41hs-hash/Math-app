@@ -27,7 +27,7 @@ def test_catalog_previews_exist():
 def test_library_browse():
     at = AppTest.from_file(APP, default_timeout=120)
     at.run()
-    at.button(key="lib_open_btn").click().run()
+    at.radio(key="nav").set_value("lib").run()
     for lv in CAT["levels"]:
         at.button(key=f"lib_lv_{lv['id']}").click().run()
         assert not at.exception, at.exception
@@ -40,5 +40,6 @@ def test_library_browse():
         assert not at.exception, at.exception
         assert "أريد شراء ملفات " + lv["name"] in at.code[0].value
         assert not at.get("download_button")      # previews only, never a download
-    at.button(key="lib_close_btn").click().run()
-    assert any(b.key == "lib_open_btn" for b in at.button)
+    at.radio(key="nav").set_value("study").run()
+    assert not at.exception, at.exception
+    assert not any(b.key.startswith("lib_lv_") for b in at.button)

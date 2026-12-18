@@ -23,6 +23,7 @@ def test_index_pages_exist():
 def test_open_subject_in_app():
     at = AppTest.from_file(os.path.join(ROOT, "app.py"), default_timeout=120)
     at.run()
+    at.radio(key="nav").set_value("bac").run()
     at.selectbox(key="bac_year").set_value("2024")
     at.run()
     at.radio(key="bac_stream_2024").set_value("SE")

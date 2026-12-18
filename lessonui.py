@@ -98,7 +98,7 @@ def fit(c):
     if len(c) < 60:
         return c
     try:
-        w = max(width(q) for q in re.split(r"\\\\(?:\[\d+pt\])?", re.sub(r"\\(begin|end)\{\w+\}|&", "", c)))
+        w = max(width(q) for q in re.split(r"\\\\(?:\[\d+pt\])?", re.sub(r"\\(begin|end)\{\w+\}|&|\\color\{[^}]*\}", "", c)))
     except Exception:
         return c
     return c if w <= 32 else (r"\small " if w <= 35.5 else r"\footnotesize " if w <= 40 else r"\scriptsize ") + c
