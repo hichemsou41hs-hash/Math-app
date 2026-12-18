@@ -1,15 +1,16 @@
 {
  "prices": {
-  "1as": 1000,
-  "2as": 1500,
-  "3as": 3500,
+  "app": 2000,
+  "1as": 3000,
+  "2as": 3500,
+  "3as": 4000,
   "all": 5000
  },
  "levels": [
   {
    "id": "1as",
    "name": "أولى ثانوي",
-   "price": 1000,
+   "price": 3000,
    "sample": [
     "previews/sample_1as-1.webp",
     "previews/sample_1as-2.webp"
@@ -220,7 +221,7 @@
   {
    "id": "2as",
    "name": "ثانية ثانوي",
-   "price": 1500,
+   "price": 3500,
    "sample": [
     "previews/sample_2as-1.webp",
     "previews/sample_2as-2.webp"
@@ -882,7 +883,7 @@
   {
    "id": "3as",
    "name": "ثالثة ثانوي",
-   "price": 3500,
+   "price": 4000,
    "sample": [
     "previews/sample_3as-1.webp",
     "previews/sample_3as-2.webp"

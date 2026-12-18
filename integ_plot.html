@@ -1,0 +1,65 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+*{box-sizing:border-box} html,body{margin:0;background:transparent;font-family:Tajawal,"Segoe UI",Roboto,sans-serif;color:#E9F1F4}
+svg{display:block;width:100%;max-width:400px;margin:0 auto 8px auto;background:radial-gradient(circle at 50% 45%,#1C3352,#0F1C2E);border:1px solid rgba(143,214,232,.25);border-radius:14px;direction:ltr}
+.leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px;direction:ltr;font:italic 17px "Times New Roman",serif;margin:0 0 6px 0}.leg i{display:inline-block;width:26px;margin-right:7px;vertical-align:middle}.leg sub{font-size:70%}
+.leg .ar{font:700 14px Tajawal,sans-serif;direction:rtl}.leg .ar i{width:14px;height:14px;border-radius:4px;margin:0 0 0 6px}
+#lam{display:none;max-width:400px;margin:0 auto 4px auto;direction:ltr;align-items:center;gap:10px;font:italic 19px "Times New Roman",serif;color:#FFE14D}
+#lam input{flex:1;accent-color:#E8B56A;height:34px}#out{direction:ltr;text-align:center;font:italic 19px "Times New Roman",serif;color:#FFE14D;margin-bottom:6px}
+text{font-family:"Times New Roman",serif;paint-order:stroke;stroke:#152A44;stroke-width:4px;stroke-linejoin:round}
+</style></head><body>
+<div class="leg" id="leg"></div><svg id="s" viewBox="0 0 400 400"></svg>
+<div id="lam"><span>λ</span><input type="range" id="r" min="0" max="1000"><span id="lv" style="min-width:74px"></span></div><div id="out"></div>
+<script>
+const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s");
+const el = (t, a, txt, p) => { const e = document.createElementNS(NS, t); for (const i in a) e.setAttribute(i, a[i]); if (txt != null) e.textContent = txt; (p || s).appendChild(e); return e; };
+const num = (v, d = 2) => { const r = +v.toFixed(d); return String(r === 0 ? 0 : r).replace(".", ",").replace("-", "−"); };
+function step(span, m) { const r = span / m, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+const [x0, x1] = D.win, [y0, y1] = D.ywin, X = v => 10 + (v - x0) / (x1 - x0) * 380, Y = v => 390 - (v - y0) / (y1 - y0) * 380;
+const ox = Math.min(Math.max(X(0), 10), 390), oy = Math.min(Math.max(Y(0), 10), 390), COL = ["#38BDF8", "#FB923C", "#A78BFA", "#4ADE80", "#F472B6"];
+// value of a sampled curve
+const at = (c, x) => { if (!c) return 0; const h = c[1][0] - c[0][0]; let i = Math.floor((x - c[0][0]) / h); i = Math.max(0, Math.min(c.length - 2, i)); const [a, b] = [c[i], c[i + 1]]; return a[1] === null ? b[1] : b[1] === null ? a[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / h; };
+const gA = el("g", {}), gG = el("g", {}), cp = el("clipPath", { id: "c" }); el("rect", { x: 3, y: 3, width: 394, height: 394 }, null, cp); gA.setAttribute("clip-path", "url(#c)");
+const xs = step(x1 - x0, 6), ys = step(y1 - y0, 6), dx = Math.max(0, -Math.floor(Math.log10(xs))), dy = Math.max(0, -Math.floor(Math.log10(ys)));
+for (let v = Math.ceil(x0 / xs) * xs; v <= x1 + 1e-9; v += xs) { el("line", { x1: X(v), x2: X(v), y1: 6, y2: 394, stroke: "#8FD6E8", "stroke-opacity": .1 }, null, gG); }
+for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + 1e-9; v += ys) { el("line", { y1: Y(v), y2: Y(v), x1: 6, x2: 394, stroke: "#8FD6E8", "stroke-opacity": .1 }, null, gG); }
+if (x0 <= 0 && x1 >= 0) el("line", { x1: X(0), x2: X(0), y1: 5, y2: 395, stroke: "#CBD5E1", "stroke-width": 1.4 });
+if (y0 <= 0 && y1 >= 0) el("line", { y1: Y(0), y2: Y(0), x1: 5, x2: 395, stroke: "#CBD5E1", "stroke-width": 1.4 });
+const marks = D.area && !D.lam ? D.area.map(X) : [];
+for (let v = Math.ceil(x0 / xs) * xs; v <= x1 + 1e-9; v += xs) if (Math.abs(v) > xs / 9 && X(v) > 18 && X(v) < 382) el("text", { x: X(v), y: oy > 372 ? oy - 6 : oy + 15, "font-size": 12, fill: "#9FB3C4", "text-anchor": "middle" }, num(v, dx));
+for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + 1e-9; v += ys) if (Math.abs(v) > ys / 9 && Y(v) > 14 && Y(v) < 388) el("text", { x: ox < 34 ? ox + 5 : ox - 5, y: Y(v) + 4, "font-size": 12, fill: "#9FB3C4", "text-anchor": ox < 34 ? "start" : "end" }, num(v, dy));
+function curve(c, col, dash, w) {
+  let d = "", pen = false;
+  for (const [x, y] of c) { if (y === null || Math.abs(Y(y)) > 4000) { pen = false; continue; } d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(y).toFixed(1); pen = true; }
+  el("path", Object.assign({ d, fill: "none", stroke: col, "stroke-width": w || 2.6, "clip-path": "url(#c)", "stroke-linejoin": "round" }, dash ? { "stroke-dasharray": "8 5" } : {}));
+}
+const C2 = D.names[1] === "F" ? "#F2C177" : "#4ADE80";
+if (D.g) curve(D.g, C2, D.names[1] === "Δ", 2.4);
+curve(D.f, "#8FD6E8");
+const leg = document.getElementById("leg"), lg = (col, n, dash) => { const e = document.createElement("span"); e.innerHTML = `<i style="border-top:3px ${dash ? "dashed" : "solid"} ${col}"></i>` + (n === "Δ" ? "(Δ)" : `(C<sub>${n}</sub>)`); leg.appendChild(e); };
+lg("#8FD6E8", D.names[0]); if (D.g) lg(C2, D.names[1], D.names[1] === "Δ");
+if (D.area) { const e = document.createElement("span"); e.className = "ar"; e.innerHTML = '<i style="display:inline-block;background:#38BDF8"></i>' + (D.word || "الحيز"); leg.appendChild(e); }
+function region(a, b) {                       // shaded, one colour between two cuts
+  gA.textContent = "";
+  const p = [a, ...D.cuts.filter(c => c > Math.min(a, b) + 1e-9 && c < Math.max(a, b) - 1e-9), b];
+  for (let i = 0; i + 1 < p.length; i++) {
+    const N = 120; let up = "", dn = "";
+    for (let k = 0; k <= N; k++) { const x = p[i] + (p[i + 1] - p[i]) * k / N, u = at(D.f, x), v = at(D.g, x); if (u === null || v === null) continue; up += (up ? "L" : "M") + X(x).toFixed(1) + " " + Y(u).toFixed(1); dn = "L" + X(x).toFixed(1) + " " + Y(v).toFixed(1) + dn; }
+    el("path", { d: up + dn + "Z", fill: COL[i % 5], "fill-opacity": .42 }, null, gA);
+    if (p.length > 2) { const m = (p[i] + p[i + 1]) / 2, w = Math.abs(X(p[i + 1]) - X(p[i])), h = Math.abs(Y(at(D.f, m)) - Y(at(D.g, m))); if (w > 24 && h > 22) el("text", { x: X(m), y: (t => t > oy - 4 && t < oy + 30 ? oy + 34 : t)(Y((at(D.f, m) + at(D.g, m)) / 2) + 5), "font-size": 16, fill: "#fff", "text-anchor": "middle", "font-style": "italic" }, "A" + "₁₂₃₄₅"[i], gA); }
+  }
+  for (const v of [a, b]) { const u = [at(D.f, v), at(D.g, v), 0].filter(t => t !== null); el("line", { x1: X(v), x2: X(v), y1: Y(Math.min(...u)), y2: Y(Math.max(...u)), stroke: "#FFE14D", "stroke-width": 1.8, "stroke-dasharray": "5 4" }, null, gA); el("circle", { cx: X(v), cy: oy, r: 3.6, fill: "#FFE14D" }, null, gA); }
+}
+if (D.mean != null && D.area) { const [a, b] = D.area; el("rect", { x: X(a), width: X(b) - X(a), y: Math.min(Y(0), Y(D.mean)), height: Math.abs(Y(D.mean) - Y(0)), fill: "none", stroke: "#F2C177", "stroke-width": 2, "stroke-dasharray": "6 4" });
+  el("text", { x: X(b) + 6 > 360 ? X(b) - 6 : X(b) + 6, y: Y(D.mean) - 6, "font-size": 16, fill: "#F2C177", "font-style": "italic", "text-anchor": X(b) + 6 > 360 ? "end" : "start" }, "m"); }
+if (D.pt) { el("circle", { cx: X(D.pt[0]), cy: Y(D.pt[1]), r: 5, fill: "#FFE14D" }); }
+if (D.area) region(...D.area);
+if (D.lam) {
+  const L = D.lam, r = document.getElementById("r"), lo = L.min + (L.max - L.min) * .004, hi = L.max - (L.max - L.min) * .004, g = el("text", { "font-size": 18, fill: "#FFE14D", "text-anchor": "middle", "font-style": "italic" }, "λ");
+  document.getElementById("lam").style.display = "flex";
+  const set = v => { region(L.left ? v : L.a, L.left ? L.a : v); g.setAttribute("x", X(v)); g.setAttribute("y", oy > 350 ? oy - 22 : oy + 31); document.getElementById("lv").textContent = "= " + num(v);
+    if (D.show) { let A = 0; const a = L.a, N = 600; for (let i = 0; i < N; i++) { const x = a + (v - a) * (i + .5) / N; A += Math.abs(at(D.f, x) - at(D.g, x)); } A *= Math.abs(v - a) / N; document.getElementById("out").textContent = "A(λ) ≈ " + num(A) + " u.a"; } };
+  const v0 = L.left ? D.area[0] : D.area[1]; r.value = (v0 - lo) / (hi - lo) * 1000; r.oninput = () => set(lo + (hi - lo) * r.value / 1000); set(v0);
+} else if (D.area) { const w = el("clipPath", { id: "w" }), q = el("rect", { x: 0, y: 0, width: 400, height: 400 }, null, w), g = el("g", { "clip-path": "url(#w)" }); s.insertBefore(g, gA); g.appendChild(gA);
+  const a = Math.min(...marks), b = Math.max(...marks), t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 1100), e = 1 - (1 - k) ** 3; q.setAttribute("width", Math.max(0, a - 8 + (b - a + 16) * e)); if (k < 1) requestAnimationFrame(f); else q.setAttribute("width", 400); })(t0); setTimeout(() => q.setAttribute("width", 400), 1600); }
+function fit() { try { const f = window.frameElement, h = document.body.offsetHeight + 4 + "px"; f.style.height = h; f.parentElement.style.height = "auto"; f.parentElement.style.minHeight = "0"; f.parentElement.style.flexBasis = "auto"; if (/\d+px/.test(f.parentElement.parentElement.style.height)) f.parentElement.parentElement.style.height = "auto"; } catch (e) {} } fit(); addEventListener("resize", fit); setTimeout(fit, 400);
+</script></body></html>

@@ -18,6 +18,7 @@
                --placeholder-color: #8FD6E8; --primary-color: #5CC8E6; }
   math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) { display: none; }
   .screen.small math-field { font-size: 22px; }
+  .two { display: flex; } .two .screen { flex: 1 1 0; min-width: 0; } .two.both .screen { margin: 0 6px 8px 6px; padding: 4px 8px; gap: 5px; } .two.both .screen + .screen { margin-left: 0; }
   .bar { display: flex; gap: 8px; margin: 0 6px 8px 6px; direction: rtl; }
   .bar button { height: 48px; border: none; border-radius: 14px; font-size: 17px; font-weight: 800; cursor: pointer; font-family: inherit; }
   #go { flex: 1; background: linear-gradient(135deg, #F2C177, #D99A45); color: #0B1622; box-shadow: 0 6px 16px rgba(232,181,106,.30); }
@@ -44,6 +45,9 @@
   .fr .one { font-size: 15px; line-height: 13px; white-space: nowrap; }
   .ab { display: inline-block; vertical-align: middle; border-left: 2px solid currentColor; border-right: 2px solid currentColor; padding: 2px 3px; }
   .ab i { display: block; width: 10px; height: 13px; }   /* |□| drawn as one narrow block: fits a 360 px phone */
+  .pw { display: inline-flex; align-items: flex-end; } .pw > i { width: 11px; height: 12px; border: 1.6px solid currentColor; border-radius: 2px; } .pw sup { font-size: 13px; line-height: 12px; margin: 0 0 9px 1px; letter-spacing: -.5px; white-space: nowrap; }
+  .pw.xs > i { width: 9px; height: 11px; } .pw.xs sup { font-size: 10.5px; letter-spacing: -.7px; margin-left: 0; }
+  .pw sup i { display: block; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 2px; }
   .ep { font-size: 21px; } .ep sup { display: inline-block; vertical-align: 9px; margin-left: 1px; } .ep i { width: 9px; height: 8px; }
   :root { --keyboard-zindex: 1; --keyboard-background: #112336; --keycap-background: #1B2F45; --keycap-text: #E9F1F4;
           --keycap-secondary-background: #1E3A55; --keycap-secondary-text: #9BE3F5; --keycap-primary-background: #E8B56A;
@@ -52,13 +56,15 @@
 </style>
 </head>
 <body>
-  <div class="screen active" id="sf"><span class="lbl">f(x) =</span><math-field id="f"></math-field></div>
-  <div class="screen small" id="sg"><span class="lbl">y =</span><math-field id="g"></math-field></div>
+  <div class="screen active" id="sf"><span class="lbl" id="lf">f(x) =</span><math-field id="f"></math-field></div>
+  <div class="screen small" id="sg"><span class="lbl" id="lg">y =</span><math-field id="g"></math-field></div>
+  <div class="two"><div class="screen" id="sh" style="display:none"><span class="lbl" id="lh">v =</span><math-field id="h"></math-field></div>
+  <div class="screen small" id="sk" style="display:none"><span class="lbl" id="lk">b =</span><math-field id="k"></math-field></div></div>
   <div class="bar"><button id="go">⏎ رسم الدالة</button><button id="clr">مسح</button></div>
-  <div id="kb"><div class="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
+  <div id="kb"><div class="tabs" id="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
 <script>
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
-const f = document.getElementById("f"), g = document.getElementById("g");
+const f = document.getElementById("f"), g = document.getElementById("g"), h = document.getElementById("h"), k4 = document.getElementById("k");
 let count = 0, lastSync = null, current = f;
 
 // [label, action, class]: action = LaTeX template inserted at the caret (#0 = selection or empty box, #? = empty box),
@@ -77,16 +83,81 @@ const PAGES = [
     [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["x","x","v"],["m","m","v"],["⏎","go","g"]],
   ],
 ];
+// lesson tools (lessonui.py): one page of keys; the letters are u_n and n, or n alone
+const lessonPage = v => [
+  [[...v[0],"v"],[...v[1],"v"],["(","(","o"],[")",")","o"],["","","sp"],["7","7"],["8","8"],["9","9"],["÷","\\div","o"]],
+  [["□²","#@^{2}","f"],["□ⁿ","#@^{#?}","f"],["√","\\sqrt{#0}","f"],["@abs","\\left|#0\\right|","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["×","\\times","o"]],
+  [["@frac","\\frac{#@}{#?}","f"],["@epow","e^{#0}","f"],["ln","\\ln\\left(#0\\right)","f"],["e","e","v"],["","","sp"],["1","1"],["2","2"],["3","3"],["−","-","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["@frac","\\frac{#@}{#?}","f"],["+","+","o"],["⏎","go","g"]],
+];
+// two equations between terms: u0 u1 u2 u3, u with any rank, =
+const SYS = [
+  [["u₀","u_{0}","v"],["u₁","u_{1}","v"],["u₂","u_{2}","v"],["u₃","u_{3}","v"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  [["@uk","idx","v"],["□²","#@^{2}","f"],["@frac","\\frac{#@}{#?}","f"],["@epow","e^{#0}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  [["(","(","o"],[")",")","o"],["√","\\sqrt{#0}","f"],["ln","\\ln\\left(#0\\right)","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["e","e","v"],["","","sp"],["0","0"],[",",".","o"],["=","=","o"],["⏎","go","g"]],
+];
+// arithmetic: whole numbers, powers of n (arn) or of x (arx)
+const ARITH = v => [
+  [[v,v,"v"],["(","(","o"],[")",")","o"],["@^2","#@^{2}","f"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  v === "n" ? [["@^n","#@^{n}","f"],["@^2n","#@^{2n}","f"],["@^3n","#@^{3n}","f"],["@^3","#@^{3}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]]
+            : [["x²","x^{2}","f"],["x³","x^{3}","f"],["@^3","#@^{3}","f"],["@^4","#@^{4}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  v === "n" ? [["@^n+1","#@^{n+1}","f"],["@^2n+1","#@^{2n+1}","f"],["n²","n^{2}","f"],["@^□","#@^{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]]
+            : [["2x","2x","v"],["3x","3x","v"],["5x","5x","v"],["@^□","#@^{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],["()","\\left(#0\\right)","f"],["","","sp"],["0","0"],["10","10"],["","","sp"],["⏎","go","g"]],
+];
+// complex numbers: cx (a number), cz (an expression of z: one more row with z and its conjugate)
+const CPLX = z => [
+  ...(z ? [[["z","z","v"],["@bz","\\overline{z}","v"],["@bar","\\overline{#0}","f"],["@abs","\\left|#0\\right|","f"],["z²","z^{2}","v"],["z³","z^{3}","v"]]] : []),
+  [["i","i","v"],["π","\\pi","v"],["(","(","o"],[")",")","o"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  [["√","\\sqrt{#0}","f"],["@frac","\\frac{#@}{#?}","f"],["□²","#@^{2}","f"],["□ⁿ","#@^{#?}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  [["@eia","e^{i#0}","f"],["cos","\\cos\\left(#0\\right)","f"],["sin","\\sin\\left(#0\\right)","f"],["i√3","i\\sqrt{3}","v"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["@frac","\\frac{#@}{#?}","f"],["","","sp"],["⏎","go","g"]],
+];
+// space geometry: coordinates (1;-2;3), equations of planes, x y z t s
+const SPACE = [
+  [["x","x","v"],["y","y","v"],["z","z","v"],["t","t","v"],["","","sp"],["7","7"],["8","8"],["9","9"],["×","\\times","o"]],
+  [[";",";","o"],["=","=","o"],["s","s","v"],["□²","#@^{2}","f"],["","","sp"],["4","4"],["5","5"],["6","6"],["−","-","o"]],
+  [["(","(","o"],[")",")","o"],["√","\\sqrt{#0}","f"],["@frac","\\frac{#@}{#?}","f"],["","","sp"],["1","1"],["2","2"],["3","3"],["+","+","o"]],
+  [["◀","<","a"],["▶",">","a"],["⌫","del","a"],[",",".","o"],["","","sp"],["0","0"],["=0","=0","o"],["","","sp"],["⏎","go","g"]],
+];
+const LETTERS = { un: [["uₙ","u_{n}"],["n","n"]], n: [["n","n"],["qⁿ","#@^{n}"]] };
+let pages = PAGES, gDefault = "m", idx = false, cplx = false;
+function lesson(k) {                      // the page of keys of a lesson tool
+  if (k === "sys") return SYS;
+  if (k === "arn" || k === "arx") return ARITH(k[2]);
+  if (k === "cx" || k === "cz") return CPLX(k === "cz");
+  if (k === "sp") return SPACE;
+  if (k[0] === "x") {                     // functions of x (antiderivatives, integrals): x, xl (with lambda), xabc (letters to find)
+    const p = lessonPage([["x","x"],["π","\\pi"]]), S = [["sin","\\sin\\left(#0\\right)","f"],["cos","\\cos\\left(#0\\right)","f"]];
+    p.unshift([...(k === "xl" ? [["λ","\\lambda","v"]] : k === "xabc" ? ["a","b","c"].map(t => [t,t,"v"]) : []), ...S, ["eˣ","e^{x}","f"], ["e⁻ˣ","e^{-x}","f"], ["1/x","\\frac{1}{x}","f"]]);
+    return p;
+  }
+  const p = lessonPage(LETTERS[k === "uv" ? "un" : k]);
+  if (k === "uv") p[3][6] = ["uₙ₊₁","u_{n+1}","v"];
+  return p;
+}
+function setLabel(el, t) {                // "u_{n+1} =" -> u with a real subscript
+  el.textContent = "";
+  t.split(/_\{([^}]*)\}/).forEach((p, i) => {
+    const e = document.createElement(i % 2 ? "sub" : "span"); e.textContent = p; if (i % 2) e.style.fontSize = "62%"; el.appendChild(e); });
+}
 // labels drawn in HTML so they stay inside the key on narrow phones
 const ICON = {
   "@frac": '<span class="fr"><i></i><b></b><i></i></span>',
   "@abs": '<span class="ab"><i></i></span>',
   "@epow": '<span class="ep">e<sup><i></i></sup></span>',
   "@lnx": '<span class="fr"><span class="one">ln x</span><b></b><span class="one">x</span></span>',
+  "@uk": '<span class="ep" style="font-style:italic">u<sub><i style="display:inline-block"></i></sub></span>',
+  "@eia": '<span class="ep">e<sup><em style="font-size:13px">i</em><i style="display:inline-block"></i></sup></span>',
+  "@bz": '<span style="text-decoration:overline">z</span>',
+  "@bar": '<span style="display:inline-block;border-top:2px solid currentColor;padding:3px 2px 0;line-height:0"><i style="display:block;width:12px;height:11px;border:1.6px solid currentColor;border-radius:2px"></i></span>',
   "@inv": '<span class="fr"><span class="one">1</span><b></b><i></i></span>',
 };
 function press(act) {
   const mf = current;
+  if (idx && act !== "del" && !/^\d$/.test(act)) { idx = false; if (act !== "<" && act !== ">") mf.executeCommand("moveAfterParent"); }   // leave the rank of u
+  if (act === "idx") { mf.insert("u_{#?}", { selectionMode: "placeholder", focus: false }); idx = true; mf.focus(); return; }
   if (act === "<") mf.executeCommand("moveToPreviousChar");
   else if (act === ">") mf.executeCommand("moveToNextChar");
   else if (act === "del") mf.executeCommand("deleteBackward");
@@ -97,11 +168,12 @@ function press(act) {
 function drawPage(i) {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", +t.dataset.t === i));
   const box = document.getElementById("keys"); box.innerHTML = "";
-  for (const row of PAGES[i]) {
+  for (const row of pages[i]) {
     const r = document.createElement("div"); r.className = "row";
     for (const [label, act, cls] of row) {
       const k = document.createElement("button"); k.className = "k " + (cls || "");
-      if (ICON[label]) k.innerHTML = ICON[label]; else k.textContent = label;
+      if (label.startsWith("@^")) k.innerHTML = '<span class="pw' + (label.length > 4 ? " xs" : "") + '"><i></i><sup>' + (label[2] === "□" ? "<i></i>" : label.slice(2)) + "</sup></span>";
+      else if (ICON[label]) k.innerHTML = ICON[label]; else k.textContent = label;
       k.addEventListener("pointerdown", ev => { ev.preventDefault(); if (act) press(act); });   // keep the caret in the field
       r.appendChild(k);
     }
@@ -115,27 +187,50 @@ function height() {
   const h = document.body.scrollHeight + 24;
   send("streamlit:setFrameHeight", { height: Math.ceil(h) });
 }
+// the ascii text of a field; complex numbers: the bar of the conjugate and cos of a fraction are lost by MathLive, so they are written as functions first
+function group(s, i) {                    // s[i] = "{" -> index after the closing brace
+  let d = 0;
+  for (; i < s.length; i++) { if (s[i] === "{") d++; else if (s[i] === "}" && !--d) return i + 1; }
+  return i;
+}
+function asc(mf) {
+  let s = mf.getValue();
+  if (!cplx || !/\\overline|\\(cos|sin)\s*\\frac/.test(s)) return mf.getValue("ascii-math");
+  for (let i; (i = s.search(/\\overline\s*\{/)) >= 0;) {
+    const a = s.indexOf("{", i), b = group(s, a);
+    s = s.slice(0, i) + "\\operatorname{conj}\\left(" + s.slice(a + 1, b - 1) + "\\right)" + s.slice(b);
+  }
+  s = s.replace(/\\overline\s*([a-z])/g, "\\operatorname{conj}\\left($1\\right)");
+  for (let m; (m = /\\(cos|sin)\s*\\frac\s*\{/.exec(s));) {
+    const a = m.index + m[0].indexOf("\\frac"), b = group(s, group(s, s.indexOf("{", a)));
+    s = s.slice(0, a) + "\\left(" + s.slice(a, b) + "\\right)" + s.slice(b);
+  }
+  return MathLive.convertLatexToAsciiMath(s);
+}
 function submit() {
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { f: f.getValue("ascii-math"), g: g.getValue("ascii-math") || "m", n: ++count } });
+    value: { f: asc(f), g: asc(g) || gDefault, h: asc(h), k: asc(k4), n: ++count } });
 }
 function focusField(mf) {
+  if (current !== mf) idx = false;
   current = mf;
   document.getElementById("sf").classList.toggle("active", mf === f);
   document.getElementById("sg").classList.toggle("active", mf === g);
+  document.getElementById("sh").classList.toggle("active", mf === h);
+  document.getElementById("sk").classList.toggle("active", mf === k4);
 }
 
 customElements.whenDefined("math-field").then(() => {
-  for (const mf of [f, g]) {
+  for (const mf of [f, g, h, k4]) {
     mf.mathVirtualKeyboardPolicy = "manual";        // our keyboard below; no phone keyboard
     mf.smartFence = true;
     mf.addEventListener("focusin", () => focusField(mf));
-    mf.addEventListener("change", submit);           // Enter
+    mf.addEventListener("change", () => { if (!cplx || mf.hasFocus()) submit(); });   // Enter (complex numbers: not when the pupil goes to the next field)
     const sink = mf.shadowRoot && mf.shadowRoot.querySelector("[part=keyboard-sink], [contenteditable], textarea");
     if (sink) sink.setAttribute("inputmode", "none");
   }
   document.getElementById("go").onclick = submit;
-  document.getElementById("clr").onclick = () => { current.value = current === g ? "m" : ""; current.focus(); };
+  document.getElementById("clr").onclick = () => { current.value = current === g ? gDefault : ""; current.focus(); };
   drawPage(0);
   f.focus();
   setTimeout(height, 150);
@@ -144,9 +239,26 @@ customElements.whenDefined("math-field").then(() => {
 window.addEventListener("message", (e) => {
   if (!e.data || e.data.type !== "streamlit:render") return;
   const a = e.data.args || {};
+  if (a.letters && pages === PAGES) {      // a lesson tool, not the function page
+    cplx = a.letters === "cx" || a.letters === "cz" || a.letters === "sp";
+    pages = [lesson(a.letters)]; gDefault = a.g_default || "";
+    document.getElementById("tabs").style.display = "none";
+    if (a.letters === "sys") document.getElementById("sg").classList.remove("small");
+    document.getElementById("go").textContent = "⏎ " + (a.go || "حل");
+    drawPage(0);
+  }
+  if (a.letters) {                         // the labels follow the page (u0 or u1 chosen)
+    for (const [k, box] of [["f", ""], ["g", "sg"], ["h", "sh"], ["k", "sk"]]) {
+      setLabel(document.getElementById("l" + k), a[k + "_label"] || "");
+      if (box) document.getElementById(box).style.display = a[k + "_label"] ? "" : "none";
+    }
+  }
+  if (cplx) for (const b of ["sf", "sg", "sh", "sk"]) document.getElementById(b).classList.toggle("small", !!a.g_label);
+  if (cplx) document.querySelector(".two").classList.toggle("both", !!a.k_label);
+  else if (a.letters && a.k_label) { document.querySelector(".two").classList.add("both"); document.getElementById("sh").classList.add("small"); }
   if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, photo)
     lastSync = a.sync;
-    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || "m"; height(); });
+    customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; h.value = a.h_latex || ""; k4.value = a.k_latex || ""; height(); });
   }
   height();
 });

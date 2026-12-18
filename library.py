@@ -20,6 +20,8 @@ INSTAGRAM_DM = "https://ig.me/m/prof_hicham_math"
 # WhatsApp (teacher 2026-12-05 «اضف واتساب»): international number without + or 0, e.g. "2136xxxxxxxx"; empty = button hidden
 WHATSAPP = "213699928024"
 
+# the library and the subscription are pages of their own: the app's title and photo are hidden there
+PAGE_CSS = """<style>div[data-testid="stElementContainer"]:has(> div .title-dis), div[data-testid="stElementContainer"]:has(> div img.teacher-photo) { display: none; }</style>"""
 CSS = """<style>
 .lib-head { direction: rtl; text-align: center; color: #FFD700; font-size: 24px; font-weight: bold; margin: 6px 0 2px 0; }
 .lib-sub { direction: rtl; text-align: center; color: #CBD5E1; font-size: 15px; margin-bottom: 12px; }
@@ -42,6 +44,41 @@ div.st-key-lib_open_btn button { background: linear-gradient(135deg,#B8860B,#FFD
 div.st-key-lib_open_btn button p { color: #0F172A !important; font-size: 16px !important; white-space: normal !important; font-weight: 800 !important; }
 @keyframes libGlow { 0%,100% { box-shadow: 0 0 0 rgba(255,215,0,0); } 50% { box-shadow: 0 0 18px rgba(255,215,0,.55); } }
 @media (prefers-reduced-motion: reduce) { div.st-key-lib_open_btn button { animation: none; } }
+.stApp .lib-hero .lib-head { font-size: 21px; margin: 0 0 4px 0; font-weight: 900; }
+/* streams = four equal tiles; tabs = two halves */
+.stApp div.st-key-lib_streams, .stApp div.st-key-lib_streams > div, .stApp div.st-key-lib_streams [data-testid="stRadio"] { width: 100% !important; }
+.stApp div.st-key-lib_streams div[role="radiogroup"] { direction: rtl; display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px !important; width: 100%; }
+.stApp div.st-key-lib_streams [role="radiogroup"] > div { width: 100%; }
+.stApp div.st-key-lib_streams [role="radiogroup"] label { width: 100%; margin: 0 !important; padding: 11px 8px !important; display: flex; justify-content: center; border-radius: 12px; background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.45); cursor: pointer; }
+.stApp div.st-key-lib_streams [role="radiogroup"] label > div { background: none !important; }
+.stApp div.st-key-lib_streams [role="radiogroup"] label div:not([data-testid="stMarkdownContainer"]):not(:has([data-testid="stMarkdownContainer"])) { display: none; }
+.stApp div.st-key-lib_streams [role="radiogroup"] label p { color: #E9F1F4 !important; font-size: 16px !important; }
+.stApp div.st-key-lib_streams [role="radiogroup"] label:has(input:checked) { background: linear-gradient(135deg,#C98F2E,#F2C177) !important; border-color: #F2C177; }
+.stApp div.st-key-lib_streams [role="radiogroup"] label:has(input:checked) p { color: #0F172A !important; }
+.stApp div.st-key-lib_body [role="tablist"] { direction: rtl; width: 100%; display: flex; gap: 0; }
+.stApp div.st-key-lib_body [role="tab"] { flex: 1 1 0; display: flex; justify-content: center; padding: 10px 2px !important; }
+.stApp div.st-key-lib_body [role="tab"] p { font-size: 17px !important; font-weight: 800 !important; white-space: nowrap; }
+.stApp div.st-key-lib_body [role="tab"][aria-selected="true"] p { color: #F2C177 !important; }
+.stApp div.st-key-lib_body summary p > span span { color: #8FD6E8 !important; font-weight: 500; white-space: nowrap; }
+.stApp div.st-key-lib_levels button[kind] { min-height: 52px !important; height: 52px !important; margin: 0 !important; }
+.stApp div.st-key-lib_levels button[kind="primary"] { background: linear-gradient(135deg,#C98F2E,#F2C177) !important; box-shadow: none !important; }
+.stApp div.st-key-lib_levels button[kind] p { font-size: 16px !important; }
+.lib-hero { direction: rtl; text-align: center; background: linear-gradient(160deg, rgba(28,51,82,.95), rgba(15,28,46,.95));
+            border: 1px solid #E8B56A; border-radius: 16px; padding: 14px 16px; margin: 6px 0 14px 0; }
+.lib-step { direction: rtl; text-align: right; color: #8FD6E8; font-weight: bold; font-size: 17px; margin: 4px 0; }
+.lib-stats { display: flex; gap: 8px; direction: rtl; margin: 4px 0 10px 0; }
+.lib-stats div { flex: 1; text-align: center; background: #14263D; border: 1px solid rgba(143,214,232,.35); border-radius: 12px;
+                 padding: 8px 4px; color: #CBD5E1; font-size: 14px; line-height: 1.5; }
+.lib-stats b { display: block; color: #FFD700; font-size: 21px; }
+.lib-term { direction: rtl; text-align: right; color: #E8B56A; font-weight: bold; font-size: 18px; margin: 14px 0 4px 0;
+            border-right: 4px solid #E8B56A; padding-right: 10px; }
+.lib-chips { direction: rtl; display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.lib-chips div { display: flex; justify-content: space-between; gap: 10px; background: #14263D; border-radius: 10px; padding: 7px 12px;
+                 color: #E9F1F4; font-size: 15px; }
+.lib-chips span { color: #8FD6E8; white-space: nowrap; }
+/* the three levels stay side by side on phones, أولى on the right */
+div.st-key-lib_levels div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; direction: rtl; gap: 8px !important; }
+div.st-key-lib_levels div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
 .lib-note { direction: rtl; text-align: right; color: #94A3B8; font-size: 14px; }
 </style>"""
 
@@ -76,14 +113,9 @@ def _preview(pages, caption):
         _img(p)
 
 
-def _order(level, stream, cat):
-    lv_txt = level["name"] + (" — " + stream["name"] if stream else "")
-    msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد شراء ملفات {lv_txt} "
-           f"({level['price']} دج). كيف أدفع وأستلم الملفات؟")
-    st.markdown("<div class='lib-card'>🛒 <b>طريقة الطلب:</b> انسخ الرسالة ثم أرسلها إلى الأستاذ في "
-                "<b>Messenger</b> أو <b>Instagram</b>" + (" أو <b>WhatsApp</b>" if WHATSAPP else "") + "، والأستاذ يرد عليك بنفسه ويرسل لك الملفات بعد الدفع.</div>",
-                unsafe_allow_html=True)
-    st.code(msg, language=None, wrap_lines=True)
+def order_buttons(msg):
+    """Messenger / WhatsApp / Instagram with the message ready (also used by activation.py)"""
+    st.markdown(CSS, unsafe_allow_html=True)
     fb = (MESSENGER.rstrip("/") + "?text=" + urllib.parse.quote(msg)) if MESSENGER else FACEBOOK
     btns = [("messenger", "Messenger", fb, "linear-gradient(135deg,#0099FF,#A033FF,#FF5280)")]
     if WHATSAPP:
@@ -92,103 +124,149 @@ def _order(level, stream, cat):
     st.markdown("<div class='lib-btns'>" + "".join(
         f"<a class='lib-btn' href='{html.escape(url, quote=True)}' target='_blank' rel='noopener' style='background:{bg}'>"
         f"{_icon(ic)}<span>{name}</span></a>" for ic, name, url, bg in btns) + "</div>", unsafe_allow_html=True)
-    st.markdown(f"<div class='lib-note'>كامل الملفات لكل المستويات: <b>{cat['prices']['all']} دج</b>.</div>",
+
+
+def _order(level, stream, cat):
+    lv_txt = level["name"] + (" — " + stream["name"] if stream else "")
+    msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد شراء ملفات {lv_txt} مع كود التطبيق "
+           f"({level['price']} دج). كيف أدفع وأستلم الملفات؟")
+    dev = st.session_state.get("act", {}).get("dev")   # the teacher needs it to make the activation code
+    if dev:
+        msg += f" رقم جهازي: {dev[:4]}-{dev[4:]}"
+    st.markdown("<div class='lib-card'>🛒 <b>طريقة الطلب:</b> انسخ الرسالة ثم أرسلها إلى الأستاذ في "
+                "<b>Messenger</b> أو <b>Instagram</b>" + (" أو <b>WhatsApp</b>" if WHATSAPP else "") + "، والأستاذ يرد عليك بنفسه ويرسل لك الملفات بعد الدفع.</div>",
                 unsafe_allow_html=True)
+    st.code(msg, language=None, wrap_lines=True)
+    order_buttons(msg)
+    st.markdown(f"<div class='lib-note'>كل المستويات + المجلات + كود التطبيق: <b>{cat['prices']['all']} دج</b>.</div>",
+                unsafe_allow_html=True)
+
+
+def _num(n, one, two, few, many):
+    """Arabic counting: 1 / 2 / 3-10 / 11+"""
+    return one if n == 1 else two if n == 2 else f"{n} {few if 3 <= n % 100 <= 10 else many}"
+
+
+def _pages(n):
+    return _num(n, "صفحة واحدة", "صفحتان", "صفحات", "صفحة")
+
+
+ICONS = (("ملخص", "📘"), ("سلسلة", "✏️"), ("بكالوريا", "🎓"), ("فروض", "📝"), ("اختبارات", "📋"), ("مذكرات", "🗂️"))
+
+
+def _ic(name):
+    return next((i for k, i in ICONS if k in name), "📄")
+
+
+def _lessons(level, stream):
+    for i, les in enumerate(stream["lessons"], 1):
+        with st.expander(f"{i}. {les['name']} · :small[:gray[{_pages(sum(f['pages'] for f in les['files']))}]]"):
+            st.markdown("<div class='lib-chips'>" + "".join(
+                f"<div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div>" for f in les["files"]) + "</div>",
+                unsafe_allow_html=True)
+            if les.get("preview") and st.toggle("👁️ معاينة مجانية", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
+                _preview(les["preview"], les["name"])
+
+
+def _packs(level, stream):
+    """furud and tests grouped by term, then the plans"""
+    groups = [(t, [(k, p) for k, p in enumerate(stream["packs"]) if t in p["name"]])
+              for t in ("الفصل الأول", "الفصل الثاني", "الفصل الثالث")]
+    seen = {k for _, g in groups for k, _ in g}
+    groups.append(("ملفات أخرى", [(k, p) for k, p in enumerate(stream["packs"]) if k not in seen]))
+    for title, items in groups:
+        if not items:
+            continue
+        st.markdown(f"<div class='lib-term'>{title}</div>", unsafe_allow_html=True)
+        for k, pk in items:
+            name, _, rest = pk["desc"].partition(" + ملف الحلول المفصلة")     # «15 فرضًا», «(PDF + Word)»
+            name = f"{name} مع الحلول" if rest else f"{pk['name']} ({pk['desc']})" if pk["desc"] else pk["name"]
+            with st.expander(f"{_ic(pk['name'])} {name}"):
+                if pk["desc"]:
+                    st.markdown(f"<div class='lib-chips'><div>{pk['name']}<span>PDF + Word</span></div></div>", unsafe_allow_html=True)
+                if st.toggle("👁️ معاينة مجانية", key=f"lib_pv_{level['id']}_{stream['id']}_{k}"):
+                    _preview(pk["preview"], pk["name"])
 
 
 def _library():
+    """level -> stream -> summary card -> two tabs (lessons / furud and tests by term) -> order (rearranged 2026-12-16)"""
     cat = catalog()
-    st.markdown("<div class='lib-head'>📚 مكتبة الأستاذ سوايسية هشام</div>"
-                "<div class='lib-sub'>ملخصات، سلاسل تمارين، فروض، اختبارات، بكالوريا تجريبية ومذكرات — حسب التوزيع الرسمي</div>",
-                unsafe_allow_html=True)
+    import shell
+    shell.hero("lib", "مكتبة الأستاذ", "ملخصات، سلاسل، فروض، اختبارات ومذكرات حسب التوزيع الرسمي")
     levels = cat["levels"]
-    cols = st.columns(len(levels))
-    for col, lv in zip(cols, levels):     # phones stack the columns: أولى first
-        kind = "primary" if st.session_state.get("lib_level") == lv["id"] else "secondary"
-        if col.button(lv["name"], key=f"lib_lv_{lv['id']}", width="stretch", type=kind):
-            st.session_state.lib_level = lv["id"]
-            st.rerun()
+    shell.step(1, "اختر المستوى")
+    with st.container(key="lib_levels"):
+        for col, lv in zip(st.columns(len(levels)), levels):
+            kind = "primary" if st.session_state.get("lib_level") == lv["id"] else "secondary"
+            if col.button(lv["name"], key=f"lib_lv_{lv['id']}", width="stretch", type=kind):
+                st.session_state.lib_level = lv["id"]
+                st.rerun()
     level = next((lv for lv in levels if lv["id"] == st.session_state.get("lib_level")), None)
     if not level:
-        st.markdown("<div class='lib-note' style='text-align:center'>اختر المستوى.</div>", unsafe_allow_html=True)
         return
     stream = level["streams"][0]
     if len(level["streams"]) > 1:
-        sid = st.radio("اختر الشعبة:", [s["id"] for s in level["streams"]], index=None, horizontal=True,
-                       format_func={s["id"]: s["name"] for s in level["streams"]}.get, key=f"lib_st_{level['id']}")
+        shell.step(2, "اختر الشعبة")
+        with st.container(key="lib_streams"):
+            sid = st.radio("اختر الشعبة:", [s["id"] for s in level["streams"]], index=None, horizontal=True, label_visibility="collapsed",
+                           format_func={s["id"]: s["name"] for s in level["streams"]}.get, key=f"lib_st_{level['id']}")
         stream = next((s for s in level["streams"] if s["id"] == sid), None)
         if not stream:
             return
-    st.markdown(f"<div class='lib-price'>سعر كل ملفات {level['name']}: <b>{level['price']} دج</b><br>"
-                "<span style='font-size:14px'>(الدروس + الفروض + الاختبارات + السلاسل + المذكرات)</span></div>",
-                unsafe_allow_html=True)
-    with st.expander("👁️ معاينة مجانية لملخص درس", expanded=False):
-        _preview(level["sample"], "نموذج من ملخصات " + level["name"])
-
-    st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>📖 الدروس حسب الترتيب الرسمي</h4>",
-                unsafe_allow_html=True)
-    for i, les in enumerate(stream["lessons"], 1):
-        with st.expander(f"{i}. {les['name']}"):
-            items = "".join(f"<li>{f['type']} <span>({f['pages']} صفحة)</span></li>" if f["pages"] > 10 else
-                            f"<li>{f['type']} <span>({f['pages']} صفحات)</span></li>" for f in les["files"])
-            st.markdown(f"<ul class='lib-files'>{items}</ul>", unsafe_allow_html=True)
-            if les.get("preview") and st.toggle("👁️ معاينة", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
-                _preview(les["preview"], les["name"])
-
-    st.markdown("<h4 style='color:#38BDF8; text-align:right; direction:rtl;'>🗂️ الفروض والاختبارات والسلاسل</h4>",
-                unsafe_allow_html=True)
-    for k, pk in enumerate(stream["packs"]):
-        with st.expander(f"📦 {pk['name']}"):
-            if pk["desc"]:
-                st.markdown(f"<div class='lib-card'>{pk['desc']}</div>", unsafe_allow_html=True)
-            if st.toggle("👁️ معاينة", key=f"lib_pv_{level['id']}_{stream['id']}_{k}"):
-                _preview(pk["preview"], pk["name"])
-
+    total = sum(f["pages"] for les in stream["lessons"] for f in les["files"])
+    st.markdown(f"<div class='lib-stats'><div><b>{len(stream['lessons'])}</b>{'دروس' if len(stream['lessons']) <= 10 else 'درسًا'}</div><div><b>{total}</b>صفحة دروس وتمارين</div>"
+                f"<div><b>{len(stream['packs'])}</b>ملفات فروض واختبارات ومذكرات</div></div>"
+                f"<div class='lib-price'>كل ملفات {level['name']}: <b>{level['price']} دج</b><br>"
+                "<span style='font-size:14px'>🎁 السعر يشمل كود تفعيل تطبيق المناقشة البيانية</span></div>", unsafe_allow_html=True)
+    with st.container(key="lib_body"):
+        t_les, t_packs = st.tabs(["📖 الدروس", "📝 الفروض والاختبارات"])
+        with t_les:
+            _lessons(level, stream)
+        with t_packs:
+            _packs(level, stream)
     _order(level, stream if len(level["streams"]) > 1 else None, cat)
 
 
 def _restore():
-    """after a reload (phone killed the page in the background) come back to the same place, from the URL"""
+    """after a reload (phone killed the page in the background) come back to the same level, from the URL"""
     if st.session_state.get("lib_restored"):
         return
     st.session_state.lib_restored = True
-    qp = st.query_params
-    if qp.get("lib") == "1":
-        st.session_state.lib_open = True
-        lv = qp.get("lv")
-        if lv and any(l["id"] == lv for l in catalog().get("levels", [])):
-            st.session_state.lib_level = lv
+    lv = st.query_params.get("lv")
+    if lv and any(l["id"] == lv for l in catalog().get("levels", [])):
+        st.session_state.lib_level = lv
 
 
 def _remember():
-    """keep the place in the URL (lib / lv)"""
+    """keep the level in the URL"""
     try:
-        if st.session_state.get("lib_open"):
-            st.query_params["lib"] = "1"
-            if st.session_state.get("lib_level"):
-                st.query_params["lv"] = st.session_state.lib_level
-        else:
-            for k in ("lib", "lv"):
-                if k in st.query_params:
-                    del st.query_params[k]
+        if st.session_state.get("lib_level"):
+            st.query_params["lv"] = st.session_state.lib_level
     except Exception:
         pass
 
 
+def available():
+    """the library section exists (not in the Google Play app: no price and no order there, payments policy)"""
+    return bool(catalog()) and not st.session_state.get("act", {}).get("play")
+
+
 def render():
-    """The library button; when open, the library replaces the rest of the page (st.stop)."""
-    if not catalog():
+    """the library section of the bar (shell.nav)"""
+    if not available():
         return
     _restore()
     _remember()
     st.markdown(CSS, unsafe_allow_html=True)
-    if not st.session_state.get("lib_open"):
-        if st.button("📚 مكتبة الأستاذ سوايسية هشام — اطلب من هنا", key="lib_open_btn", width="stretch"):
-            st.session_state.lib_open = True
-            st.rerun()
-        return
-    if st.button("⬅️ رجوع إلى المناقشة البيانية", key="lib_close_btn", width="stretch"):
-        st.session_state.lib_open = False
-        st.rerun()
     _library()
-    st.stop()
+
+
+def footer():
+    """social links at the bottom of the app"""
+    st.markdown(
+        "<div class='footer-social'><span class='footer-text'>تابعني وتواصل معي:</span><div class='social-links-group'>"
+        f"<a href='https://www.facebook.com/share/1KHcAq6bVm/' target='_blank' rel='noopener' class='social-btn fb-btn'>{_icon('facebook')}<span>Facebook</span></a>"
+        f"<a href='https://www.instagram.com/prof_hicham_math' target='_blank' rel='noopener' class='social-btn ig-btn'>{_icon('instagram')}<span>Instagram</span></a>"
+        + (f"<a href='https://wa.me/{WHATSAPP}' target='_blank' rel='noopener' class='social-btn wa-btn'>{_icon('whatsapp')}<span>WhatsApp</span></a>"
+           if WHATSAPP else "")
+        + "</div></div>", unsafe_allow_html=True)

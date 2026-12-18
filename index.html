@@ -92,8 +92,30 @@
             var BASE = frame.src.split("/~/")[0], wrapped = false;
             function hideSplash() { setTimeout(function () { splash.className = "hide"; }, Math.max(0, 700 - (Date.now() - shownAt))); }
             window.addEventListener("message", function (e) {
-                if (e.origin === BASE && e.data && e.data.type === "graphical-ready") hideSplash();
+                if (e.origin !== BASE || !e.data) return;
+                if (e.data.type === "graphical-ready") hideSplash();
+                // trial and activation (gate/index.html in the app): this page keeps the phone's number and its code
+                if (e.data.type === "graphical-id?") e.source.postMessage(Object.assign({ type: "graphical-id", play: inPlay }, act()), e.origin);
+                if (e.data.type === "graphical-save" && e.data.code) {
+                    var o = act();
+                    o.code = String(e.data.code).slice(0, 20);
+                    try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (err) {}
+                }
             });
+            var memo = null;
+            function act() {
+                var o = memo;
+                try { o = JSON.parse(localStorage.getItem("graphical.act")) || memo; } catch (err) {}
+                if (!o || !o.dev) {
+                    var A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+                    o = { dev: Array.from(crypto.getRandomValues(new Uint8Array(8)), function (b) { return A[b & 31]; }).join(""), code: "" };
+                    try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (err) {}
+                }
+                return memo = o;
+            }
+            // opened by the Google Play app: no price and no purchase link there (Play payments policy)
+            var inPlay = /^android-app:\/\/com\.souaissia\.graphical/.test(document.referrer);
+            try { if (inPlay) sessionStorage.setItem("graphical.play", "1"); else inPlay = sessionStorage.getItem("graphical.play") === "1"; } catch (err) {}
             // the wrapper page wakes a sleeping app: its own messages and button must be visible
             function openWrapped() {
                 if (wrapped || !navigator.onLine) return;

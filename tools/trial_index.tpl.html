@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>نسخة تجريبية — المناقشة البيانية</title><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;800&display=swap"><style>
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 20%,#1C3352,#0B1622);color:#E9F1F4;font:500 17px/1.9 Tajawal,Tahoma,sans-serif;display:flex;justify-content:center}
+main{max-width:430px;padding:34px 20px;text-align:center} img{width:84px;border-radius:20px} h1{color:#F2C177;font-size:25px;margin:10px 0 2px}
+button{display:block;width:100%;margin:14px 0 4px;padding:15px;border-radius:14px;border:1px solid rgba(143,214,232,.5);background:#14263D;color:#E9F1F4;font:800 19px Tajawal,Tahoma,sans-serif;cursor:pointer}
+button.g{background:linear-gradient(135deg,#F2C177,#D99A45);color:#0B1622;border:0} small{color:#9FB3C4;display:block;font-size:15px}
+.c{margin-top:24px;border:1px dashed rgba(232,181,106,.6);border-radius:14px;padding:10px 14px} .c b{color:#FFE14D;font-size:23px;letter-spacing:2px;direction:ltr;display:block;user-select:all}
+</style></head><body><main><img src="icon-192.png" alt=""><h1>نسخة تجريبية</h1>المناقشة البيانية + أدوات الدروس<br><small>الجديد في هذه المرحلة: <b>واجهة منظّمة</b>: شريط علوي بالصورة والاسم، وشريط ثابت بأربعة أقسام (دراسة دالة، الدروس، البكالوريا، المكتبة)، وخطوات مرقّمة، وكتابة المشتقة كما في القسم.</small>
+<button class="g" id="full">النسخة الكاملة</button><small>كما يراها التلميذ المشترك</small>
+<button id="free">النسخة المجانية</button><small>كما يراها التلميذ قبل الاشتراك</small>
+<div class="c">كود التفعيل لتجربة الاشتراك بنفسك:<b id="code">…</b><small>افتح النسخة المجانية ← الاشتراك ← أدخل الكود</small></div>
+<small style="margin-top:20px">أول فتح يستغرق نحو دقيقة لأن التطبيق يُحمَّل كله على الهاتف، ثم يصبح أسرع.</small></main>
+<script>
+const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", K = "graphical.trial";
+let o = {}; try { o = JSON.parse(localStorage.getItem(K) || "{}"); } catch (e) {}
+if (!o.dev) o.dev = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => A[b & 31]).join("");
+const save = code => localStorage.setItem(K, JSON.stringify({ dev: o.dev, code }));
+(async () => {                                   // same calculation as activation.make_code, with the trial secret
+  const enc = new TextEncoder(), k = await crypto.subtle.importKey("raw", enc.encode("__SECRET__"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const h = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode("graphical|" + o.dev)));
+  let v = 0n; for (let i = 0; i < 5; i++) v = (v << 8n) | BigInt(h[i]);
+  let c = ""; for (let i = 0; i < 8; i++) c += A[Number((v >> BigInt(35 - 5 * i)) & 31n)];
+  document.getElementById("code").textContent = c.slice(0, 4) + "-" + c.slice(4);
+  document.getElementById("full").onclick = () => { save(c); location.href = "app/?v=__VER__"; };
+  document.getElementById("free").onclick = () => { save(""); location.href = "app/?v=__VER__"; };
+})();
+</script></body></html>
