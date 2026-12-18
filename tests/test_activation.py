@@ -77,3 +77,15 @@ def test_google_play_version_has_no_price_and_no_library():
     at.button(key="act_sub").click().run()
     t = texts(at)
     assert "دج" not in t and "wa.me" not in t and activation.dash(DEV) in t
+
+
+def test_activate_button_goes_to_the_code_box():
+    """«لديك كود؟ فعّل التطبيق»: the device number and the code box, no offers"""
+    at = app()
+    at.button(key="act_code").click().run()
+    t = texts(at)
+    assert not at.exception and "تفعيل التطبيق" in t and activation.dash(DEV) in t and "دج" not in t
+    assert not any((b.key or "").startswith("act_of_") for b in at.button)
+    at.text_input[0].set_value(activation.dash(activation.make_code(SECRET, DEV)))
+    next(b for b in at.button if b.label == "تفعيل").click().run()
+    assert at.session_state["act"]["ok"] and is_open(at)

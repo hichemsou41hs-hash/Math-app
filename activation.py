@@ -60,6 +60,8 @@ div[class*="st-key-act_card_"] { margin-bottom: 4px; }
 .act-offer.on .dot { background: #4ADE80; border-color: #4ADE80; color: #06281A; }
 .act-offer *, .act-card, .act-step { font-family: 'Tajawal', sans-serif; }
 .act-dev { direction: rtl; display: flex; justify-content: space-between; align-items: center; }
+.stApp div.st-key-act_code button, .stApp div.st-key-act_code2 button { min-height: 44px; border-radius: 14px !important; background: rgba(52,211,153,.10) !important; border: 1px solid rgba(52,211,153,.55) !important; }
+.stApp div.st-key-act_code button p, .stApp div.st-key-act_code2 button p { color: #6EE7B7 !important; font-size: 17px !important; font-weight: 800 !important; }
 .stApp div.st-key-act_dev [data-testid="stCode"] pre { background: #0B1826 !important; border: 1px dashed #E8B56A; border-radius: 14px; }
 .stApp div.st-key-act_dev [data-testid="stCode"] code { display: block; direction: ltr; text-align: center; font-size: 25px !important; font-weight: 700; letter-spacing: 4px; color: #FFD27A !important; }
 .stApp div.st-key-act_box { background: rgba(17,35,54,.78); border: 1px solid rgba(143,214,232,.3); border-radius: 18px; padding: 14px 16px 16px; margin-top: 8px; }
@@ -147,17 +149,22 @@ def _offers():
 
 
 def _page():
-    """The offers, how to order, and the box for the code."""
+    """The offers, how to order, and the box for the code; «تفعيل التطبيق» = the device number and the code box only."""
     import library
     a = _state()
+    only = a["play"] or st.session_state.get("act_open") == "code"
     st.markdown(library.PAGE_CSS, unsafe_allow_html=True)
     if st.button("➡️ رجوع إلى التطبيق", key="act_close", width="stretch"):
         st.session_state.act_open = False
         st.rerun()
-    st.markdown("<div class='act-card'><h3>⭐ الاشتراك في التطبيق</h3>دفعة واحدة، وكود يفتح كل المميزات على هذا الجهاز:" + WHAT + "</div>",
-                unsafe_allow_html=True)
+    if only:
+        st.markdown("<div class='act-card'><h3>🔑 تفعيل التطبيق</h3>الكود خاص بهذا الجهاز: يرسله لك الأستاذ بعد أن ترسل له رقم جهازك الظاهر هنا.</div>",
+                    unsafe_allow_html=True)
+    else:
+        st.markdown("<div class='act-card'><h3>⭐ الاشتراك في التطبيق</h3>دفعة واحدة، وكود يفتح كل المميزات على هذا الجهاز:" + WHAT + "</div>",
+                    unsafe_allow_html=True)
     msg = None
-    if not a["play"]:      # Google Play: no price and no purchase link outside its own payment system
+    if not only:      # Google Play: no price and no purchase link outside its own payment system
         offers = _offers()
         st.markdown("<div class='act-step'>① اختر العرض:</div>", unsafe_allow_html=True)
         for oid, title, inside, price in offers:
@@ -175,17 +182,17 @@ def _page():
         if pick:
             msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد الاشتراك في عرض «{pick[1]}» ({pick[3]} دج). "
                    f"رقم جهازي: {dash(a['dev'])}")
-    st.markdown(f"<div class='act-step'>{'' if a['play'] else '② '}رقم جهازك:</div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='act-step'>{'① ' if only else '② '}رقم جهازك:</div>", unsafe_allow_html=True)
     with st.container(key="act_dev"):
         st.code(dash(a["dev"]) or "…", language=None)
-    if not a["play"]:
+    if not only:
         st.markdown("<div class='act-step'>③ أرسل الطلب إلى الأستاذ:</div>", unsafe_allow_html=True)
         if msg:
             library.order_buttons(msg)
         else:
             st.info("اختر عرضًا أولًا، ثم تظهر هنا أزرار الإرسال والرسالة جاهزة.")
     with st.container(key="act_box"), st.form("act_form", border=False):
-        typed = st.text_input("🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
+        typed = st.text_input("② أدخل كود التفعيل:" if only else "🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
         go = st.form_submit_button("تفعيل", type="primary", width="stretch")
     if go:
         if _valid(a["dev"], typed):
@@ -208,7 +215,10 @@ def render():
         _page()
         st.stop()
     if st.button("🔑 تفعيل التطبيق" if _state()["play"] else "⭐ الاشتراك", key="act_sub", width="stretch"):
-        st.session_state.act_open, st.session_state.lib_open = True, False
+        st.session_state.act_open, st.session_state.lib_open = "code" if _state()["play"] else "sub", False
+        st.rerun()
+    if not _state()["play"] and st.button("🔑 لديك كود؟ فعّل التطبيق", key="act_code", width="stretch"):
+        st.session_state.act_open, st.session_state.lib_open = "code", False
         st.rerun()
 
 
@@ -216,5 +226,8 @@ def card(title="الدراسة الكاملة لهذه الدالة", free="ال
     """Under the free part: what the code opens."""
     st.markdown(f"<div class='act-card'><h3>🔒 {title}</h3>{free}. بالاشتراك يفتح لك:" + WHAT + "</div>", unsafe_allow_html=True)
     if st.button("🔑 تفعيل التطبيق" if _state()["play"] else "⭐ اشترك الآن", key="act_sub2", width="stretch"):
-        st.session_state.act_open = True
+        st.session_state.act_open = "code" if _state()["play"] else "sub"
+        st.rerun()
+    if not _state()["play"] and st.button("🔑 لديك كود؟ فعّل التطبيق", key="act_code2", width="stretch"):
+        st.session_state.act_open = "code"
         st.rerun()
