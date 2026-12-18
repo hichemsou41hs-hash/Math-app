@@ -240,6 +240,8 @@ class Paper:
         """pieces that one font can write"""
         out = []
         for ch in s:
+            if font.startswith("Taj") and ord(ch) not in _cmap_of(font):          # Tajawal has no isolated forms: its base letter is that form
+                ch = _base(ch)
             f = font if ch in " " or ord(ch) in _cmap_of(font) else "AmiriB" if font.startswith("Taj") and ord(ch) in _cmap_of("AmiriB") else "DejaVu"
             if out and out[-1][0] == f:
                 out[-1][1] += ch
@@ -636,6 +638,14 @@ class Shaped(str):
 def _ttf(font):
     from fontTools.ttLib import TTFont
     return TTFont(os.path.join(_DIR, FONTS[font]), lazy=True)
+
+
+@lru_cache(maxsize=512)
+def _base(ch):
+    """isolated presentation form -> the plain letter"""
+    import unicodedata
+    d = unicodedata.decomposition(ch).split()
+    return chr(int(d[1], 16)) if len(d) == 2 and d[0] == "<isolated>" else ch
 
 
 @lru_cache(maxsize=8)
