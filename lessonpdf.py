@@ -363,7 +363,10 @@ class Paper:
                 return False
             pre, post = m[1].strip(), m[4].strip()
             m = re.fullmatch(r"\\begin\{(cases)\}(.*)\\end\{cases\}", r"\begin{cases}" + m[3] + r"\end{cases}", re.S)
-        R = [[_airy(_depth0_dfrac(v.strip())) for v in r.split("&")] for r in re.split(r"\\\\(?:\[[^\]]*\])?", m[2]) if r.strip()]
+        body = m[2]
+        if m[1] == "gathered":          # a row cut for the phone (aligned inside the gathered) is one line on the sheet
+            body = re.sub(r"\\begin\{aligned\}(.*?)\\end\{aligned\}", lambda q: re.sub(r"\\\\(?:\[[^\]]*\])?|&|\\quad", " ", q[1]), body, flags=re.S)
+        R = [[_airy(_depth0_dfrac(v.strip())) for v in r.split("&")] for r in re.split(r"\\\\(?:\[[^\]]*\])?", body) if r.strip()]
         S = [[self.math_size(v, size) for v in r] for r in R]
         if m[1] == "gathered":          # side by side when the sheet is wide enough
             one = r"\quad ;\quad ".join(v for r in R for v in r)

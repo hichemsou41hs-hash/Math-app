@@ -42,4 +42,4 @@ def test_library_browse():
         assert not at.get("download_button")      # previews only, never a download
     at.radio(key="nav").set_value("study").run()
     assert not at.exception, at.exception
-    assert not any(b.key.startswith("lib_lv_") for b in at.button)
+    assert not any((b.key or "").startswith("lib_lv_") for b in at.button)

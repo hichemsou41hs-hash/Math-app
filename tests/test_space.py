@@ -25,8 +25,19 @@ import test_cplx as TC  # noqa: E402
 
 mp.mp.dps = 30
 TOL = 1e-9
-TC.TK = re.compile(r"\\[a-zA-Z]+|\\[{}|;,]|\d+(?:\{,\}\d+)?|[A-Za-z]'?|[-+*/^(){}|\[\]=_';]")
-TC.SKIP = re.compile(r"\\(neq|approx|in\b|mathbb|begin|bigg|Big|perp|parallel)|[<>]")
+# the reader of test_cplx with «;» between coordinates; set only while a space solution is read
+# (a module-level change would also change test_cplx in the same pytest run)
+TK = re.compile(r"\\[a-zA-Z]+|\\[{}|;,]|\d+(?:\{,\}\d+)?|[A-Za-z]'?|[-+*/^(){}|\[\]=_';]")
+SKIP = re.compile(r"\\(neq|approx|in\b|mathbb|begin|bigg|Big|perp|parallel)|[<>]")
+
+
+def _equalities(d, env):
+    old = TC.TK, TC.SKIP
+    TC.TK, TC.SKIP = TK, SKIP
+    try:
+        return TC.equalities(d, env)
+    finally:
+        TC.TK, TC.SKIP = old
 
 
 SUBST = re.compile(r"^[-+\d(){}^ ]*$")
@@ -53,11 +64,11 @@ def equalities(d):
         ok = any(k in ("ok", "text") and re.search("مستحيل|تناقض|غير محققة", c) for k, c in its)
         its = [(k, re.sub(r"\\quad\((\d|i|j)\)", "", c) if isinstance(c, str) else c) for k, c in its]
         try:
-            TC.equalities({"full": [(t, its)], "free": []}, {})
+            _equalities({"full": [(t, its)], "free": []}, {})
         except AssertionError:
             if not ok:
                 raise
-    TC.equalities({"full": [], "free": d["free"]}, {})
+    _equalities({"full": [], "free": d["free"]}, {})
 
 
 # ------------------------------------------------------------------ floats

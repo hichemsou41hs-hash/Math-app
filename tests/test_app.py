@@ -49,12 +49,12 @@ def test_answer_order_and_ln_m_discussion():
     at.run()
     assert not at.exception and not at.error
     labels = [e.label for e in at.expander]
-    study = next(i for i, l in enumerate(labels) if "دراسة الدالة الشاملة" in l)
-    bac = next(i for i, l in enumerate(labels) if "أسئلة البكالوريا" in l)
+    study = next(i for i, l in enumerate(labels) if "الدراسة الكاملة للدالة" in l)
+    bac = next(i for i, l in enumerate(labels) if "أسئلة مكمّلة" in l)
     assert study < bac
     md = " ".join(m.value for m in at.markdown)
     assert r"\infty ; 0]" not in md and "]0 ; 1]" in md
     texts = [m.value for m in at.markdown]
-    disc = next(i for i, t in enumerate(texts) if "📌 المناقشة البيانية" in t)
+    disc = next(i for i, t in enumerate(texts) if "<em>3</em>المناقشة البيانية" in t)
     limits = next(i for i, t in enumerate(texts) if "حساب النهايات" in t)
     assert limits < disc
