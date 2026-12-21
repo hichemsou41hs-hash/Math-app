@@ -62,7 +62,7 @@ def test_every_page_in_latex_and_word():
 def test_omml_of_the_usual_formulas():
     for t in [r"\frac{1}{2}", r"\sqrt{x^2+1}", r"\lim_{\substack{x \to 2 \\ x < 2}} f(x)", r"\int_{0}^{1} e^{x}\,dx", r"\overrightarrow{AB}\cdot\vec{n}=0",
               r"\begin{cases} x+y=2 \\ x-y=0 \end{cases}", r"\left|z\right|=\sqrt{2}", r"\binom{5}{2}", r"\overline{z}", r"x\in\mathbb{R}", r"u_{n+1}=\dfrac{2u_n}{u_n+1}",
-              r"\begin{aligned} a &= b \\[5pt] &= c \end{aligned}", r"\text{PGCD}(a;b)=1", r"\sum_{k=0}^{n} q^k"]:
+              r"\begin{aligned} a &= b \\[5pt] &= c \end{aligned}", r"\text{PGCD}(a;b)=1", r"\sum_{k=0}^{n} q^k", r"f(x) = m \quad \Longleftrightarrow \quad y = m"]:
         LO.UNKNOWN.clear()
         x = LO.omml(t, True)
         assert x.startswith("<m:oMathPara") and LO.UNKNOWN == [], (t, LO.UNKNOWN)
