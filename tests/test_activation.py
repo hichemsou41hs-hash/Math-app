@@ -86,7 +86,10 @@ def test_google_play_library_shows_files_without_price():
     at.button(key="lib_lv_1as").click().run()          # one stream: the lessons show at once
     t = texts(at)
     assert not at.exception, at.exception
-    assert "دج" not in t and "wa.me" not in t and "m.me" not in t and "طريقة الطلب" not in t and "صفحة" in t
+    for bad in ("دج", "wa.me", "m.me", "طريقة الطلب"):
+        i = t.find(bad)
+        assert i < 0, (bad, t[max(0, i - 400):i + 60])
+    assert "صفحة" in t
 
 
 def test_activate_button_goes_to_the_code_box():

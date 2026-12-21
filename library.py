@@ -273,5 +273,5 @@ def footer():
         f"<a href='https://www.facebook.com/share/1KHcAq6bVm/' target='_blank' rel='noopener' class='social-btn fb-btn'>{_icon('facebook')}<span>Facebook</span></a>"
         f"<a href='https://www.instagram.com/prof_hicham_math' target='_blank' rel='noopener' class='social-btn ig-btn'>{_icon('instagram')}<span>Instagram</span></a>"
         + (f"<a href='https://wa.me/{WHATSAPP}' target='_blank' rel='noopener' class='social-btn wa-btn'>{_icon('whatsapp')}<span>WhatsApp</span></a>"
-           if WHATSAPP else "")
+           if WHATSAPP and not _play() else "")         # Google Play: no direct line to order outside Play
         + "</div></div>", unsafe_allow_html=True)
