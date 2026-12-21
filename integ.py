@@ -9,6 +9,7 @@ import streamlit.components.v1 as components
 import icons
 import integ_engine as G
 import integ_text as T
+import lessonexport
 import lessonpdf
 import lessonui as ui
 from integ_prim import Bad, parse
@@ -111,16 +112,16 @@ TITLE = {"prim": "الدوال الأصلية", "int": "الحساب التكا�
 
 
 @st.cache_data(show_spinner=False, max_entries=40)
-def _pdf(mode, args):
-    b = ui.run(lessonpdf.make, (TITLE[mode], solve(mode, args)["stmt"]), 40)
+def _pdf(mode, args, fmt="pdf"):
+    b = ui.run(lessonexport.make, (fmt, TITLE[mode], solve(mode, args)["stmt"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(mode, args):
+def pdf(mode, args, fmt="pdf"):
     try:
-        return _pdf(mode, args)
+        return _pdf(mode, args, fmt)
     except Exception:
         return None
 
@@ -220,7 +221,7 @@ def page():
         return
     ui.sections(d["full"], k + 1, "s")
     if d.get("stmt"):
-        ui.pdf_button(("integ", mode, args), lambda: pdf(mode, args), "tamrin_takamul.pdf")
+        ui.pdf_button(("integ", mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_takamul.pdf")
 
 
 def _int(v):

@@ -8,6 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import icons
+import lessonexport
 import lessonpdf
 import lessonui as ui
 import suites_engine as S
@@ -166,16 +167,16 @@ def solve(mode, args):
 
 
 @st.cache_data(show_spinner=False, max_entries=40)
-def _pdf(mode, args):
-    b = ui.run(lessonpdf.make, ("المتتاليات العددية", solve(mode, args)["stmt"]), 40)
+def _pdf(mode, args, fmt="pdf"):
+    b = ui.run(lessonexport.make, (fmt, "المتتاليات العددية", solve(mode, args)["stmt"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(mode, args):
+def pdf(mode, args, fmt="pdf"):
     try:
-        return _pdf(mode, args)
+        return _pdf(mode, args, fmt)
     except Exception:
         return None
 
@@ -340,4 +341,4 @@ def page():
         return
     ui.sections(d["full"], len(d["free"]) + 2, "s")
     if d.get("stmt"):
-        ui.pdf_button(("suites", mode, args), lambda: pdf(mode, args), "tamrin_mutataliyat.pdf")
+        ui.pdf_button(("suites", mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_mutataliyat.pdf")

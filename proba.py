@@ -5,6 +5,7 @@ import re
 import streamlit as st
 
 import icons
+import lessonexport
 import lessonpdf
 import lessonui as ui
 import proba_engine as G
@@ -204,17 +205,17 @@ def solve(mode, args):
 
 
 @st.cache_data(show_spinner=False, max_entries=60)
-def _pdf(mode, args):
+def _pdf(mode, args, fmt="pdf"):
     d = solve(mode, args)
-    b = ui.run(lessonpdf.make, ("الاحتمالات", d["stmt"], d["full"]), 40)
+    b = ui.run(lessonexport.make, (fmt, "الاحتمالات", d["stmt"], d["full"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(mode, args):
+def pdf(mode, args, fmt="pdf"):
     try:
-        return _pdf(mode, args)
+        return _pdf(mode, args, fmt)
     except Exception:
         return None
 
@@ -582,4 +583,4 @@ def page():
         return
     ui.sections(d["full"], len(d["free"]) + 1, "s")
     if d["stmt"]:
-        ui.pdf_button((mode, args), lambda: pdf(mode, args), "tamrin_ihtimalat.pdf")
+        ui.pdf_button((mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_ihtimalat.pdf")
