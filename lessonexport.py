@@ -500,7 +500,10 @@ def study(fmt, title, head_tex, blocks, name="monaqasha"):
     import re as _re
 
     def paper(s):          # the screen colours (light tints for a dark page) are dropped: black on white paper
-        return _re.sub(r"\\(?:color|textcolor)\{#[0-9A-Fa-f]{3,6}\}", "", s) if isinstance(s, str) else s
+        if not isinstance(s, str):
+            return s
+        s = _re.sub(r"\\(?:color|textcolor)\{#[0-9A-Fa-f]{3,6}\}", "", s)
+        return _re.sub("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]\\s?", "", s)    # screen icons (📐 ✅ …): Amiri has no such glyph
     blocks = [(g, paper(t), [(k, paper(c) if isinstance(c, str) else c) for k, c in its]) for g, t, its in blocks]
     head_tex = paper(head_tex)
     if fmt == "docx":
@@ -521,8 +524,9 @@ def study(fmt, title, head_tex, blocks, name="monaqasha"):
     T.append(r"\Banner{%s}{}" % _tex_text(title) + "\n")
     T.append("\\[" + _tex_math(head_tex) + "\\]\n")
     for g, t, its in blocks:
-        if its and its[0][0] == "png":
-            T.append("\\Needspace{%d\\baselineskip}\n" % (_png_lines(its[0][1]) + 3))
+        first = next(((i, c) for i, (k, c) in enumerate(its[:2]) if k == "png"), None)   # heading + its picture on one page
+        if first:
+            T.append("\\Needspace{%d\\baselineskip}\n" % (_png_lines(first[1]) + 3 + 2 * first[0]))
         T.append(r"\Head{%s}{%s}" % (g, _tex_text(t)) + "\n")
         T.append(_tex_items(its, imgs=imgs))
     T.append("\\end{document}\n")
