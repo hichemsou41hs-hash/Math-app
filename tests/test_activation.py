@@ -81,7 +81,7 @@ def test_google_play_version_has_no_price():
 def test_google_play_library_shows_files_without_price():
     """teacher 2026-12-21: the library exists in the phone app too, as a catalogue with free previews; no price, no order (Play payments policy)"""
     at = app(play=True)
-    assert "lib" in at.radio(key="nav").options
+    assert "المكتبة" in at.radio(key="nav").options       # options = the shown names
     at.radio(key="nav").set_value("lib").run()
     at.button(key="lib_lv_1as").click().run()          # one stream: the lessons show at once
     t = texts(at)
