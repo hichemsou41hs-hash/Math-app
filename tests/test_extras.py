@@ -61,3 +61,24 @@ def test_abs_curves_window_not_flattened_by_exponentials():
     y = fn(np.linspace(-12, 12, 2400))
     q = float(np.percentile(np.abs(y[np.isfinite(y)]), 60))
     assert min(max(4.0, 1.6 * q), 30.0) <= 30.0
+
+
+def test_tangent_typed_x0_and_drawing():
+    """x0 typed as e, √e, ln 2 (teacher 2026-12-21); (T) drawn with (C_f) and the asymptotes"""
+    xx = sp.Symbol("x", real=True)
+    f = sp.log(xx) / xx
+    it = extras.tangent(f, xx, extras.parse_x0("sqrt(e)"))
+    assert any(r"y = \frac{1}{2 e} x" in str(c) for _, c in it)
+    assert "x_0=\\sqrt{e}" in it[0][1]
+    for bad in ("x", "ln(-1)", "1/0"):
+        try:
+            extras.parse_x0(bad)
+            assert False, bad
+        except ValueError:
+            pass
+    tan = next(c["tangent"] for k, c in it if k == "data")
+    png = extras.tangent_png(f, xx, tan, [{"type": "v", "val": 0.0}, {"type": "h", "val": 0.0}])
+    assert png[:4] == b"\x89PNG"
+    g = (xx ** 2 + 1) / xx
+    png = extras.tangent_png(g, xx, (1.0, 0.0, 2.0), [{"type": "v", "val": 0.0}, {"type": "oblique", "a": 1.0, "b": 0.0}])
+    assert png[:4] == b"\x89PNG"

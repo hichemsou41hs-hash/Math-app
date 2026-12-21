@@ -167,3 +167,33 @@ def test_known():
 def test_unsafe(bad):
     with pytest.raises(S.Bad):
         S.parse(bad, ("x", "n"))
+
+
+def test_heredity_from_un():
+    """induction «from u_n to u_{n+1}» (teacher 2026-12-21): every line of the chain is true for the computed terms"""
+    import suites_chain as C
+    seen = 0
+    for f, u0, lim in BAC + [("sqrt(2x+3)", "0", 3), ("3-4/(x+2)", "0", 2), ("exp(x-1)", "0", 1), ("(4x-1)/(x+2)", "3", 1)]:
+        g = S.parse(f, ("x", "n"))
+        if g.has(S.n):
+            continue
+        r = S.analyse_rec(g, S.parse(u0, ()), how="u")
+        st = r.get("study")
+        if not st or C.ops(g) is None:
+            continue
+        ts = [float(t) for t in r["terms"][:12]]
+        lo, hi = st["lo"], st["hi"]
+        mono = [] if st["kind"] != "inc" else [[S.U, S.W] if st["s"] > 0 else [S.W, S.U]]
+        for sides in [[lo, S.U, hi]] + mono:
+            if any(v in (float("inf"), -float("inf")) for v in sides if not isinstance(v, sp.Symbol)):
+                sides = [v for v in sides if isinstance(v, sp.Symbol) or abs(v) != float("inf")]
+            tr = []
+            if C.heredity(g, [sp.nsimplify(v) if not isinstance(v, sp.Symbol) else v for v in sides], (lo, hi), {}, trace=tr) is None and not tr:
+                continue
+            seen += 1
+            for k in range(st["p"], len(ts) - 2):
+                for line in tr:
+                    vals = [float(sp.N(e.subs({S.U: ts[k], S.W: ts[k + 1]}))) for e in line]
+                    assert all(a <= b + 1e-9 for a, b in zip(vals, vals[1:])), (f, line, vals)
+        assert "حل المعادلة $f(x)=x$" in text(r) or not r["fixes"]
+    assert seen >= 6

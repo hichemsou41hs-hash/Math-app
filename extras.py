@@ -50,9 +50,13 @@ def _fmt(v, nd=2):
 
 def _lat(e):
     try:
-        return LATEX(sp.nsimplify(e, rational=False) if e.is_Float else e)
+        s = LATEX(sp.nsimplify(e, rational=False) if e.is_Float else e)
     except Exception:
-        return LATEX(e)
+        s = LATEX(e)
+    import re
+    s = re.sub(r"\\ln\{\\left\((\d+) \\right\)\}", r"\\ln \1", s)                  # \ln 2
+    s = re.sub(r"e\^\{-1\}(?![0-9])", r"\\frac{1}{e}", s)
+    return s.replace(r"e^{\frac{1}{2}}", r"\sqrt{e}").replace(r"e^{- \frac{1}{2}}", r"\frac{1}{\sqrt{e}}")   # √e as in class
 
 
 def _exact(e, timeout_ops=60):
@@ -221,20 +225,66 @@ def ivt(f, x, fn, dfn, approx_roots):
     return items
 
 
+def parse_x0(text):
+    """the pupil's x0 (2, -1/2, e, √e, ln 2, π/4…) -> its text, checked: a real number (ValueError with the message)"""
+    import suites_engine as E
+    try:
+        v = E.parse(text, ())
+    except E.Bad as e:
+        raise ValueError(str(e))
+    if v.free_symbols or not v.is_real or v.has(sp.zoo, sp.oo, sp.nan):
+        raise ValueError("اكتب عددًا حقيقيًا: مثل 2 أو 1/2 أو e أو √e أو ln 2.")
+    return sp.srepr(v)
+
+
+def x0_value(x0):
+    """x0 as given to the study: None, a number, or the srepr text made by parse_x0"""
+    if isinstance(x0, str):
+        return sp.sympify(x0)
+    return x0
+
+
+def _line_tex(line, x):
+    """y = a x + b written as in class: (e^{3/2} - 1) x - e^{3/2}/2, not x(-1 + e^{3/2})"""
+    a, b = sp.expand(line).coeff(x, 1), sp.expand(line).coeff(x, 0)
+    if a.is_Add:
+        ax = r"\left(" + _lat_rev(a) + r"\right) x"
+    elif a == 0:
+        return _lat(b)
+    else:
+        ax = {1: "x", -1: "-x"}.get(a, _lat(a) + " x") if a.is_number else _lat(a * x)
+    if b == 0:
+        return ax
+    bt = _lat_rev(b) if b.is_Add else _lat(b)
+    return ax + (" - " + bt[1:].lstrip() if bt.startswith("-") else " + " + bt)
+
+
+def _lat_rev(e):
+    s = _lat(e)
+    try:
+        r = LATEX(e, order="rev-lex")
+        import re
+        r = re.sub(r"\\ln\{\\left\((\d+) \\right\)\}", r"\\ln \1", r).replace(r"e^{\frac{1}{2}}", r"\sqrt{e}")
+        return r
+    except Exception:
+        return s
+
+
 def tangent(f, x, x0):
-    x0 = sp.nsimplify(x0)
+    x0 = x0_value(x0)
+    x0 = x0 if isinstance(x0, sp.Basic) and x0.is_number else sp.nsimplify(x0)
     try:
         y0 = sp.simplify(f.subs(x, x0))
         d = sp.diff(f, x)
         s0 = sp.simplify(d.subs(x, x0))
         if not (y0.is_real and s0.is_real) or y0.has(sp.zoo, sp.oo, sp.nan) or s0.has(sp.zoo, sp.oo, sp.nan):
             return [("text", "الدالة $f$ غير قابلة للاشتقاق عند $x_0=%s$ (أو غير معرّفة)." % _lat(x0))]
-        line = sp.expand(s0 * (x - x0) + y0)
+        line = sp.collect(sp.expand(s0 * (x - x0) + y0), x)
         return [
             ("text", "معادلة المماس $(T)$ للمنحنى $(C_f)$ عند النقطة ذات الفاصلة $x_0=%s$ :" % _lat(x0)),
             ("math", r"(T):\ y = f'(x_0)(x-x_0) + f(x_0)"),
             ("math", r"f(%s) = %s \quad ; \quad f'(%s) = %s" % (_lat(x0), _lat(y0), _lat(x0), _lat(s0))),
-            ("result", r"(T):\ y = %s" % _lat(line)),
+            ("result", r"(T):\ y = %s" % _line_tex(line, x)),
             ("data", {"tangent": (float(x0), float(s0), float(y0))}),
         ]
     except Exception:
@@ -276,6 +326,7 @@ def complete_study(f, x, x0=None, vertical_asymptotes=()):
     ax_items, approx = axes_intersections(f, x, fn)
     sections.append(("تقاطع المنحنى $(C_f)$ مع حاملي محوري الإحداثيات", ax_items))
     sections.append(("مبرهنة القيم المتوسطة: حصر حلول المعادلة $f(x)=0$", ivt(f, x, fn, dfn, approx)))
+    x0 = x0_value(x0)
     if x0 is None:
         x0 = next((c for c in (0, 1, -1, 2, 3) if np.isfinite(fn(float(c))) and np.isfinite(dfn(float(c)))), 1)
     sections.append(("معادلة المماس $(T)$", tangent(f, x, x0)))
@@ -322,6 +373,62 @@ def abs_curves_png(f, x, x_bound=6.0, y_lim=None, dark=True, which="both"):
         ax.legend(loc="upper left", fontsize=12, facecolor=bg, edgecolor=grid, labelcolor=fg)
         ax.tick_params(colors=fg, labelsize=11)
         ax.set_title("y = " + title, color=col, fontsize=17)
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=150, facecolor=bg)
+    return buf.getvalue()
+
+
+def tangent_png(f, x, tan, asymptotes=(), x_bound=8.0, y_lim=None, dark=True):
+    """(C_f), its asymptotes (dashed) and the tangent (T) at x0 with the point of tangency (teacher 2026-12-21). tan = (x0, slope, y0)."""
+    from matplotlib.figure import Figure
+    x0, s0, y0 = tan
+    fn = _num(f, x)
+    xb = max(float(x_bound), abs(x0) + 3.0)
+    xs = np.linspace(-xb, xb, 3000)
+    with np.errstate(all="ignore"):
+        y = fn(xs)
+    vas = [a["val"] for a in asymptotes if a.get("type") == "v" and a.get("val") is not None]
+    for v in vas:                                         # no line across a vertical asymptote
+        y = np.where(np.abs(xs - v) < 2 * xb / 3000, np.nan, y)
+    if y_lim is None:
+        fin = y[np.isfinite(y) & (np.abs(y) < 1e3)]
+        lo, hi = (float(np.percentile(fin, 5)), float(np.percentile(fin, 95))) if fin.size else (-5.0, 5.0)
+        lo, hi = min(lo, y0 - 2, -1.0), max(hi, y0 + 2, 1.0)
+        pad = 0.15 * (hi - lo)
+        y_lim = (lo - pad, hi + pad)
+    bg, fg, grid = ("#0F172A", "#E2E8F0", "#334155") if dark else ("white", "#1F3A5F", "#CBD5E1")
+    fig = Figure(figsize=(7.5, 5.6))
+    fig.patch.set_facecolor(bg)
+    ax = fig.subplots()
+    ax.set_facecolor(bg)
+    ax.axhline(0, color=fg, lw=0.8)
+    ax.axvline(0, color=fg, lw=0.8)
+    ax.grid(color=grid, lw=0.5)
+    big = (y_lim[1] - y_lim[0]) * 4
+    ax.plot(xs, np.where(np.abs(y) < big, y, np.nan), color="#60A5FA", lw=2.4, label="$(C_f)$")
+    def g(v):
+        return f"{float(v):.3g}"
+    for a in asymptotes:          # each asymptote with its equation in the legend (no English word on the figure)
+        lab = (f"$x={g(a['val'])}$" if a.get("type") == "v" and a.get("val") is not None else
+               f"$y={g(a['val'])}$" if a.get("type") == "h" and a.get("val") is not None else
+               f"$y={g(a['a'])}x{'+' if float(a['b']) >= 0 else '-'}{g(abs(float(a['b'])))}$" if a.get("type") == "oblique" else None)
+        if a.get("type") == "v" and a.get("val") is not None:
+            ax.axvline(a["val"], color="#F59E0B", lw=1.4, ls="--", label=lab)
+        elif a.get("type") == "h" and a.get("val") is not None:
+            ax.axhline(a["val"], color="#F59E0B", lw=1.4, ls="--", label=lab)
+        elif a.get("type") == "oblique":
+            ax.plot(xs, a["a"] * xs + a["b"], color="#F59E0B", lw=1.4, ls="--", label=lab)
+    ax.plot(xs, s0 * (xs - x0) + y0, color="#F43F5E", lw=2.0, label="$(T)$")
+    ax.plot([x0], [y0], "o", color="#FDE047", ms=9, zorder=5)
+    ax.annotate("A", (x0, y0), textcoords="offset points", xytext=(8, 8), color="#FDE047", fontsize=15, fontweight="bold")
+    span = max(4.0, 0.45 * xb)
+    ax.set_xlim(max(-xb, x0 - span * 1.6), min(xb, x0 + span * 1.6))
+    ax.set_ylim(*y_lim)
+    for s in ax.spines.values():
+        s.set_color(grid)
+    ax.tick_params(colors=fg, labelsize=11)
+    ax.legend(loc="upper left", fontsize=12, facecolor=bg, edgecolor=grid, labelcolor=fg)
     fig.tight_layout()
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, facecolor=bg)

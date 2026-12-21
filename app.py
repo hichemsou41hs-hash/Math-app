@@ -3351,6 +3351,40 @@ else:
     extras_box = st.container()
     disc_box = st.container()
 
+    def _disc_tpl():
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "disc_live.html"), encoding="utf-8") as f_d:
+            return f_d.read()
+
+    def disc_live_data():
+        """data of disc_live.html, or None when y = g(x, m) is not affine in m (then the server draws each frame)"""
+        try:
+            xs = np.asarray(cache['x_vals_plot'], dtype=float)
+            ys = np.asarray(cache['y_vals_plot'], dtype=float)
+            k = max(1, len(xs) // 900)
+            xs, ys = xs[::k], ys[::k]
+            with np.errstate(all='ignore'):
+                g = [np.broadcast_to(np.asarray(cache['g_func'](xs, mv), dtype=float), xs.shape) for mv in (0.0, 1.0, 2.5)]
+            p, q = g[0], g[1] - g[0]
+            ok = np.isfinite(g[2]) & np.isfinite(p) & np.isfinite(q)
+            if not ok.any() or np.nanmax(np.abs(g[2] - (p + 2.5 * q))[ok]) > 1e-6:
+                return None
+            y0b, y1b = float(cache.get('plot_y_min', -8.0)), float(cache.get('plot_y_max', 8.0))
+            if current_g.strip() == 'm':                      # room for the horizontal line when it is not too far
+                lo, hi = min(y0b, float(m_min_val) - 1.0), max(y1b, float(m_max_val) + 1.0)
+                if hi - lo <= 2.2 * (y1b - y0b):
+                    y0b, y1b = lo, hi
+            cl = lambda a: [None if not np.isfinite(v) or abs(v) > 1e6 else round(float(v), 5) for v in a]
+            fin = lambda v: None if v is None or not np.isfinite(v) else float(v)
+            return {"xs": [round(float(v), 5) for v in xs], "ys": cl(ys), "p": cl(p), "q": cl(q),
+                    "xlim": [-float(cache.get('plot_x_bound', 12.0)), float(cache.get('plot_x_bound', 12.0))], "ylim": [y0b, y1b],
+                    "asym": [{k_a: (fin(v_a) if k_a != 'type' and k_a != 'label' else v_a) for k_a, v_a in a.items()} for a in cache['unique_asymptotes']
+                             if a['type'] in ('v', 'h', 'oblique')],
+                    "g": current_g.strip(), "mmin": float(m_min_val), "mmax": float(m_max_val), "m0": float(m_min_val),
+                    "crit": [float(c) for c in (m_critical_num or []) if np.isfinite(c)],
+                    "table": [[m_l, None, sol_text_html(s_t), get_sol_color_html(s_t), fin(L_t), fin(H_t)] for m_l, s_t, L_t, H_t in cache['final_table']]}
+        except Exception:
+            return None
+
     def draw_plot(m_val, mode='dark', curve_only=False):   # curve_only = the free graph: no line y = g(m), no asymptotes
         fig, ax = new_fig(figsize=(9.5, 6.0))
         x_lim_b = cache.get('plot_x_bound', 12.0)
@@ -3491,7 +3525,11 @@ else:
             st.info(fr"🔹 العبارة ${g_latex_disp}$ معرّفة من أجل $m \in {cache['m_dom_latex']}$ ، فالمناقشة على هذا المجال فقط.")
 
 
-        if not is_param_mode:
+        live_d = None if is_param_mode else disc_live_data()
+        if live_d:                                   # teacher 2026-12-21: the line follows the slider at once (drawn in the browser)
+            components.html(_disc_tpl().replace("__DATA__", json.dumps(live_d, allow_nan=False)), height=int(470 + 52 * len(live_d["table"])))
+            m_val_manual = m_min_val
+        elif not is_param_mode:
             col1, col2 = st.columns(2)
             with col1:
                 if st.button("تشغيل المناقشة آلياً ▶", disabled=st.session_state.auto_play):
@@ -3787,7 +3825,7 @@ else:
             m_val = next_m
         st.session_state.auto_play = False
         st.rerun()
-    else:
+    elif not live_d:
         m_val = m_val_manual
         fig_dark, _ = draw_plot(m_val, mode='dark')
         anim_placeholder.pyplot(fig_dark, width='stretch', clear_figure=True)
@@ -3866,6 +3904,34 @@ else:
         return _run_with_deadline(extras.complete_study, (_f_expr_k, x_k[0], x0_k, vas_k), 25)
 
     @st.cache_data(show_spinner=False, max_entries=30)
+    def get_tan_png(key_k, _f_expr_k, tan_k, asym_k, bound_k):
+        x_k = [s_k for s_k in _f_expr_k.free_symbols if s_k.name == 'x']
+        try:
+            return extras.tangent_png(_f_expr_k, x_k[0], tan_k, cache['unique_asymptotes'], x_bound=bound_k) if x_k else None
+        except Exception:
+            return None
+
+    def tangent_input():
+        """x0 typed with the maths keyboard: 2, -1/2, e, √e, ln 2… (teacher 2026-12-21); empty = automatic choice"""
+        st.markdown("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):")      # plain Markdown: KaTeX is not drawn inside an HTML div
+        v_t = _lui.keyboard("tan_kbd", st.session_state.get("tan_tex", ""), letters="num", f_label="x_0 =", go="معادلة المماس",
+                            sync=st.session_state.get("tan_sync", 0))
+        if v_t and v_t.get("n") != st.session_state.get("tan_n"):
+            st.session_state.tan_n = v_t.get("n")
+            a_t = ascii_to_app(v_t.get("f") or "")
+            st.session_state.pop("tan_err", None)
+            if not a_t.strip():
+                st.session_state.tan_x0 = None
+            else:
+                try:
+                    st.session_state.tan_x0 = extras.parse_x0(a_t)
+                except ValueError as e_t:
+                    st.session_state.tan_err = str(e_t)
+            st.rerun()
+        if st.session_state.get("tan_err"):
+            st.warning("⚠️ " + st.session_state.tan_err)
+
+    @st.cache_data(show_spinner=False, max_entries=30)
     def get_abs_png(key_k, _f_expr_k, bound_k, dark_k=True, ylim_k=None, case_k="both"):
         x_k = [s_k for s_k in _f_expr_k.free_symbols if s_k.name == 'x']
         return extras.abs_curves_png(_f_expr_k, x_k[0], x_bound=bound_k, y_lim=ylim_k, dark=dark_k, which=case_k) if x_k else None
@@ -3891,8 +3957,8 @@ else:
         if not st.session_state.auto_play:
             _vas = tuple(sorted({round(a_v['val'], 6) for a_v in cache['unique_asymptotes'] if a_v['type'] == 'v' and a_v['val'] is not None}))
             with st.expander("أسئلة مكمّلة: التقاطع مع المحورين، القيم المتوسطة، المماس، الانعطاف", expanded=False):
-                x0_user = st.session_state.get("tan_x0")   # its input box is drawn just above the tangent section
-                extra_sections = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], None if x0_user is None else float(x0_user), _vas)
+                x0_user = st.session_state.get("tan_x0")   # its keyboard is drawn just above the tangent section (text: e, √e, ln 2…)
+                extra_sections = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], x0_user, _vas)
                 if not any(s_c.name == 'x' for s_c in cache['f_expr'].free_symbols):
                     st.info("ℹ️ الدالة ثابتة: منحناها مستقيم يوازي حامل محور الفواصل، فلا توجد مماسات مائلة ولا قيم متوسطة ولا انعطاف.")
                     _latex(r"f(x) = " + sp.latex(cache['f_expr']))
@@ -3901,9 +3967,15 @@ else:
                 else:
                     for i_s, (title_s, items_s) in enumerate(extra_sections, start=6):
                         if "المماس" in title_s:
-                            st.number_input("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):", value=None, step=0.5, format="%g", key="tan_x0")
+                            tangent_input()
                         st.markdown(f"<div dir='rtl' style='text-align:right; color:#38BDF8'>\n\n#### {i_s}. {title_s}\n\n</div>", unsafe_allow_html=True)
                         show_extra_items(items_s)
+                        tan_d = next((c_t["tangent"] for k_t, c_t in items_s if k_t == "data" and "tangent" in c_t), None)
+                        if tan_d:                         # teacher 2026-12-21: draw (T) with (C_f) and the asymptotes
+                            png_t = get_tan_png(sp.srepr(cache['f_expr']), cache['f_expr'], tuple(tan_d), repr(cache['unique_asymptotes']),
+                                                float(min(cache.get('plot_x_bound', 8.0) or 8.0, 12.0)))
+                            if png_t:
+                                st.image(png_t, width='stretch')
             with st.expander("🪞 منحنيا الدالتين |f(x)| و f(|x|)", expanded=False):
                 for (case_k, colour_k), (_, text_k) in zip((("abs", "#F97316"), ("even", "#22C55E")), extras.ABS_EXPLAIN):
                     st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; font-weight:bold'>\n\n{colour_math(text_k, colour_k)}\n\n</div>", unsafe_allow_html=True)

@@ -786,6 +786,8 @@ def _homog(forms, eqs, m, q, tu, body, sols, poly_line, logs):
         (k, lc), (_, c0) = P.terms()
         v = sp.simplify(-c0 / lc)
         body.append(("math", f"q^{{{k[0]}}}={L(exact(sp.N(v, 34)) or v)}"))
+    if logs and any(num(w) < 0 for w in rt):
+        body.append(("text", "الحدود موجبة تمامًا (لأن $\\ln$ معرّف عليها)، إذن $q>0$:"))
     rt = [w for w in rt if not logs or num(w) > 0]
     body.append(("result", r"\quad\text{,}\quad ".join(f"q={L(w)}" for w in rt) or r"\varnothing"))
     for w in rt:

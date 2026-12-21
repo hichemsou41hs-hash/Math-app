@@ -103,7 +103,7 @@ def _solve(mode, args):
         f = S.parse(args[0], ("x", "n"))
         u0 = S.parse(args[1], ())
         s = args[2]
-        r = S.analyse_rec(f, u0, s) if mode == "rec" else P.analyse_pair(f, u0, S.parse(args[3], ("x", "n", "w")), s)
+        r = S.analyse_rec(f, u0, s, how=args[3] if len(args) > 3 else "u") if mode == "rec" else P.analyse_pair(f, u0, S.parse(args[3], ("x", "n", "w")), s)
         d = _pack(r, "rec")
         if mode == "pair" and r["v_nature"] and r["v_nature"][0] != "c":
             k, q = r["v_nature"]
@@ -222,6 +222,11 @@ def _keyboard_mode(mode):
         st.session_state[f"su_{mode}"] = (ascii_to_app(v.get("f") or ""), ascii_to_app(v.get("g") or ""))
         st.session_state.su_go = st.session_state.get("su_go", 0) + 1
     f, u0 = st.session_state[f"su_{mode}"]
+    if mode == "rec":                                     # teacher 2026-12-21: both ways of the heredity
+        with st.container(key="ls_mode_k_how"):
+            how = st.radio("طريقة الوراثة", ["u", "f"], horizontal=True, label_visibility="collapsed", key="su_how",
+                           format_func={"u": "الوراثة: انطلاقًا من $u_n$", "f": "الوراثة: باتجاه تغير $f$"}.get)
+        return (f, u0, s, how)
     return (f, u0, s) if mode == "rec" else (f,)
 
 

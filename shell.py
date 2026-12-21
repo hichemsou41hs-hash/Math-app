@@ -2,7 +2,7 @@
 """Frame of the app (2026-12-18): compact top bar, sticky bar of four sections, section headers.
 
 Sections: study (the function study, the app's own tool) · lessons (the six Bac lesson tools) ·
-bac (Bac function subjects) · lib (the teacher's library; hidden in the Google Play version).
+bac (Bac function subjects) · lib (the teacher's library; in the Google Play version previews only, no price).
 The open section is kept in the URL (?tab=…) so a phone that reloads the page comes back to it."""
 import base64
 import os

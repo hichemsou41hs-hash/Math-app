@@ -12,6 +12,8 @@ import math
 import re
 
 import sympy as sp
+
+import suites_chain as _chain
 from sympy.printing.latex import LatexPrinter
 from sympy.parsing.sympy_parser import implicit_multiplication_application, parse_expr, rationalize, standard_transformations
 
@@ -60,7 +62,8 @@ def parse(text, names=("x",), extra=None):
         r = parse_expr(s, local_dict=loc, transformations=standard_transformations + (rationalize, implicit_multiplication_application))
         r = sp.sympify(r)
     except Exception:
-        raise Bad("لم أفهم العبارة. راجع الأقواس والعمليات.")
+        shown = re.sub(r"[`<>]", "", str(text or ""))[:60]          # what was read, so a pupil (or the teacher) sees the mistake
+        raise Bad("لم أفهم العبارة. راجع الأقواس والعمليات." + (f" قرأتُ: `{shown}`" if shown else ""))
     if r.has(sp.zoo, sp.nan, sp.oo) or r.free_symbols - {x, n, W, *(extra or {}).values()}:
         raise Bad("عبارة غير معرّفة.")
     if any(q.exp.free_symbols and q.base.free_symbols for q in r.atoms(sp.Pow)):
@@ -158,6 +161,19 @@ def powl(q, ex="n"):
     return (L(q) if (q.is_Integer and q > 0) or q == sp.E else rf"\left({L(q)}\right)") + "^{" + ex + "}"
 
 
+def _geo_term(u0, r, p, ix):
+    """u_n = u_p q^(n-p); powers of e are joined: e^{2} e^{-n} = e^{2-n} (teacher 2026-12-21)"""
+    line = f"u_{{n}}={lin([(u0, powl(r, ix.ex))])}"
+    a, k = (sp.log(sp.powsimp(v)) if v.is_positive and sp.powsimp(v).func == sp.exp else None for v in (sp.sympify(u0), sp.sympify(r)))
+    if u0 == sp.E:
+        a = sp.Integer(1)
+    if r == sp.E:
+        k = sp.Integer(1)
+    if a is None or k is None or not (a.is_Rational and k.is_Rational):
+        return [("result", line)]
+    return [("math", line), ("result", "u_{n}=e^{" + L(sp.expand(a + k * (n - p))) + "}")]
+
+
 class Ix:
     """a sequence whose first term is u_s (s = 0 or 1): power n - s, number of terms n + 1 - s"""
     def __init__(self, s=0):
@@ -233,7 +249,10 @@ class Fix:
 
     @property
     def tex(self):
-        return self.name or L(self.e)
+        if self.name:
+            return self.name
+        a, b = L(self.e), L(sp.together(self.e))                # (1+√5)/2 rather than 1/2 + √5/2
+        return b if len(b) < len(a) else a
 
 
 def _fnum(f):
@@ -426,7 +445,7 @@ def _rank(p):
     return ALL if p == 0 else rf"من أجل كل عدد طبيعي $n\geqslant {p}$"
 
 
-def _sec_inc(f, ts, st, s0=0):
+def _sec_inc(f, ts, st, s0=0, how="u"):
     i, s, lim = st["p"], st["s"], st["lim"]
     p = i + s0                # rank of the first term used
     up = ts[i]
@@ -459,12 +478,18 @@ def _sec_inc(f, ts, st, s0=0):
         reason = rf"لأن $f\left({first}\right)=u_{{{p + 1}}}={u1}$"
     if not short(ts[i + 1])[1]:
         reason = reason.replace(rf"u_{{{p + 1}}}={u1}", rf"u_{{{p + 1}}}\approx {u1}")
+    fu = {sp.simplify(f.subs(x, U)): "u_{n+1}", sp.simplify(f.subs(x, W)): "u_{n+2}"}
+    direct = None
+    if how == "u" and not (lim and lim.name):
+        ends = ([up, U, lim.e] if s > 0 else [lim.e, U, up]) if lim else ([up, U] if s > 0 else [U, up])
+        direct = _chain.heredity(f, ends, (st["lo"], st["hi"]), fu, [(lim.e, tl)] if lim else [])
     out.append(("البرهان بالتراجع: " + ("حصر حدود المتتالية" if lim else "المتتالية محدودة من جهة واحدة"), [
         ("text", f"نبرهن بالتراجع أنه {rk}: الخاصية $P(n)$:"), ("math", prop),
         ("text", rf"**التحقق:** من أجل $n={p}$: $u_{{{p}}}{eq(up)}$، والخاصية $P({p})$ محققة."),
-        ("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. "
-                 "الدالة $f$ متزايدة تمامًا على $I$، ومنه:"), ("math", img),
-        ("text", f"أي ({reason}):"), ("math", mid),
+        *([("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. ننطلق من:"), ("math", prop), *direct] if direct else
+          [("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. "
+                    "الدالة $f$ متزايدة تمامًا على $I$، ومنه:"), ("math", img),
+           ("text", f"أي ({reason}):"), ("math", mid)]),
         ("text", rf"وبما أن ${cmp_}$ فإن:"), ("math", nxt),
         ("ok", f"إذن $P(n+1)$ صحيحة، وحسب مبدأ الاستدلال بالتراجع: {rk}، ${prop}$.")]))
     # 2) variations
@@ -481,10 +506,13 @@ def _sec_inc(f, ts, st, s0=0):
         items.append(("ok", rf"إذن $u_{{n+1}}-u_{{n}}{r'\geqslant' if s > 0 else r'\leqslant'} 0$، أي $(u_n)$ {word_v}"
                       + (f" ابتداءً من الرتبة ${p}$." if i else ".")))
     else:
+        dm = _chain.heredity(f, [U, W] if s > 0 else [W, U], (st["lo"], st["hi"]), fu) if how == "u" else None
         items = [("text", f"نبرهن بالتراجع أنه {rk}:"), ("math", rf"u_{{n}}{le} u_{{n+1}}"),
                  ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[i])}$ و $u_{{{p + 1}}}{eq(ts[i + 1])}$، ومنه $u_{{{p}}}{le} u_{{{p + 1}}}$."),
-                 ("text", rf"**الوراثة:** نفرض $u_{{n}}{le} u_{{n+1}}$. الدالة $f$ متزايدة تمامًا على $I$، ومنه $f(u_{{n}}){le} f(u_{{n+1}})$ أي:"),
-                 ("math", rf"u_{{n+1}}{le} u_{{n+2}}"),
+                 *([("text", rf"**الوراثة:** نفرض $u_{{n}}{le} u_{{n+1}}$، ونعلم أن $u_n$ و $u_{{n+1}}$ من المجال $I$. ننطلق من:"),
+                    ("math", rf"u_{{n}}{le} u_{{n+1}}"), *dm] if dm else
+                   [("text", rf"**الوراثة:** نفرض $u_{{n}}{le} u_{{n+1}}$. الدالة $f$ متزايدة تمامًا على $I$، ومنه $f(u_{{n}}){le} f(u_{{n+1}})$ أي:"),
+                    ("math", rf"u_{{n+1}}{le} u_{{n+2}}")]),
                  ("ok", f"إذن $(u_n)$ {word_v}" + (f" ابتداءً من الرتبة ${p}$." if i else "."))]
     out.append(("اتجاه تغير المتتالية", items))
     # 3) convergence
@@ -503,7 +531,7 @@ def _sec_inc(f, ts, st, s0=0):
     return out
 
 
-def _sec_dec(f, ts, st, s0=0):
+def _sec_dec(f, ts, st, s0=0, how="u"):
     i = st["p"]
     p = i + s0
     lo, hi = (ts[i], ts[i + 1]) if num(ts[i]) < num(ts[i + 1]) else (ts[i + 1], ts[i])
@@ -514,11 +542,15 @@ def _sec_dec(f, ts, st, s0=0):
     img = rf"f\left({b}\right)\leqslant f(u_{{n}})\leqslant f\left({a}\right)"
     mid = rf"{u2}\leqslant u_{{n+1}}\leqslant {b}" if first else rf"{a}\leqslant u_{{n+1}}\leqslant {u2}"
     prop = rf"{a}\leqslant u_{{n}}\leqslant {b}"
+    direct = _chain.heredity(f, [lo, U, hi], (st["lo"], st["hi"]), {sp.simplify(f.subs(x, U)): "u_{n+1}"}) if how == "u" else None
+    if direct:
+        direct = direct[:-1] + [direct[-1], ("text", rf"ومنه ${a}\leqslant u_{{n+1}}\leqslant {b}$" + (rf" لأن ${a}\leqslant {u2}$." if first else rf" لأن ${u2}\leqslant {b}$."))]
     return [("اتجاه تغير الدالة $f$", _derivative(f, I, -1)),
             ("البرهان بالتراجع: حصر حدود المتتالية", [
                 ("text", f"نبرهن بالتراجع أنه {_rank(p)}: الخاصية $P(n)$:"), ("math", prop),
                 ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[i])}$، والخاصية $P({p})$ محققة."),
-                ("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة. الدالة $f$ متناقصة تمامًا على $I$، ومنه:"), ("math", img), ("text", "أي:"), ("math", mid),
+                *([("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة. ننطلق من:"), ("math", prop), *direct] if direct else
+                  [("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة. الدالة $f$ متناقصة تمامًا على $I$، ومنه:"), ("math", img), ("text", "أي:"), ("math", mid)]),
                 ("ok", f"ومنه $P(n+1)$ صحيحة، وحسب مبدأ الاستدلال بالتراجع: {_rank(p)}، ${prop}$.")]),
             ("اتجاه تغير المتتالية", [
                 ("text", rf"$u_{{{p}}}{eq(ts[i])}$ ، $u_{{{p + 1}}}{eq(ts[i + 1])}$ ، $u_{{{p + 2}}}{eq(ts[i + 2])}$."),
@@ -749,7 +781,7 @@ def _partial(ts):
     return out
 
 
-def analyse_rec(f, u0, s=0, aux=True):
+def analyse_rec(f, u0, s=0, aux=True, how="u"):
     """u_{n+1} = f(u_n) with the first term u_s, s = 0 or 1; aux False: v_n is given in the exercise (suites_pair.py)"""
     ix = Ix(s)
     if u0.free_symbols:
@@ -779,7 +811,7 @@ def analyse_rec(f, u0, s=0, aux=True):
                 it.append(("text", "لا توجد كتابة بسيطة للحل، لذلك نعطي قيمته المقربة (تُثبَت وحدانيته بمبرهنة القيم المتوسطة)."))
         else:
             it = [("text", "المعادلة $f(x)=x$ لا تقبل حلًا في $\\mathbb{R}$، أي $(C_f)$ لا يقطع المستقيم $y=x$.")]
-        res["full"].append(("النقط الصامدة: حل المعادلة $f(x)=x$", it))
+        res["full"].append(("حل المعادلة $f(x)=x$: تقاطع $(C_f)$ مع المستقيم $y=x$", it))
         st = _study(f, ts, fixes)
         if st and "const" in st:
             p = st["const"]
@@ -787,11 +819,11 @@ def analyse_rec(f, u0, s=0, aux=True):
             res["limit"] = ts[p]
             return res
         if st and st["kind"] == "inc":
-            res["full"] += _sec_inc(f, ts, st, s)
+            res["full"] += _sec_inc(f, ts, st, s, how)
             v = st["value"]
             res["limit"] = v.e if isinstance(v, Fix) else v
         elif st:
-            res["full"] += _sec_dec(f, ts, st, s)
+            res["full"] += _sec_dec(f, ts, st, s, how)
         res["study"] = st
         aff, hom = _affine(f), _homo(f)
         try:
@@ -1160,7 +1192,7 @@ def analyse_known(kind, p, up, q=None, uq=None, ratio=None, s=0):
             else:
                 li = [("ok", r"$q\leqslant -1$، إذن $(u_n)$ ليس لها نهاية.")]
             k = None if r == 1 else sp.radsimp(sp.simplify(u0 / (1 - r)))
-            sec = [("عبارة الحد العام", [("math", rf"u_{{n}}=u_{{{p}}}\times q^{{n-{p}}}" if p else r"u_{n}=u_{0}\times q^{n}"), ("result", f"u_{{n}}={lin([(u0, powl(r, ix.ex))])}")]),
+            sec = [("عبارة الحد العام", [("math", rf"u_{{n}}=u_{{{p}}}\times q^{{n-{p}}}" if p else r"u_{n}=u_{0}\times q^{n}"), *_geo_term(u0, r, p, ix)]),
                    ("اتجاه التغير والنهاية", [var] + li),
                    ("المجموع", [("math", ix.sum.strip("$")), ("math", rf"S_{{n}}=u_{{{s}}}\times\frac{{1-q^{{{ix.cx}}}}}{{1-q}}" if r != 1 else rf"S_{{n}}={'(n+1)' if s == 0 else 'n'}\,u_{{{s}}}"),
                                 ("result", "S_{n}=" + (L(S) if r == 1 else bare(lin([geo_sum(k, r, ix.cx)]))))])]

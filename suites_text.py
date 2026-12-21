@@ -52,7 +52,7 @@ def _common(q, sec, r):
     """sections of the study of u_{n+1} = f(u_n); True when the section is known"""
     t, its = sec
     s0 = str(its[0][1]) if its else ""
-    if t.startswith("النقط الصامدة"):
+    if t.startswith("حل المعادلة $f(x)=x$"):
         if "لا تقبل" in s0:
             w = r"بيّن أن المعادلة $f(x)=x$ لا تقبل حلًا في $\mathbb{R}$."
         else:
