@@ -278,3 +278,33 @@ def test_marks_of_the_urns_tree():
             assert len(leaves) == len(r["marks"])
             got = sum((p for p, m in zip(leaves, r["marks"]) if m[0]), Fr(0))
             assert got == G.F(r["EV"][0]) or got == 0, (s, got, r["EV"])
+
+
+def test_first_ball_chooses_the_urn():
+    """Bac 2025 (teacher 2026-12-21): a first ball from U1; red -> back in U1, then 2 from U1; green -> into U2, then 2 from U2"""
+    import proba as PB
+    from fractions import Fraction as Fr
+    from itertools import combinations
+    brs = PB.first_branches({"R": 2, "V": 3}, {"R": 3, "V": 2}, {"R": ("back1", 2, "sim"), "V": ("to2", 2, "sim")})
+    assert [b[0] for b in brs] == ["2/5", "3/5"] and dict(brs[1][1]) == {"R": "3", "V": "3"}
+    a = ("ball", brs, ("3 كريات من نفس اللون", "كرية خضراء على الأقل"), PB.NO, ("", ""), (">", ""), False, (("R", "back1"), ("V", "to2")))
+    d = PB._solve("tree", a)
+    txt = "\n".join(str(c) for _, it in d["free"] + d["full"] for _, c in it)
+    # direct count, ball by ball
+    def p_same_and_green(first, urn):
+        pairs = list(combinations(range(len(urn)), 2))
+        same = sum(1 for i, j in pairs if urn[i] == urn[j] == first)
+        green = sum(1 for i, j in pairs if "V" in (first, urn[i], urn[j]))
+        return Fr(same, len(pairs)), Fr(green, len(pairs))
+    s1, g1 = p_same_and_green("R", "RRVVV")
+    s2, g2 = p_same_and_green("V", "RRRVVV")
+    pa, pb = Fr(2, 5) * s1 + Fr(3, 5) * s2, Fr(2, 5) * g1 + Fr(3, 5) * g2
+    assert (pa, pb) == (Fr(4, 25), Fr(24, 25))
+    assert r"P(E)=\frac{2}{5}\times \frac{1}{10}+\frac{3}{5}\times \frac{1}{5}=\frac{4}{25}" in txt and r"=\frac{24}{25}" in txt
+    assert "نضعها في $U_2$" in txt and d["free"][0][0].startswith("الكرية الأولى")
+    for bad in (({"R": 0, "V": 3}, {}, {}), ({"R": 2, "V": 3}, {"R": 0, "V": 0}, {"R": ("back1", 2, "sim"), "V": ("out2", 2, "sim")})):
+        try:
+            PB.first_branches(*bad)
+            assert False
+        except PB.Bad:
+            pass

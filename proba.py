@@ -5,6 +5,7 @@ import re
 import streamlit as st
 
 import icons
+import lessonexport
 import lessonpdf
 import lessonui as ui
 import proba_engine as G
@@ -35,7 +36,8 @@ EX = {
             ("رياضيات  \n2021", dict(kind="people", show="c", f={"H": "3", "F": "4"}, k=2, how="seq", ev=[("same",), ("notsame",)], var=("cnt", "H"))),
             ("تقني  \n2024", dict(kind="ball", show="c", f={"B": "4", "R": "3", "V": "2"}, k=3, how="sim", ev=[("same",), ("diff",), ("cnt", "B", "ge", 1)], var=("ncol",), ab=("84", "1837"))),
             ("رياضيات  \n2018", dict(kind="ball", show="cn", f={"R": "1 1 2 2 2", "V": "-3 2 3", "B": "-1"}, k=4, how="sim", ev=[("same",), ("sum", "eq", I(0)), ("cnt", "B", "le", 1)], var=("rest", "V")))],
-    "tree": [("علوم  \n2025", dict(kind="ball", cols=["R", "V"], br=[("2/5", {"R": "2", "V": "3"}, 2, "sim", "R"), ("3/5", {"R": "3", "V": "3"}, 2, "sim", "V")], first=True, ev=[("same",), ("cnt", "V", "ge", 1)], var=("cnt", "R"))),
+    "tree": [("علوم  \n2025", dict(kind="ball", cols=["R", "V"], br=[("2/5", {"R": "2", "V": "3"}, 2, "sim", "R"), ("3/5", {"R": "3", "V": "3"}, 2, "sim", "V")], first=True, ev=[("same",), ("cnt", "V", "ge", 1)], var=("cnt", "R"),
+                                       u=({"R": "2", "V": "3"}, {"R": "3", "V": "2"}), rules={"R": ("back1", 2, "sim"), "V": ("to2", 2, "sim")})),
              ("علوم  \n2020", dict(kind="ball", cols=["R", "N"], br=[("1/3", {"R": "4", "N": "6"}, 2, "sim", None), ("2/3", {"R": "5", "N": "3"}, 2, "sim", None)], ev=[("same",), ("notsame",)], var=("cnt", "R"))),
              ("علوم  \n2023", dict(kind="parity", cols=["I", "P"], br=[("1/2", {"I": "4", "P": "1"}, 2, "sim", None), ("1/2", {"I": "2", "P": "2"}, 2, "sim", None)], ev=[], var=None)),
              ("رياضيات  \n2024", dict(kind="ball", cols=["R", "V"], br=[("2/5", {"R": "4", "V": "2"}, 1, "sim", None), ("1/5", {"R": "4", "V": "2"}, 2, "sim", None), ("2/5", {"R": "4", "V": "2"}, 3, "sim", None)], ev=[], var=("ncol",))),
@@ -103,7 +105,8 @@ def _solve(mode, a):
                           "no" if tree == NO else next((s for s, t in G.tree_options(u, k, how) if t == tree), None))
         words = lambda: T.urn(u, k, how, [G.event(u, k, s, how if k > 1 else "sim") for s in ev], var if any(t == var for _, t in V) else "", pair, ab, cond, W.prob(target, "P(A)", True), r)
     elif mode == "tree":
-        kind, brs, ev, var, ab, cond, tree = a
+        kind, brs, ev, var, ab, cond, tree, *story = a
+        story = story[0] if story else ()
         bs = _branches(kind, brs)
         S, U, K = G.tree_specs(bs)
         by = {plain(G.label(U, K, s)): s for s in S}
@@ -111,6 +114,9 @@ def _solve(mode, a):
         ev = [by[t] for t in ev if t in by]
         r = G.analyse_tree(bs, ev, next((s for s, t in _tvars(kind, bs) if t == var), None), ab, cond, tree)
         words = lambda: T.branches(bs, ev, var if any(t == var for _, t in _tvars(kind, bs)) else "", ab, cond, r, tree)
+        if story:
+            r = dict(r)
+            r["free"] = [_story(bs, dict(story))] + list(r.get("free", []))
     elif mode == "cond":
         sub, v, indep, tree = a
         v = dict(v)
@@ -141,6 +147,16 @@ def _solve(mode, a):
     except Exception:
         out["stmt"] = None
     return out
+
+
+def _story(bs, acts):
+    """first section when a first ball of U1 chose what follows: its probabilities, then the urn of each case"""
+    its = [("text", "الكرية الأولى تُسحب من $U_1$، واحتمال كل لون هو عدد كرياته على عدد كريات $U_1$:"),
+           ("math", r"\quad;\quad ".join(f"P({b.name})={W.sp.latex(b.p)}" for b in bs))]
+    for b in bs:
+        a = acts.get(b.first, "back1")
+        its.append(("text", f"• إذا كانت {W.LABEL[b.first]} (${b.name}$): {ACT[a]}، وهو يحتوي حينئذ على {T.inside(b.u)[0]}."))
+    return ("الكرية الأولى، ومحتوى الكيس بعدها", its)
 
 
 def _poly(t, name):
@@ -189,17 +205,17 @@ def solve(mode, args):
 
 
 @st.cache_data(show_spinner=False, max_entries=60)
-def _pdf(mode, args):
+def _pdf(mode, args, fmt="pdf"):
     d = solve(mode, args)
-    b = ui.run(lessonpdf.make, ("الاحتمالات", d["stmt"], d["full"]), 40)
+    b = ui.run(lessonexport.make, (fmt, "الاحتمالات", d["stmt"], d["full"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(mode, args):
+def pdf(mode, args, fmt="pdf"):
     try:
-        return _pdf(mode, args)
+        return _pdf(mode, args, fmt)
     except Exception:
         return None
 
@@ -229,7 +245,11 @@ def _load(mode, e):
             _set(**{f"fam{i}": next((G.FAMILY[f] for f, L in S.items() if s in L), NO), f"ev{i}": plain(G.label(u, e["k"], s, e["how"])) if s else NO})
         _set(var=next((t for s, t in G.variables(u, e["k"], e["how"]) if s == e["var"]), NO))
     elif mode == "tree":
-        _set(tkind=e["kind"], cols=e["cols"], nb=len(e["br"]), first=bool(e.get("first")))
+        _set(tkind=e["kind"], cols=e["cols"], nb=len(e["br"]), first=bool(e.get("first")), tsel="first" if e.get("rules") else "p")
+        for i, f in enumerate(e.get("u", ())):                   # the Bac text as it is: U1, U2 and what is done with the first ball
+            _set(**{f"fb_{q}{i}": v for q, v in f.items()})
+        for c, (a, k, how) in e.get("rules", {}).items():
+            _set(**{f"fa{c}": a, f"fk{c}": k, f"fh{c}": how})
         for i, (p, f, k, how, first) in enumerate(e["br"]):
             _set(**{f"bp{i}": p, f"bk{i}": k, f"bh{i}": how, f"bf{i}": first or e["cols"][0]})
             for c in ALL:
@@ -338,7 +358,94 @@ def _form_urn():
     return (kind, num, tuple(f.items()), k, how, tuple(ev), var, pair, ab, cond, target, tree), None
 
 
+ACT = {"back1": "نعيدها إلى $U_1$ ثم نسحب من $U_1$", "to2": "نضعها في $U_2$ ثم نسحب من $U_2$",
+       "out1": "نضعها جانبًا ثم نسحب من $U_1$", "out2": "نضعها جانبًا ثم نسحب من $U_2$"}
+SEL = {"p": "الكيس يُختار  \nباحتمال معطى", "first": "كرية أولى من $U_1$  \nتحدّد ما بعدها"}
+
+
+def _count(t, name):
+    t = str(t or "").strip() or "0"
+    if not re.fullmatch(r"\d{1,3}", t):
+        raise Bad(f"{name}: اكتب عددًا طبيعيًا.")
+    return int(t)
+
+
+def first_branches(c1, c2, rules):
+    """Bac 2025: a first ball from U1; its colour says where it goes and from which urn the next balls come (teacher 2026-12-21).
+    c1, c2 = {colour: count}; rules = {colour: (action, k, how)} -> brs of the tree (probability = count / total, contents after the move)"""
+    n1 = sum(c1.values())
+    if n1 == 0:
+        raise Bad("اكتب محتوى الكيس $U_1$.")
+    brs = []
+    for c, m in c1.items():
+        if not m or c not in rules:
+            continue
+        act, k, how = rules[c]
+        u = dict(c1 if act in ("back1", "out1") else c2)
+        if act == "to2":
+            u[c] = u.get(c, 0) + 1
+        elif act == "out1":
+            u[c] -= 1
+        if sum(u.values()) < k:
+            raise Bad(f"إذا كانت الكرية الأولى {W.LABEL[c]}: لا يحتوي الكيس على {k} كريات.")
+        brs.append((f"{m}/{n1}", tuple((q, str(v)) for q, v in u.items()), k, how, c))
+    if len(brs) < 2:
+        raise Bad("نحتاج لونين على الأقل في $U_1$.")
+    return tuple(brs)
+
+
+def _form_first(kind):
+    g = list(W.KINDS[kind][2])
+    if len(g) > 2:
+        cols = st.multiselect("الألوان الموجودة", g, key=_d("cols", ["R", "V"]), format_func=W.LABEL.get, max_selections=4)
+        g = [c for c in g if c in cols]
+    if len(g) < 2:
+        return None, "اختر لونين على الأقل."
+    cs = []
+    for i in range(2):
+        with st.container(key=f"pb_br{i}"):
+            st.markdown(f"<div class='pb-br'>محتوى الكيس {('الأول', 'الثاني')[i]} <b>U{i + 1}</b></div>", unsafe_allow_html=True)
+            f = {}
+            for j in range(0, len(g), 2 if len(g) in (2, 4) else 3):
+                z = g[j:j + (2 if len(g) in (2, 4) else 3)]
+                with st.container(key=f"pb_gc{i}{j}"):
+                    for q, col in zip(z, st.columns(len(z))):
+                        f[q] = col.text_input(W.LABEL[q], key=_d(f"fb_{q}{i}", ""), placeholder="0")
+            cs.append(f)
+    try:
+        c1 = {q: _count(v, "$U_1$") for q, v in cs[0].items()}
+        c2 = {q: _count(v, "$U_2$") for q, v in cs[1].items()}
+    except Bad as e:
+        return None, str(e)
+    rules = {}
+    for c in g:
+        if not c1.get(c):
+            continue
+        with st.container(key=f"pb_br_r{c}"):
+            st.markdown(f"<div class='pb-br'>إذا كانت الكرية الأولى {W.LABEL[c]}</div>", unsafe_allow_html=True)
+            act = _select("ماذا نفعل بها؟", list(ACT), key=_d(f"fa{c}", "back1" if c == g[0] else "to2"), format_func=lambda a: ACT[a].replace("$", ""))
+            with st.container(key=f"pb_gr{c}"):
+                a, b = st.columns(2)
+            k = a.number_input("عدد الكريات المسحوبة بعدها", 1, 4, step=1, key=_d(f"fk{c}", 2))
+            with b:
+                how = _select("كيفية السحب", list(HOW1), key=_d(f"fh{c}", "sim"), format_func=HOW1.get) if k > 1 else "sim"
+        rules[c] = (act, k, how)
+    try:
+        brs = first_branches(c1, c2, rules)
+    except Bad as e:
+        return None, str(e)
+    return brs, None
+
+
 def _form_tree():
+    with st.container(key="ls_mode_k_pbsel"):
+        sel = st.radio("اختيار الكيس", list(SEL), horizontal=True, label_visibility="collapsed", format_func=SEL.get, key=_d("tsel", "p"))
+    if sel == "first":
+        kind = "ball"
+        brs, err = _form_first(kind)
+        if err:
+            return None, err
+        return _tree_tail(kind, brs, tuple((b[4], st.session_state.get(f"pb_fa{b[4]}", "back1")) for b in brs))
     with st.container(key="pb_g2"):
         c1, c2 = st.columns(2)
     with c1:
@@ -369,6 +476,11 @@ def _form_tree():
             how = _select("كيفية السحب", list(HOW1), key=_d(f"bh{i}", "sim"), format_func=HOW1.get) if k > 1 else "sim"
             fr = _pick("لون الكرية الأولى", g, f"bf{i}", g[min(i, len(g) - 1)], format_func=W.LABEL.get) if first else None
         brs.append((p, tuple(f.items()), k, how, fr))
+    return _tree_tail(kind, tuple(brs))
+
+
+def _tree_tail(kind, brs, story=()):
+    """events and X of a tree; story = ((colour, action), …) when a first ball of U1 chose the urn"""
     try:
         bs = _branches(kind, brs)
         S, U, K = G.tree_specs(bs)
@@ -379,7 +491,7 @@ def _form_tree():
     ev = [t for t in (_pick(f"الحادثة {'EF'[i]}", [NO] + L, f"tev{i}", NO) for i in range(2)) if t != NO]
     var = _pick("المتغير العشوائي X", [NO] + [t for _, t in _tvars(kind, bs)], "tvar", NO)
     ab, cond = _extras("tree") if var != NO else (("", ""), (">", ""))
-    return (kind, tuple(brs), tuple(ev), var, ab, cond, _ask_tree("④")), None
+    return (kind, tuple(brs), tuple(ev), var, ab, cond, _ask_tree("④"), story), None
 
 
 SUB = {"t2": "حادثة وعكسها  \n$A$، $\\overline{A}$", "t3": "3 حوادث  \n$A_1$، $A_2$، $A_3$", "ev": "حادثتان  \n$A\\cup B$، $A\\cap B$"}
@@ -471,4 +583,4 @@ def page():
         return
     ui.sections(d["full"], len(d["free"]) + 1, "s")
     if d["stmt"]:
-        ui.pdf_button((mode, args), lambda: pdf(mode, args), "tamrin_ihtimalat.pdf")
+        ui.pdf_button((mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_ihtimalat.pdf")

@@ -6,6 +6,7 @@ import streamlit as st
 import arith_engine as E
 import arith_more as M
 import icons
+import lessonexport
 import lessonpdf
 import lessonui as ui
 from arith_num import Bad, parse, whole
@@ -139,17 +140,17 @@ def solve(mode, args):
 
 
 @st.cache_data(show_spinner=False, max_entries=60)
-def _pdf(mode, args):
+def _pdf(mode, args, fmt="pdf"):
     d = solve(mode, args)
-    b = ui.run(lessonpdf.make, ("الأعداد والحساب", d["stmt"], d["full"]), 40)
+    b = ui.run(lessonexport.make, (fmt, "الأعداد والحساب", d["stmt"], d["full"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(mode, args):
+def pdf(mode, args, fmt="pdf"):
     try:
-        return _pdf(mode, args)
+        return _pdf(mode, args, fmt)
     except Exception:
         return None
 
@@ -332,4 +333,4 @@ def page():
         ui.locked("الحل الكامل خطوة بخطوة", "النتائج الأولى مجانًا")
         return
     ui.sections(d["full"], len(d["free"]) + 1, "s")
-    ui.pdf_button((md, args), lambda: pdf(md, args), "tamrin_hisab.pdf")
+    ui.pdf_button((md, args), lambda fmt: pdf(md, args, fmt), "tamrin_hisab.pdf")

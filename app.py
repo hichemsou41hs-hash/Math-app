@@ -2587,13 +2587,13 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
 
         m_critical_num = sorted(m_critical_floats)
 
+        # the range of m follows the critical values, however far they are (teacher 2026-12-21: «ماذا لو كانت القيم الحدية أقل من -6 أو أكبر من 6»)
         m_min_val, m_max_val = -6.0, 6.0
-        if m_critical_num:
-            if m_critical_num[0] - 2.5 < m_min_val:
-                m_min_val = float(np.floor(m_critical_num[0] - 2.5))
-            if m_critical_num[-1] + 2.5 > m_max_val:
-                m_max_val = float(np.ceil(m_critical_num[-1] + 2.5))
-        m_min_val, m_max_val = float(max(-35.0, m_min_val)), float(min(35.0, m_max_val))
+        m_fin = [c for c in m_critical_num if np.isfinite(c) and abs(c) < 1e6]
+        if m_fin:
+            pad = max(2.5, 0.3 * (m_fin[-1] - m_fin[0]))
+            m_min_val = float(min(m_min_val, np.floor(m_fin[0] - pad)))
+            m_max_val = float(max(m_max_val, np.ceil(m_fin[-1] + pad)))
 
         # تأطير عمودي ذكي وغير متناظر (Smart Asymmetric Y-Framing) لإظهار الفروع العليا والسفلى بوضوح تام
         key_y_floats = [0.0]
@@ -3245,7 +3245,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'eq_bytes': eq_bytes,
             'disc_table_bytes': disc_table_bytes, 'rel_pos_tables_info': rel_pos_tables_info,
             'm_min_val': m_min_val, 'm_max_val': m_max_val, 'f_expr': f_expr, 'g_expr': g_orig,
-            'm_dom_latex': interval_latex_dz(m_dom),
+            'm_dom_latex': interval_latex_dz(m_dom), 'g_latex': sanitize_latex(g_expr),
         })
     except Exception as e:
         cache['error'] = str(e)
@@ -3350,6 +3350,60 @@ else:
     study_box = st.container()
     extras_box = st.container()
     disc_box = st.container()
+
+    def _disc_tpl():
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "disc_live.html"), encoding="utf-8") as f_d:
+            return f_d.read()
+
+    @st.cache_data(show_spinner=False, max_entries=60)
+    def get_tan_data(key_k, _f_expr_k, x0_k):
+        x_k = [s_k for s_k in _f_expr_k.free_symbols if s_k.name == 'x']
+        try:
+            return extras.tangent_data(_f_expr_k, x_k[0], x0_k) if x_k else None
+        except Exception:
+            return None
+
+    def disc_live_data():
+        """data of disc_live.html, or None when y = g(x, m) is not affine in m (then the server draws each frame)"""
+        try:
+            # curve data wider than the window and dense in it, so that the pupil can zoom in and out (teacher 2026-12-21)
+            xb_d = float(cache.get('plot_x_bound', 12.0))
+            xs = np.unique(np.concatenate([np.linspace(-xb_d, xb_d, 2401), np.linspace(-5 * xb_d, -xb_d, 500), np.linspace(xb_d, 5 * xb_d, 500)]))
+            vas_d = [float(a_d['val']) for a_d in cache['unique_asymptotes'] if a_d['type'] == 'v' and a_d.get('val') is not None and np.isfinite(a_d['val'])]
+            if vas_d:
+                xs = np.unique(np.concatenate([xs] + [[v_d - e_d, v_d + e_d] for v_d in vas_d for e_d in (1e-3, 1e-2, 5e-2)]))
+            with np.errstate(all='ignore'):
+                ys = np.asarray(cache['f_func'](xs))
+            if np.iscomplexobj(ys):
+                ys = np.where(np.isreal(ys), ys.real, np.nan)
+            ys = np.array(np.broadcast_to(ys, xs.shape), dtype=float)
+            for v_d in vas_d:                                 # never join the two branches across a vertical asymptote
+                i_d = np.searchsorted(xs, v_d)
+                if 0 < i_d < len(xs):
+                    ys[i_d - 1 if abs(xs[i_d - 1] - v_d) < 1e-9 else i_d] = np.nan
+                    xs = np.insert(xs, i_d, v_d)
+                    ys = np.insert(ys, i_d, np.nan)
+            with np.errstate(all='ignore'):
+                g = [np.broadcast_to(np.asarray(cache['g_func'](xs, mv), dtype=float), xs.shape) for mv in (0.0, 1.0, 2.5)]
+            p, q = g[0], g[1] - g[0]
+            ok = np.isfinite(g[2]) & np.isfinite(p) & np.isfinite(q)
+            if not ok.any() or np.nanmax(np.abs(g[2] - (p + 2.5 * q))[ok]) > 1e-6:
+                return None
+            y0b, y1b = float(cache.get('plot_y_min', -8.0)), float(cache.get('plot_y_max', 8.0))
+            cl = lambda a: [None if not np.isfinite(v) or abs(v) > 1e6 else round(float(v), 4) for v in a]
+            fin = lambda v: None if v is None or not np.isfinite(v) else float(v)
+            return {"xs": [round(float(v), 5) for v in xs], "ys": cl(ys), "xlim0": [-xb_d, xb_d], "p": cl(p), "q": cl(q),
+                    "xlim": [-float(cache.get('plot_x_bound', 12.0)), float(cache.get('plot_x_bound', 12.0))], "ylim": [y0b, y1b],
+                    "asym": [{k_a: (fin(v_a) if k_a != 'type' and k_a != 'label' else v_a) for k_a, v_a in a.items()} for a in cache['unique_asymptotes']
+                             if a['type'] in ('v', 'h', 'oblique')],
+                    "g": current_g.strip(), "mmin": float(m_min_val), "mmax": float(m_max_val), "m0": float(m_min_val),
+                    "crit": [float(c) for c in (m_critical_num or []) if np.isfinite(c)],
+                    "table": [[m_l, None, sol_text_html(s_t), get_sol_color_html(s_t), fin(L_t), fin(H_t)] for m_l, s_t, L_t, H_t in cache['final_table']],
+                    # the tangent (T) of the «أسئلة مكمّلة» drawn on the function's own graph (teacher 2026-12-21); shown at once when the pupil typed x0
+                    "tan": (lambda d_t: {"x0": d_t[0], "s": d_t[1], "y0": d_t[2], "tex": d_t[3], "on": bool(st.session_state.get("tan_x0"))}
+                            if d_t and all(np.isfinite(d_t[:3])) else None)(get_tan_data(sp.srepr(cache['f_expr']), cache['f_expr'], st.session_state.get("tan_x0")))}
+        except Exception:
+            return None
 
     def draw_plot(m_val, mode='dark', curve_only=False):   # curve_only = the free graph: no line y = g(m), no asymptotes
         fig, ax = new_fig(figsize=(9.5, 6.0))
@@ -3491,7 +3545,11 @@ else:
             st.info(fr"🔹 العبارة ${g_latex_disp}$ معرّفة من أجل $m \in {cache['m_dom_latex']}$ ، فالمناقشة على هذا المجال فقط.")
 
 
-        if not is_param_mode:
+        live_d = None if is_param_mode else disc_live_data()
+        if live_d:                                   # teacher 2026-12-21: the line follows the slider at once (drawn in the browser)
+            components.html(_disc_tpl().replace("__DATA__", json.dumps(live_d, allow_nan=False)), height=int(540 + 50 * len(live_d["table"])))
+            m_val_manual = m_min_val
+        elif not is_param_mode:
             col1, col2 = st.columns(2)
             with col1:
                 if st.button("تشغيل المناقشة آلياً ▶", disabled=st.session_state.auto_play):
@@ -3770,6 +3828,96 @@ else:
         except Exception:
             return None
 
+    @st.cache_data(show_spinner=False, max_entries=12)
+    def get_study_file(fmt, f_key, g_key, m_sub_k=None, x0_k=None):
+        """the same study in Word (real equations) or LaTeX (.zip: the .tex and its pictures), teacher 2026-12-21:
+        «اضف خاصية تحميل الملف بثلاث صيغ وورد ولاتاك و pdf»; built from the data shown on the screen"""
+        import lessonexport as _lx
+        try:
+            B, its = [], [("math", cache['domain_latex_st'])]
+            for li in cache['limits_data_detailed']:
+                its.append(("math", li['main']))
+                if li['steps']:
+                    its.append(("text", "التعليل (خطوات الحساب):"))
+                    its += [("math", s_l) for s_l in li['steps']]
+                    if li.get('step_note'):
+                        its.append(("text", "(" + li['step_note'] + ")"))
+                if li.get('geo_txt'):
+                    its.append(("ok", li['geo_txt']))
+            B.append(("1", "حساب النهايات واستنتاج المقاربات العمودية والأفقية", its))
+            its = []
+            for d_s in cache.get('deriv_steps_detailed', []):
+                its.append(("text", d_s['label']))
+                its += [("math", m_s) for m_s in d_s['math_list']]
+            its += [("text", "العبارة النهائية للمشتقة:"), ("result", "f'(x) = " + cache['df_latex_str_safe'])]
+            pcs = cache.get('df_pieces')
+            if pcs:
+                its.append(("text", "كتابة $f(x)$ دون رمز القيمة المطلقة:"))
+                its += [("math", l_p) for l_p in pcs['f_lines']]
+                its.append(("text", "كتابة المشتقة على مجالات:"))
+                its += [("result", l_p) for l_p in pcs['df_lines']]
+                if pcs['notes']:
+                    its.append(("text", "العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن $f$ غير قابلة للاشتقاق عند هذه القيمة (نقطة زاوية):"))
+                    its += [("math", l_p) for l_p in pcs['notes']]
+            B.append(("2", "حساب الدالة المشتقة", its))
+            its = [("png", (cache['var_table_bytes'], 175))] if cache.get('var_table_bytes') else []
+            for a_n in cache.get('alpha_notes', []):
+                its.append(("text", a_n['label']))
+                its += [("math", l_a) for l_a in a_n['lines']]
+            B.append(("3", "جدول التغيرات", its))
+            n_s = 4
+            if cache.get('rel_pos_tables_info'):
+                its = []
+                for od in cache['rel_pos_tables_info']:
+                    tg = od['target_latex']
+                    its += [("text", fr"بما أن $\lim_{{x \to {tg}}} f(x) = \pm\infty$، نبحث عن معامل التوجيه $a$ ثم $b$ بجوار ${tg}$:"),
+                            ("math", fr"a = \lim_{{x \to {tg}}} \frac{{f(x)}}{{x}} = {od['a_lat']}"),
+                            ("math", fr"b = \lim_{{x \to {tg}}} [f(x) {minus_ax(od['a_lat'])}] = {od['b_lat']}"),
+                            ("math", fr"\lim_{{x \to {tg}}} \left[ f(x) - ({od['line_lat']}) \right] = \lim_{{x \to {tg}}} \left( {od['rem_lat']} \right) = 0"),
+                            ("ok", fr"ومنه المنحنى $(C_f)$ يقبل مستقيماً مقارباً مائلاً $(\Delta)$ بجوار ${tg}$ معادلته: $y = {od['line_lat']}$")]
+                B.append((str(n_s), r"استنتاج معادلة المستقيم المقارب المائل $(\Delta)$", its))
+                n_s += 1
+                its = []
+                for od in cache['rel_pos_tables_info']:
+                    its += [("text", "ندرس إشارة الفرق بين عبارة الدالة ومعادلة المستقيم المقارب المائل:"), ("math", fr"f(x) - y = {od['rem_lat']}")]
+                    if od.get('rel_pos_bytes'):
+                        its.append(("png", (od['rel_pos_bytes'], 175)))
+                B.append((str(n_s), r"الوضع النسبي بين المقارب المائل $(\Delta)$ والمنحنى $(C_f)$", its))
+                n_s += 1
+            ex_f = None
+            try:
+                vas_f = tuple(sorted({round(a_v['val'], 6) for a_v in cache['unique_asymptotes'] if a_v['type'] == 'v' and a_v['val'] is not None}))
+                ex_f = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], x0_k, vas_f)
+            except Exception:
+                ex_f = None
+            if ex_f and not isinstance(ex_f, dict):
+                for title_s, items_s in ex_f:
+                    B.append((str(n_s), title_s, items_s))
+                    n_s += 1
+            fig_l, _ = draw_plot(0, mode='light')
+            B.append((str(n_s), "التمثيل البياني للدالة $(C_f)$", [("png", (fig_to_bytes(fig_l), 165))]))
+            plt.close(fig_l)
+            n_s += 1
+            g_lat = cache.get('g_latex') or sanitize_latex(cache['g_expr'])
+            rows_d = [["قيم الوسيط $m$", "عدد وإشارة حلول المعادلة"]] + [["$" + m_l + "$", s_t] for m_l, s_t, _l, _h in cache['final_table']]
+            B.append((str(n_s), "المناقشة البيانية", [("text", "حلول المعادلة هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذي المعادلة:"),
+                                                      ("math", fr"f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}"), ("tabler", rows_d)]))
+            n_s += 1
+            if ex_f and not isinstance(ex_f, dict):
+                its = []
+                for case_k, (_k, t_k) in zip(("abs", "even"), extras.ABS_EXPLAIN):
+                    its.append(("text", t_k))
+                    png_k = get_abs_png(sp.srepr(cache['f_expr']), cache['f_expr'], float(min(cache.get('plot_x_bound', 6.0) or 6.0, 12.0)), False,
+                                        (cache.get('plot_y_min', -8.0), cache.get('plot_y_max', 8.0)), case_k)
+                    if png_k:
+                        its.append(("png", (png_k, 150)))
+                B.append((str(n_s), "استنتاج منحنيي الدالتين $|f(x)|$ و $f(|x|)$", its))
+            return _lx.study(fmt, "المناقشة البيانية ودراسة تغيرات دالة", "f(x) = " + sanitize_latex(cache['f_expr']), B)
+        except Exception:
+            import traceback
+            print("study file", fmt, traceback.format_exc())     # server log / browser console of the offline version
+            return None
+
     if st.session_state.auto_play and not is_param_mode:
         m_val = st.session_state.m_anim
         stop_points = sorted(list(set(([0.0] if not m_critical_num else m_critical_num + [m_critical_num[0]-1.5, m_critical_num[-1]+1.5] + [(m_critical_num[i]+m_critical_num[i+1])/2.0 for i in range(len(m_critical_num)-1)]))))
@@ -3787,7 +3935,7 @@ else:
             m_val = next_m
         st.session_state.auto_play = False
         st.rerun()
-    else:
+    elif not live_d:
         m_val = m_val_manual
         fig_dark, _ = draw_plot(m_val, mode='dark')
         anim_placeholder.pyplot(fig_dark, width='stretch', clear_figure=True)
@@ -3865,6 +4013,26 @@ else:
             return None
         return _run_with_deadline(extras.complete_study, (_f_expr_k, x_k[0], x0_k, vas_k), 25)
 
+    def tangent_input():
+        """x0 typed with the maths keyboard: 2, -1/2, e, √e, ln 2… (teacher 2026-12-21); empty = automatic choice"""
+        st.markdown("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):")      # plain Markdown: KaTeX is not drawn inside an HTML div
+        v_t = _lui.keyboard("tan_kbd", st.session_state.get("tan_tex", ""), letters="num", f_label="x_{0} =", go="معادلة المماس",
+                            sync=st.session_state.get("tan_sync", 0))
+        if v_t and v_t.get("n") != st.session_state.get("tan_n"):
+            st.session_state.tan_n = v_t.get("n")
+            a_t = ascii_to_app(v_t.get("f") or "")
+            st.session_state.pop("tan_err", None)
+            if not a_t.strip():
+                st.session_state.tan_x0 = None
+            else:
+                try:
+                    st.session_state.tan_x0 = extras.parse_x0(a_t)
+                except ValueError as e_t:
+                    st.session_state.tan_err = str(e_t)
+            st.rerun()
+        if st.session_state.get("tan_err"):
+            st.warning("⚠️ " + st.session_state.tan_err)
+
     @st.cache_data(show_spinner=False, max_entries=30)
     def get_abs_png(key_k, _f_expr_k, bound_k, dark_k=True, ylim_k=None, case_k="both"):
         x_k = [s_k for s_k in _f_expr_k.free_symbols if s_k.name == 'x']
@@ -3891,8 +4059,8 @@ else:
         if not st.session_state.auto_play:
             _vas = tuple(sorted({round(a_v['val'], 6) for a_v in cache['unique_asymptotes'] if a_v['type'] == 'v' and a_v['val'] is not None}))
             with st.expander("أسئلة مكمّلة: التقاطع مع المحورين، القيم المتوسطة، المماس، الانعطاف", expanded=False):
-                x0_user = st.session_state.get("tan_x0")   # its input box is drawn just above the tangent section
-                extra_sections = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], None if x0_user is None else float(x0_user), _vas)
+                x0_user = st.session_state.get("tan_x0")   # its keyboard is drawn just above the tangent section (text: e, √e, ln 2…)
+                extra_sections = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], x0_user, _vas)
                 if not any(s_c.name == 'x' for s_c in cache['f_expr'].free_symbols):
                     st.info("ℹ️ الدالة ثابتة: منحناها مستقيم يوازي حامل محور الفواصل، فلا توجد مماسات مائلة ولا قيم متوسطة ولا انعطاف.")
                     _latex(r"f(x) = " + sp.latex(cache['f_expr']))
@@ -3901,9 +4069,11 @@ else:
                 else:
                     for i_s, (title_s, items_s) in enumerate(extra_sections, start=6):
                         if "المماس" in title_s:
-                            st.number_input("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):", value=None, step=0.5, format="%g", key="tan_x0")
+                            tangent_input()
                         st.markdown(f"<div dir='rtl' style='text-align:right; color:#38BDF8'>\n\n#### {i_s}. {title_s}\n\n</div>", unsafe_allow_html=True)
                         show_extra_items(items_s)
+                        if "المماس" in title_s and any(k_t == "data" for k_t, _ in items_s):     # (T) is drawn on the graph of the discussion above
+                            st.markdown("📈 المماس $(T)$ مرسوم في معلم الدالة أعلاه، مع المنحنى والمقاربات.")
             with st.expander("🪞 منحنيا الدالتين |f(x)| و f(|x|)", expanded=False):
                 for (case_k, colour_k), (_, text_k) in zip((("abs", "#F97316"), ("even", "#22C55E")), extras.ABS_EXPLAIN):
                     st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; font-weight:bold'>\n\n{colour_math(text_k, colour_k)}\n\n</div>", unsafe_allow_html=True)
@@ -3914,19 +4084,26 @@ else:
 
     if PDF_ENABLED and not st.session_state.auto_play:
         pdf_key = (current_f, current_g, m_val_param_selected, st.session_state.get("tan_x0"))
-        if st.button("📄 تجهيز ملف PDF", width='stretch'):
-            with st.spinner("جاري إنشاء ملف الـ PDF..."):
-                st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", st.session_state.get("tan_x0")))
+        if st.button("📄 تجهيز الملف: الدراسة والحل (PDF · Word · LaTeX)", width='stretch'):
+            with st.spinner("جاري إنشاء الملفات..."):
+                x0_p = st.session_state.get("tan_x0")
+                st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", x0_p))
+                st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in ("docx", "tex")})
         _pd = st.session_state.get("pdf_data")
         pdf_bytes = _pd[1] if (_pd and _pd[0] == pdf_key) else None
-        if pdf_bytes:
-            st.download_button(
-                label="📥 تحميل الحل والدراسة كملف PDF",
-                data=pdf_bytes,
-                file_name="monaqasha_souaissia.pdf",
-                mime="application/pdf",
-                disabled=st.session_state.auto_play
-            )
+        _sf = st.session_state.get("study_files")
+        other_f = _sf[1] if (_sf and _sf[0] == pdf_key) else {}
+        if pdf_bytes or any(other_f.values()):
+            c_p, c_w, c_t = st.columns(3)
+            if pdf_bytes:
+                c_p.download_button("📥 PDF", data=pdf_bytes, file_name="monaqasha_souaissia.pdf", mime="application/pdf",
+                                    disabled=st.session_state.auto_play, type="primary", width="stretch")
+            if other_f.get("docx"):
+                c_w.download_button("📥 Word", data=other_f["docx"], file_name="monaqasha_souaissia.docx",
+                                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", width="stretch")
+            if other_f.get("tex"):
+                c_t.download_button("📥 LaTeX", data=other_f["tex"], file_name="monaqasha_souaissia_latex.zip", mime="application/zip", width="stretch")
+            st.caption("Word: المعادلات قابلة للتعديل · LaTeX: ملف مضغوط فيه ‎.tex‎ والصور، يُفتح في Overleaf (Upload Project) ويُترجَم بـ XeLaTeX")
         elif _pd and _pd[0] == pdf_key:
             # فشل التجهيز (خط غير متوفر أو خطأ): رسالة واضحة، ولا نحتفظ بالفشل في الذاكرة كي تنجح المحاولة التالية
             get_cached_pdf_bytes.clear()

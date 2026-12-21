@@ -8,6 +8,7 @@ import cplx_eq as Q
 import cplx_geo as G
 import cplx_trans as T
 import icons
+import lessonexport
 import lessonpdf
 import lessonui as ui
 from arith_num import Bad, whole
@@ -193,17 +194,17 @@ def figures(free):
 
 
 @st.cache_data(show_spinner=False, max_entries=60)
-def _pdf(sub, args):
+def _pdf(sub, args, fmt="pdf"):
     d = solve(sub, args)
-    b = ui.run(lessonpdf.make, ("الأعداد المركبة", d["stmt"], drawn(sub, d)), 40)
+    b = ui.run(lessonexport.make, (fmt, "الأعداد المركبة", d["stmt"], drawn(sub, d)), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(sub, args):
+def pdf(sub, args, fmt="pdf"):
     try:
-        return _pdf(sub, args)
+        return _pdf(sub, args, fmt)
     except Exception:
         return None
 
@@ -357,4 +358,4 @@ def page():
     first = figures(d["free"])          # the solution follows: the drawing only, no results in advance
     ui.sections(first, 1, "f")
     ui.sections(d["full"], len(first) + 1, "s")
-    ui.pdf_button((sub, args), lambda: pdf(sub, args), "tamrin_murakkaba.pdf")
+    ui.pdf_button((sub, args), lambda fmt: pdf(sub, args, fmt), "tamrin_murakkaba.pdf")

@@ -8,6 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import icons
+import lessonexport
 import lessonpdf
 import lessonui as ui
 import suites_engine as S
@@ -103,7 +104,7 @@ def _solve(mode, args):
         f = S.parse(args[0], ("x", "n"))
         u0 = S.parse(args[1], ())
         s = args[2]
-        r = S.analyse_rec(f, u0, s) if mode == "rec" else P.analyse_pair(f, u0, S.parse(args[3], ("x", "n", "w")), s)
+        r = S.analyse_rec(f, u0, s, how=args[3] if len(args) > 3 else "u") if mode == "rec" else P.analyse_pair(f, u0, S.parse(args[3], ("x", "n", "w")), s)
         d = _pack(r, "rec")
         if mode == "pair" and r["v_nature"] and r["v_nature"][0] != "c":
             k, q = r["v_nature"]
@@ -166,16 +167,16 @@ def solve(mode, args):
 
 
 @st.cache_data(show_spinner=False, max_entries=40)
-def _pdf(mode, args):
-    b = ui.run(lessonpdf.make, ("المتتاليات العددية", solve(mode, args)["stmt"]), 40)
+def _pdf(mode, args, fmt="pdf"):
+    b = ui.run(lessonexport.make, (fmt, "المتتاليات العددية", solve(mode, args)["stmt"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b
 
 
-def pdf(mode, args):
+def pdf(mode, args, fmt="pdf"):
     try:
-        return _pdf(mode, args)
+        return _pdf(mode, args, fmt)
     except Exception:
         return None
 
@@ -222,6 +223,11 @@ def _keyboard_mode(mode):
         st.session_state[f"su_{mode}"] = (ascii_to_app(v.get("f") or ""), ascii_to_app(v.get("g") or ""))
         st.session_state.su_go = st.session_state.get("su_go", 0) + 1
     f, u0 = st.session_state[f"su_{mode}"]
+    if mode == "rec":                                     # teacher 2026-12-21: both ways of the heredity
+        with st.container(key="ls_mode_k_how"):
+            how = st.radio("طريقة الوراثة", ["u", "f"], horizontal=True, label_visibility="collapsed", key="su_how",
+                           format_func={"u": "الوراثة: انطلاقًا من $u_n$", "f": "الوراثة: باتجاه تغير $f$"}.get)
+        return (f, u0, s, how)
     return (f, u0, s) if mode == "rec" else (f,)
 
 
@@ -335,4 +341,4 @@ def page():
         return
     ui.sections(d["full"], len(d["free"]) + 2, "s")
     if d.get("stmt"):
-        ui.pdf_button(("suites", mode, args), lambda: pdf(mode, args), "tamrin_mutataliyat.pdf")
+        ui.pdf_button(("suites", mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_mutataliyat.pdf")

@@ -1,0 +1,364 @@
+<!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- graphical discussion moved in the browser (teacher 2026-12-21): the line y = g(m) follows the finger at once, no server round trip;
+     m may take any value (box), the y window follows a horizontal line; lit «Calm Focus» background, table with its lines -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+*{box-sizing:border-box} html,body{margin:0;background:transparent;font-family:Tajawal,"Segoe UI",Roboto,sans-serif;color:#E9F1F4}
+svg{display:block;width:100%;border:1px solid rgba(143,214,232,.35);border-radius:14px;direction:ltr;touch-action:pan-y;
+    box-shadow:0 0 0 1px rgba(15,28,46,.6),0 8px 26px rgba(0,0,0,.35),inset 0 0 40px rgba(143,214,232,.06)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;direction:rtl;margin:10px 0 4px 0}
+button{font-family:inherit;cursor:pointer;border-radius:12px;border:1px solid rgba(143,214,232,.35);background:#1B2F45;color:#E9F1F4;font-weight:700;font-size:15px;height:42px;padding:0 12px;flex:1;-webkit-tap-highlight-color:transparent}
+#play{background:linear-gradient(135deg,#F2C177,#D99A45);color:#0B1622;border:0;font-weight:800}
+.row{display:flex;align-items:center;gap:10px;direction:ltr;margin:8px 2px}
+.mbox{display:flex;align-items:center;gap:4px;min-width:132px;background:#16283D;border:1px solid rgba(232,181,106,.6);border-radius:10px;padding:3px 8px}
+.mbox span{font:italic 700 19px "Times New Roman",serif;color:#E8B56A;white-space:nowrap}
+#mv{width:74px;background:transparent;border:0;outline:0;color:#F2C177;font:italic 700 19px "Times New Roman",serif;text-align:left;padding:2px 0}
+input[type=range]{flex:1;height:34px;accent-color:#E8B56A;touch-action:none}
+.hint{direction:rtl;text-align:center;color:#9FB3C4;font-size:12.5px;margin:-2px 0 2px 0}
+#now{direction:rtl;text-align:center;min-height:40px;margin:6px 0 10px 0}
+#now .sol{display:inline-block;font-size:18px;font-weight:800;padding:7px 20px;border-radius:12px;color:var(--c);
+     background:color-mix(in srgb,var(--c) 20%,#122236);box-shadow:0 0 18px color-mix(in srgb,var(--c) 35%,transparent);text-shadow:0 0 10px color-mix(in srgb,var(--c) 75%,transparent)}
+table{width:100%;border-collapse:collapse;direction:rtl;border:1.5px solid rgba(143,214,232,.55);border-radius:12px;overflow:hidden}
+th{background:#1C3352;color:#E9F1F4;font-size:14.5px;font-weight:800;padding:9px 6px;border:1px solid rgba(143,214,232,.45)}
+td{padding:9px 8px;text-align:center;font-size:16px;font-weight:700;background:#122236;border:1px solid rgba(143,214,232,.35);transition:background .15s}
+td.m{white-space:nowrap;direction:ltr;color:#F2C177;width:44%}
+td.m .katex{color:#F2C177}
+tr:nth-child(even) td{background:#152A40}
+/* the solutions: the whole cell lit in its colour, no frame (teacher 2026-12-21) */
+td.s{color:var(--c);background:color-mix(in srgb,var(--c) 15%,#122236) !important;text-shadow:0 0 8px color-mix(in srgb,var(--c) 65%,transparent);line-height:1.5}
+tr.on td{background:#24405E}
+tr.on td.s{background:color-mix(in srgb,var(--c) 30%,#122236) !important;box-shadow:inset 0 0 18px color-mix(in srgb,var(--c) 45%,transparent);text-shadow:0 0 12px var(--c)}
+tr.on{outline:2px solid #E8B56A;outline-offset:-2px}
+#tanb{flex:1 1 100%;padding:0 14px;color:#6EE7A0;border-color:rgba(110,231,160,.5)}
+#tanb.off{color:#9FB3C4;border-color:rgba(143,214,232,.35);opacity:.8}
+text{font-family:"Times New Roman",serif}
+/* zoom and full screen (teacher 2026-12-21: «الزووم التقريب والتبعيد… الشاشة كاملة للرسم») */
+#gw{position:relative}
+.tools{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:6px;direction:ltr;z-index:2}
+.tools button{flex:none;width:40px;height:40px;padding:0;border-radius:10px;font-size:22px;line-height:1;background:rgba(15,28,46,.78);border:1px solid rgba(143,214,232,.45);
+       color:#E9F1F4;backdrop-filter:blur(3px);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.tools button:active{background:#24405E}
+#zfull{color:#F5C46B;border-color:rgba(245,196,107,.6)}
+body.full{position:fixed;inset:0;overflow:hidden;background:#0B1622;padding:8px;display:flex;flex-direction:column}
+body.full #gw{flex:1;min-height:0} body.full svg{height:100%;touch-action:none}
+body.full .hint, body.full table, body.full #tanb{display:none} body.full #now{min-height:0;margin:4px 0 0 0} body.full .bar{margin:6px 0 0 0}
+body.full .row{margin:6px 2px 0 2px}
+/* the name and equation of every line beside it, so the pupil tells the tangent from an asymptote (teacher 2026-12-21) */
+#lb{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:14px}
+.eq{position:absolute;color:var(--c);font-size:18px;line-height:1;white-space:nowrap;transform-origin:center;
+    text-shadow:0 0 3px #0F1C2E,0 0 6px #0F1C2E,0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
+.eq .katex{color:inherit;font-size:1em}
+#meas{position:absolute;left:-9999px;top:0;visibility:hidden}
+</style></head><body>
+<div id="gw"><svg id="s"></svg><div id="lb"></div><div class="tools"><button id="zin" title="تقريب">＋</button><button id="zout" title="تبعيد">−</button><button id="zres" title="الرسم الأصلي">⟲</button><button id="zfull" title="الشاشة كاملة">⛶</button></div></div>
+<div class="row"><label class="mbox"><span>m =</span><input id="mv" inputmode="decimal" autocomplete="off"></label><input id="r" type="range"></div>
+<div class="hint">اسحب المؤشر، أو اكتب أي قيمة لـ m في الخانة · للتكبير: ＋ − أو بإصبعين، وفي الشاشة الكاملة اسحب الرسم لتحريكه</div>
+<div class="bar"><button id="play">▶ تشغيل المناقشة آليًا</button><button id="stop">⏹ إيقاف</button><button id="tanb" hidden>📐 إظهار / إخفاء المماس (T)</button></div>
+<div id="now"></div><div id="meas"></div>
+<table id="t"><thead><tr><th>قيم الوسيط <i style="font-family:'Times New Roman',serif">m</i></th><th>عدد وإشارة حلول المعادلة</th></tr></thead><tbody></tbody></table>
+<script>
+const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s"), R = document.getElementById("r"), MV = document.getElementById("mv");
+let PH = innerWidth < 560, W = PH ? 440 : 760, H = 500, x0 = D.xlim[0], x1 = D.xlim[1];     // phone: taller drawing, bigger text
+let zoomed = null;                        // the window chosen by the pupil (zoom / move), or null = the computed one
+// colours (teacher 2026-12-21: the pale curve and the lilac asymptote rejected): vivid sky-blue curve, rose asymptotes, gold line y = m, green tangent
+const C = { grid: "rgba(143,214,232,.10)", grid2: "rgba(143,214,232,.20)", axis: "#E9F1F4", tick: "#B9CCD9", curve: "#38BDF8", asym: "#FB7185", line: "#F5C46B", dot: "#FFF6E0", tan: "#4ADE80" };
+s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+let Y0 = D.ylim[0], Y1 = D.ylim[1];
+const PL = () => PH ? 30 : 40, PW = () => W - (PH ? 42 : 60);
+const X = v => PL() + (v - x0) / (x1 - x0) * PW(), Y = v => H - 30 - (v - Y0) / (Y1 - Y0) * (H - 50);
+const iX = px => x0 + (px - PL()) / PW() * (x1 - x0), iY = py => Y0 + (H - 30 - py) / (H - 50) * (Y1 - Y0);
+const el = (t, a, txt, p) => { const e = document.createElementNS(NS, t); for (const i in a) e.setAttribute(i, a[i]); if (txt != null) e.textContent = txt; (p || s).appendChild(e); return e; };
+const fmt = v => { const r = Math.round(v * 100) / 100; return String(Object.is(r, -0) ? 0 : r).replace(".", ",").replace("-", "−"); };
+function stepOf(span) { const r = span / (PH ? 7 : 10), p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function path(ys, attrs, p) {
+  let d = "", pen = false;
+  for (let i = 0; i < D.xs.length; i++) {
+    const v = ys[i];
+    if (v == null || !isFinite(v) || v < Y0 - 3 * (Y1 - Y0) || v > Y1 + 3 * (Y1 - Y0)) { pen = false; continue; }
+    d += (pen ? "L" : "M") + X(D.xs[i]).toFixed(1) + " " + Y(v).toFixed(1);
+    pen = true;
+  }
+  return el("path", Object.assign({ d, fill: "none" }, attrs), null, p);
+}
+// ---- background, grid, axes, asymptotes, curve: rebuilt only when the y window changes
+let line, lab, dots;
+function build() {
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  s.textContent = "";
+  const defs = el("defs", {});
+  const g = el("radialGradient", { id: "bg", cx: "50%", cy: "42%", r: "75%" }, null, defs);
+  el("stop", { offset: "0", "stop-color": "#22406A" }, null, g); el("stop", { offset: ".55", "stop-color": "#1A3152" }, null, g); el("stop", { offset: "1", "stop-color": "#0F1C2E" }, null, g);
+  const f = el("filter", { id: "glow", filterUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H }, null, defs);   // user space: a horizontal line (box of height 0) keeps its glow
+  el("feGaussianBlur", { stdDeviation: "3.2", result: "b" }, null, f);
+  const mg = el("feMerge", {}, null, f); el("feMergeNode", { in: "b" }, null, mg); el("feMergeNode", { in: "SourceGraphic" }, null, mg);
+  const mk = el("marker", { id: "ar", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, null, defs);
+  el("path", { d: "M0 0 L10 5 L0 10 z", fill: C.axis }, null, mk);
+  const cp = el("clipPath", { id: "pa" }, null, defs);           // curves stay inside the frame when zooming out
+  el("rect", { x: PL(), y: 20, width: PW(), height: H - 50 }, null, cp);
+  el("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#bg)" });
+  const sx = stepOf(x1 - x0), sy = stepOf(Y1 - Y0);
+  for (let v = Math.ceil(x0 / (sx / 2)) * (sx / 2); v <= x1; v += sx / 2) el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid, "stroke-width": 1 });
+  for (let v = Math.ceil(Y0 / (sy / 2)) * (sy / 2); v <= Y1; v += sy / 2) el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: C.grid, "stroke-width": 1 });
+  const ty = Math.min(Math.max(Y(0) + 18, 30), H - 10), tx = Math.min(Math.max(X(0) - 7, 34), W - 20);
+  for (let v = Math.ceil(x0 / sx) * sx; v <= x1; v += sx) { el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: X(v), y: ty, fill: C.tick, "font-size": 13, "text-anchor": "middle" }, fmt(v)); }
+  for (let v = Math.ceil(Y0 / sy) * sy; v <= Y1; v += sy) { el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: tx, y: Y(v) + 4, fill: C.tick, "font-size": 13, "text-anchor": "end" }, fmt(v)); }
+  if (Y0 < 0 && Y1 > 0) el("line", { x1: X(x0), x2: X(x1) + 12, y1: Y(0), y2: Y(0), stroke: C.axis, "stroke-width": 1.8, "marker-end": "url(#ar)" });
+  if (x0 < 0 && x1 > 0) el("line", { x1: X(0), x2: X(0), y1: Y(Y0), y2: Y(Y1) - 12, stroke: C.axis, "stroke-width": 1.8, "marker-end": "url(#ar)" });
+  if (x0 < 0 && x1 > 0 && Y0 < 0 && Y1 > 0) el("text", { x: X(0) - 8, y: Y(0) + 18, fill: C.tick, "font-size": 14, "text-anchor": "end", "font-style": "italic" }, "O");
+  const clipY = v => Math.max(Y1 + 2 * (Y0 - Y1), Math.min(Y0 + 2 * (Y1 - Y0), v));
+  for (const a of D.asym) {
+    const st = { stroke: C.asym, "stroke-width": 2, "stroke-dasharray": a.type === "oblique" ? "10 5 3 5" : "8 6", opacity: .9, "clip-path": "url(#pa)" };
+    if (a.type === "v" && a.val != null) el("line", Object.assign({ x1: X(a.val), x2: X(a.val), y1: Y(Y0), y2: Y(Y1) }, st));
+    else if (a.type === "h" && a.val != null) el("line", Object.assign({ x1: X(x0), x2: X(x1), y1: Y(a.val), y2: Y(a.val) }, st));
+    else if (a.type === "oblique" && a.a != null) el("line", Object.assign({ x1: X(x0), x2: X(x1), y1: Y(clipY(a.a * x0 + a.b)), y2: Y(clipY(a.a * x1 + a.b)) }, st));
+  }
+  if (D.tan && tanOn) {                // the tangent (T) and its point A
+    const T = D.tan, ty = v => T.y0 + T.s * (v - T.x0);
+    el("line", { x1: X(x0), x2: X(x1), y1: Y(clipY(ty(x0))), y2: Y(clipY(ty(x1))), stroke: C.tan, "stroke-width": 2.4, filter: "url(#glow)", "clip-path": "url(#pa)" });
+    if (T.y0 >= Y0 && T.y0 <= Y1) {
+      el("circle", { cx: X(T.x0), cy: Y(T.y0), r: 6.5, fill: C.tan, stroke: "#0F1C2E", "stroke-width": 2 });
+      el("text", { x: X(T.x0) + 9, y: Y(T.y0) - 9, fill: C.tan, "font-size": 17, "font-weight": 700, "font-style": "italic" }, "A");
+    }
+  }
+  path(D.ys, { stroke: C.curve, "stroke-width": 3.4, "stroke-linejoin": "round", filter: "url(#glow)", "clip-path": "url(#pa)" });
+  const cf = el("text", { x: W - 16, y: 28, fill: C.curve, "font-size": 19, "font-style": "italic", "text-anchor": "end" }, "(C");
+  el("tspan", { "font-size": 13, dy: 5 }, "f", cf); el("tspan", { dy: -5 }, ")", cf);
+  line = path([], { stroke: C.line, "stroke-width": 2.8, "stroke-dasharray": "11 6", filter: "url(#glow)", "clip-path": "url(#pa)" });
+  lab = el("text", { x: 74, y: 30, fill: C.line, "font-size": 19, "font-weight": 700, "font-style": "italic" }, "");
+  dots = el("g", { "clip-path": "url(#pa)" });
+  labels();
+}
+// ---------- the equation of every line written ALONG it, tilted like the line, no words, no frame (teacher 2026-12-21)
+const MS = document.getElementById("meas"), LB = document.getElementById("lb");
+function labels() {
+  LB.textContent = "";
+  const k = W / (s.clientWidth || W), placed = [
+    { x: 0, y: 0, w: 58 * k, h: 196 * k },                 // the zoom buttons
+    { x: 62, y: 8, w: 120, h: 30 }, { x: W - 70, y: 6, w: 66, h: 32 } ];   // y = m and (C_f)
+  const pts = [];                                            // the curve on screen, to keep the equations off it
+  for (let i = 0; i < D.xs.length; i++) { const v = D.ys[i]; if (v != null && D.xs[i] >= x0 && D.xs[i] <= x1 && v >= Y0 && v <= Y1) pts.push([X(D.xs[i]), Y(v)]); }
+  function tag(c, tex, cands) {
+    const html = katex.renderToString(tex.replace(/\\frac/g, "\\dfrac"), { throwOnError: false });
+    MS.innerHTML = `<div class="eq">${html}</div>`; const w = MS.firstChild.offsetWidth + 4, h = MS.firstChild.offsetHeight + 2;
+    let best = null, bs = Infinity;
+    for (const [cx, cy, th] of cands(w, h)) {
+      const co = Math.cos(th), si = Math.sin(th), bw = Math.abs(co) * w + Math.abs(si) * h, bh = Math.abs(si) * w + Math.abs(co) * h;
+      const r = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+      if (r.x < PL() + 2 || r.x + bw > PL() + PW() - 2 || r.y < 22 || r.y + bh > H - 32) continue;
+      let hits = 0;                                          // curve points inside the turned box
+      for (const p of pts) { const dx = p[0] - cx, dy = p[1] - cy, lx = dx * co + dy * si, ly = -dx * si + dy * co; if (Math.abs(lx) < w / 2 + 3 && Math.abs(ly) < h / 2 + 3) hits++; }
+      const sc = hits * 3 + placed.filter(q => q.x < r.x + r.w && r.x < q.x + q.w && q.y < r.y + r.h && r.y < q.y + q.h).length * 1000;
+      if (sc < bs) { bs = sc; best = { r, cx, cy, th }; } if (sc === 0) break;
+    }
+    if (!best || bs >= 1000) return;
+    placed.push(best.r);
+    const e = document.createElement("div"); e.className = "eq"; e.style.setProperty("--c", c); e.innerHTML = html;
+    e.style.left = (best.cx / W * 100) + "%"; e.style.top = (best.cy / H * 100) + "%";
+    e.style.transform = `translate(-50%,-50%) rotate(${best.th}rad) scale(${1 / k})`;
+    LB.appendChild(e);
+  }
+  const FR = [.8, .2, .62, .38, .92, .08, .5];
+  function slanted(a, b) {                                    // centres along the visible part of y = a x + b, just above or under it
+    let xa = x0, xb = x1;
+    if (Math.abs(a) > 1e-12) { const u = (Y0 - b) / a, v = (Y1 - b) / a; xa = Math.max(x0, Math.min(u, v)); xb = Math.min(x1, Math.max(u, v)); }
+    else if (b < Y0 || b > Y1) return () => [];
+    if (xb <= xa) return () => [];
+    return (w, h) => FR.flatMap(f => {
+      const xs = xa + f * (xb - xa), px = X(xs), py = Y(a * xs + b);
+      let dx = X(xs + 1) - X(xs), dy = Y(a * xs + a + b) - py; const L = Math.hypot(dx, dy); dx /= L; dy /= L;
+      const th = Math.atan2(dy, dx);                          // the slope on screen (dx > 0: the text is never upside down)
+      const nx = dy, ny = -dx, d = h / 2 + 4;                 // normal pointing up
+      return [[px + nx * d, py + ny * d, th], [px - nx * d, py - ny * d, th]];
+    });
+  }
+  if (D.tan && tanOn) tag(C.tan, D.tan.tex, slanted(D.tan.s, D.tan.y0 - D.tan.s * D.tan.x0));
+  for (const a of D.asym) {
+    if (!a.label) continue;
+    if (a.type === "oblique" && a.a != null) tag(C.asym, a.label, slanted(a.a, a.b));
+    else if (a.type === "h" && a.val != null) tag(C.asym, a.label, slanted(0, a.val));
+    else if (a.type === "v" && a.val != null && a.val > x0 && a.val < x1)          // read from bottom to top, beside the line
+      tag(C.asym, a.label, (w, h) => FR.flatMap(f => { const yy = Y(Y0 + f * (Y1 - Y0)); return [[X(a.val) - h / 2 - 4, yy, -Math.PI / 2], [X(a.val) + h / 2 + 4, yy, -Math.PI / 2]]; }));
+  }
+}
+// the y window: the computed one, widened so that a horizontal line y = m stays in sight
+function view(m) {
+  if (zoomed) return [zoomed[2], zoomed[3]];
+  let a = D.ylim[0], b = D.ylim[1];
+  if (D.g === "m") {                   // grows by whole grid steps, so the background is redrawn only now and then
+    const q = stepOf(b - a), pad = Math.max(1, (b - a) * .08);
+    a = Math.min(a, Math.floor((m - pad) / q) * q); b = Math.max(b, Math.ceil((m + pad) / q) * q);
+  }
+  return [a, b];
+}
+const rows = document.querySelector("#t tbody"), trs = D.table.map(r => {
+  const tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
+  a.className = "m";                     // RTL table: the values of m on the RIGHT, the solutions on the left (teacher 2026-12-21)
+  try { katex.render(r[0], a, { throwOnError: false }); } catch (e) { a.textContent = r[0]; }
+  b.className = "s"; b.style.setProperty("--c", r[3]); b.innerHTML = r[2];
+  tr.append(a, b); rows.appendChild(tr); return tr;
+});
+function active(m) {
+  let k = 0;
+  D.table.forEach((r, i) => { const L = r[4] == null ? -Infinity : r[4], Hh = r[5] == null ? Infinity : r[5];
+    if ((L === Hh && Math.abs(m - L) <= .04) || (L === -Infinity && m <= Hh - .04) || (Hh === Infinity && m >= L + .04) || (L + .04 <= m && m <= Hh - .04)) k = i; });
+  return k;
+}
+function label(m) {
+  const v = fmt(m);
+  if (D.g === "m") return "y = " + v;
+  return "y = " + D.g.replace(/m/g, m < 0 ? "(" + v + ")" : v).replace(/\*/g, "");
+}
+let force = false;
+function draw(m, typing) {
+  const [a, b] = view(m);
+  const [xa, xb] = zoomed ? [zoomed[0], zoomed[1]] : D.xlim;
+  if (a !== Y0 || b !== Y1 || xa !== x0 || xb !== x1 || force) { Y0 = a; Y1 = b; x0 = xa; x1 = xb; force = false; build(); }
+  const gy = D.p.map((p, i) => p == null || D.q[i] == null ? null : p + m * D.q[i]);
+  const nl = path(gy, {});
+  line.setAttribute("d", nl.getAttribute("d")); nl.remove();
+  lab.textContent = label(m);
+  dots.textContent = "";
+  const pts = [];
+  for (let i = 0; i + 1 < D.xs.length; i++) {
+    const a = D.ys[i], b = D.ys[i + 1], c = gy[i], d = gy[i + 1];
+    if (a == null || b == null || c == null || d == null) continue;
+    const u = a - c, w = b - d;
+    if (u * w < 0 || u === 0) {
+      const xc = u === 0 ? D.xs[i] : D.xs[i] - u * (D.xs[i + 1] - D.xs[i]) / (w - u);
+      if (D.asym.some(t => t.type === "v" && Math.abs(t.val - xc) < 1e-3) || Math.abs(b - a) > (Y1 - Y0)) continue;
+      if (!pts.some(t => Math.abs(t[0] - xc) < .12)) pts.push([xc, c + (d - c) * (u === 0 ? 0 : (xc - D.xs[i]) / (D.xs[i + 1] - D.xs[i]))]);
+    }
+  }
+  const eps = (Y1 - Y0) * 2e-3;                  // tangency: |f - g| touches 0 without changing sign
+  for (let i = 1; i + 1 < D.xs.length; i++) {
+    const v = [i - 1, i, i + 1].map(j => D.ys[j] == null || gy[j] == null ? null : Math.abs(D.ys[j] - gy[j]));
+    if (v.includes(null) || v[1] > eps || v[1] > v[0] || v[1] > v[2]) continue;
+    if (!pts.some(t => Math.abs(t[0] - D.xs[i]) < .12)) pts.push([D.xs[i], gy[i]]);
+  }
+  for (const [px, py] of pts) if (py >= Y0 && py <= Y1) {
+    el("circle", { cx: X(px), cy: Y(py), r: 12, fill: C.line, opacity: .3 }, null, dots);
+    el("circle", { cx: X(px), cy: Y(py), r: 6.5, fill: C.dot, stroke: C.line, "stroke-width": 2.5 }, null, dots);
+  }
+  if (!typing) MV.value = fmt(m);
+  const k = active(m);
+  trs.forEach((tr, i) => tr.classList.toggle("on", i === k));
+  document.getElementById("now").innerHTML = D.table.length ? `<span class="sol" style="--c:${D.table[k][3]}">${D.table[k][2]}</span>` : "";
+  cur = m;
+}
+let cur = D.m0, tanOn = !!(D.tan && D.tan.on);
+const TB = document.getElementById("tanb");
+if (D.tan) {                              // show / hide (T) on the graph; on at once when the pupil typed x0
+  TB.hidden = false; TB.classList.toggle("off", !tanOn);
+  TB.onclick = () => { tanOn = !tanOn; TB.classList.toggle("off", !tanOn); build(); draw(cur); };
+}
+build();
+R.min = D.mmin; R.max = D.mmax; R.step = .01; R.value = D.m0;
+R.addEventListener("input", () => { stop(); draw(+R.value); });
+// any value typed in the box: the slider follows (its range grows if needed)
+MV.addEventListener("input", () => {
+  const v = parseFloat(MV.value.replace(",", ".").replace("−", "-"));
+  if (!isFinite(v)) return;
+  stop();
+  if (v < +R.min) R.min = Math.floor(v - 1);
+  if (v > +R.max) R.max = Math.ceil(v + 1);
+  R.value = v; draw(v, true);
+});
+MV.addEventListener("focus", () => MV.select());
+// automatic run: m from min to max, a short stop at every critical value
+let timer = null;
+function stop() { if (timer) { cancelAnimationFrame(timer); timer = null; } }
+document.getElementById("stop").onclick = stop;
+document.getElementById("play").onclick = () => {
+  stop();
+  const lo = +R.min, hi = +R.max;
+  let m = lo, last = performance.now(), wait = 0;
+  const speed = (hi - lo) / 12000, crit = D.crit.slice().sort((a, b) => a - b);
+  const tick = t => {
+    const dt = t - last; last = t;
+    if (wait > 0) wait -= dt;
+    else {
+      const nm = m + speed * dt, c = crit.find(v => v > m + 1e-9 && v <= nm);
+      if (c != null) { m = c; wait = 1300; } else m = nm;
+    }
+    if (m >= hi) { m = hi; R.value = m; draw(m); timer = null; return; }
+    R.value = m; draw(m);
+    timer = requestAnimationFrame(tick);
+  };
+  timer = requestAnimationFrame(tick);
+};
+draw(+R.value);
+// the frame takes the height of its content (wide screen: big drawing; phone: small), nothing cut
+function fit() { if (document.body.classList.contains("full")) return; try { const f = window.frameElement; if (f) { const h = Math.ceil(document.documentElement.scrollHeight) + 4; f.style.height = h + "px"; f.height = h; if (f.parentElement) f.parentElement.style.height = "auto"; } } catch (e) {} }
+new ResizeObserver(fit).observe(document.body); addEventListener("load", fit); fit();
+// ---------- zoom: buttons, two fingers, mouse wheel; move: drag (mouse, or one finger in full screen)
+function zoomAt(k, cx, cy) {              // k < 1 = closer; (cx, cy) stays in place
+  const [a, b, c, d] = zoomed || [x0, x1, Y0, Y1];
+  const w = (b - a) * k, h = (d - c) * k;
+  if (w < .05 || w > 2000) return;
+  zoomed = [cx - (cx - a) * k, cx - (cx - a) * k + w, cy - (cy - c) * k, cy - (cy - c) * k + h];
+  redraw();
+}
+function moveBy(dx, dy) { const [a, b, c, d] = zoomed || [x0, x1, Y0, Y1]; zoomed = [a + dx, b + dx, c + dy, d + dy]; redraw(); }
+let pending = false;
+function redraw() {                      // next frame, or a timer when frames are paused (page in the background)
+  if (pending) return; pending = true;
+  const go = () => { if (!pending) return; pending = false; draw(cur); };
+  requestAnimationFrame(go); setTimeout(go, 60);
+}
+const mid = () => [(x0 + x1) / 2, (Y0 + Y1) / 2];
+document.getElementById("zin").onclick = () => zoomAt(1 / 1.5, ...mid());
+document.getElementById("zout").onclick = () => zoomAt(1.5, ...mid());
+document.getElementById("zres").onclick = () => { zoomed = null; force = true; redraw(); };
+function toData(e) {                      // screen point -> (x, y) of the graph
+  const r = s.getBoundingClientRect();
+  return [iX((e.clientX - r.left) * W / r.width), iY((e.clientY - r.top) * H / r.height)];
+}
+const P = new Map(); let pinch = null;
+s.addEventListener("pointerdown", e => { P.set(e.pointerId, e); if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), c: toData({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }) }; } });
+s.addEventListener("pointermove", e => {
+  if (!P.has(e.pointerId)) return;
+  const old = P.get(e.pointerId); P.set(e.pointerId, e);
+  if (P.size === 2 && pinch) {
+    const [a, b] = [...P.values()], dd = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (dd > 10) { zoomAt(pinch.d / dd, pinch.c[0], pinch.c[1]); pinch.d = dd; }
+    e.preventDefault();
+  } else if (P.size === 1 && (e.pointerType === "mouse" || document.body.classList.contains("full"))) {
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) return;
+    const [ax, ay] = toData(old), [bx, by] = toData(e);
+    moveBy(ax - bx, ay - by);
+  }
+}, { passive: false });
+const up = e => { P.delete(e.pointerId); if (P.size < 2) pinch = null; };
+["pointerup", "pointercancel", "pointerleave"].forEach(n => s.addEventListener(n, up));
+s.addEventListener("wheel", e => {        // the wheel zooms the graph only in full screen or with Ctrl, the page keeps its scroll
+  if (!document.body.classList.contains("full") && !e.ctrlKey) return;
+  e.preventDefault();
+  const [cx, cy] = toData(e); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, cx, cy);
+}, { passive: false });
+// ---------- full screen: the frame covers the whole screen, the drawing takes all the room
+const FB = document.getElementById("zfull"); let saved = null;
+function layout() {
+  const full = document.body.classList.contains("full");
+  PH = innerWidth < 560;
+  if (full) { const r = s.getBoundingClientRect(); W = Math.max(300, Math.round(r.width)); H = Math.max(260, Math.round(r.height)); }
+  else { W = PH ? 440 : 760; H = 500; }
+  force = true; draw(cur);
+}
+function setFull(on) {
+  const f = window.frameElement;
+  document.body.classList.toggle("full", on);
+  FB.textContent = on ? "✕" : "⛶"; FB.title = on ? "خروج من الشاشة الكاملة" : "الشاشة كاملة";
+  if (f) {
+    if (on) { saved = f.getAttribute("style") || ""; f.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;z-index:2147483647;border:0;background:#0B1622"; }
+    else { f.setAttribute("style", saved || ""); }
+    try { const doc = f.ownerDocument;                                // true full screen where the browser allows it
+      if (on && doc.documentElement.requestFullscreen && !doc.fullscreenElement) doc.documentElement.requestFullscreen().catch(() => {});
+      if (!on && doc.fullscreenElement) doc.exitFullscreen().catch(() => {}); } catch (e) {}
+  }
+  setTimeout(() => { layout(); if (!on) fit(); }, 60);
+}
+FB.onclick = () => setFull(!document.body.classList.contains("full"));
+addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("full")) setFull(false); });
+addEventListener("resize", () => { if (document.body.classList.contains("full")) layout(); else labels(); });
+</script></body></html>

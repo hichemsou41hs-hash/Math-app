@@ -26,7 +26,7 @@ def ascii_to_app(s):
     if not s:
         return ""
     s = s.replace("⋅", "*").replace("·", "*").replace("×", "*").replace("÷", "/").replace("−", "-")
-    s = s.replace("\\", "")
+    s = s.replace("\\", "").replace("-:", "/")
     s = re.sub(r"root\(3\)\(", "cbrt(", s)
     s = re.sub(_FUN + r"\s+\(", r"\1(", s)                                   # ln (x) -> ln(x)
     s = re.sub(_FUN + r"\s+([A-Za-z0-9]+(?:\^[A-Za-z0-9]+)?)", r"\1(\2)", s)  # ln x -> ln(x)

@@ -107,7 +107,7 @@ def _img(rel):
 
 
 def _preview(pages, caption):
-    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة لصفحتين فقط، الملف الكامل يصلك بعد الطلب.</div>",
+    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة لصفحتين فقط" + ("" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
                 unsafe_allow_html=True)
     for p in pages:
         _img(p)
@@ -216,15 +216,16 @@ def _library():
     total = sum(f["pages"] for les in stream["lessons"] for f in les["files"])
     st.markdown(f"<div class='lib-stats'><div><b>{len(stream['lessons'])}</b>{'دروس' if len(stream['lessons']) <= 10 else 'درسًا'}</div><div><b>{total}</b>صفحة دروس وتمارين</div>"
                 f"<div><b>{len(stream['packs'])}</b>ملفات فروض واختبارات ومذكرات</div></div>"
-                f"<div class='lib-price'>كل ملفات {level['name']}: <b>{level['price']} دج</b><br>"
-                "<span style='font-size:14px'>🎁 السعر يشمل كود تفعيل تطبيق المناقشة البيانية</span></div>", unsafe_allow_html=True)
+                + ("" if _play() else f"<div class='lib-price'>كل ملفات {level['name']}: <b>{level['price']} دج</b><br>"
+                   "<span style='font-size:14px'>🎁 السعر يشمل كود تفعيل تطبيق المناقشة البيانية</span></div>"), unsafe_allow_html=True)
     with st.container(key="lib_body"):
         t_les, t_packs = st.tabs(["📖 الدروس", "📝 الفروض والاختبارات"])
         with t_les:
             _lessons(level, stream)
         with t_packs:
             _packs(level, stream)
-    _order(level, stream if len(level["streams"]) > 1 else None, cat)
+    if not _play():          # Google Play: a catalogue with free previews, never a price or a way to pay outside Play (teacher 2026-12-21)
+        _order(level, stream if len(level["streams"]) > 1 else None, cat)
 
 
 def _restore():
@@ -246,9 +247,13 @@ def _remember():
         pass
 
 
+def _play():
+    return bool(st.session_state.get("act", {}).get("play"))
+
+
 def available():
-    """the library section exists (not in the Google Play app: no price and no order there, payments policy)"""
-    return bool(catalog()) and not st.session_state.get("act", {}).get("play")
+    """the library section exists; in the Google Play app it shows the files and their previews only (no price, no order: payments policy)"""
+    return bool(catalog())
 
 
 def render():
@@ -268,5 +273,5 @@ def footer():
         f"<a href='https://www.facebook.com/share/1KHcAq6bVm/' target='_blank' rel='noopener' class='social-btn fb-btn'>{_icon('facebook')}<span>Facebook</span></a>"
         f"<a href='https://www.instagram.com/prof_hicham_math' target='_blank' rel='noopener' class='social-btn ig-btn'>{_icon('instagram')}<span>Instagram</span></a>"
         + (f"<a href='https://wa.me/{WHATSAPP}' target='_blank' rel='noopener' class='social-btn wa-btn'>{_icon('whatsapp')}<span>WhatsApp</span></a>"
-           if WHATSAPP else "")
+           if WHATSAPP and not _play() else "")         # Google Play: no direct line to order outside Play
         + "</div></div>", unsafe_allow_html=True)

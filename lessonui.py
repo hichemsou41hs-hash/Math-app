@@ -159,22 +159,39 @@ def run(fn, args, seconds=25):
     return box.get("r")
 
 
+MIME = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "tex": "text/x-tex"}
+LABEL = {"pdf": "📥 PDF", "docx": "📥 Word", "tex": "📥 LaTeX"}
+
+
 def pdf_button(ident, make, name):
-    """under the full solution: the exercise in words and its solution in a PDF, made only when the pupil asks (ident = the data of the exercise)"""
+    """under the full solution: the exercise in words and its solution, made only when the pupil asks (ident = the data of the exercise),
+    in three formats (teacher 2026-12-21: «تحميل الملف بثلاث صيغ وورد ولاتاك و pdf»): make(fmt) -> bytes, fmt = pdf | docx | tex"""
     with st.container(key="ls_pdf"):
         if st.session_state.get("ls_pdf_id") != ident:
             first = st.empty()
-            if not first.button("📄 حضّر ملف PDF: نص التمرين والحل", key="ls_pdf_go", width="stretch"):
+            if not first.button("📄 حضّر الملف: نص التمرين والحل (PDF · Word · LaTeX)", key="ls_pdf_go", width="stretch"):
                 return
             first.empty()
             st.session_state.ls_pdf_id = ident
-        with st.spinner("⏳ أكتب التمرين والحل في الملف…"):
-            b = make()
-        if not b:
+        files = {}
+        with st.spinner("⏳ أكتب التمرين والحل في الملفات…"):
+            for fmt in ("pdf", "docx", "tex"):
+                try:
+                    files[fmt] = make(fmt)
+                except Exception:
+                    files[fmt] = None
+        if not any(files.values()):
             st.session_state.ls_pdf_id = None
             st.warning("⚠️ تعذّر تحضير الملف. أعد المحاولة من فضلك.")
             return
-        st.download_button("📥 حمّل ملف PDF", data=b, file_name=name, mime="application/pdf", key="ls_pdf_dl", type="primary", width="stretch")
+        base = name.rsplit(".", 1)[0]
+        cols = st.columns(3)
+        for c, fmt in zip(cols, ("pdf", "docx", "tex")):
+            if files[fmt]:
+                c.download_button(LABEL[fmt], data=files[fmt], file_name=f"{base}.{fmt}", mime=MIME[fmt], key=f"ls_dl_{fmt}",
+                                  type="primary" if fmt == "pdf" else "secondary", width="stretch")
+        if files["tex"]:
+            st.caption("Word: المعادلات قابلة للتعديل · LaTeX: يُترجَم بـ XeLaTeX")
 
 
 def full():

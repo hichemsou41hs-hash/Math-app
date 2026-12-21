@@ -71,12 +71,25 @@ def test_activated_phone_is_open():
     assert is_open(app(code=activation.make_code(SECRET, DEV), ok=True))
 
 
-def test_google_play_version_has_no_price_and_no_library():
+def test_google_play_version_has_no_price():
     at = app(play=True)
-    assert not any(o in ("lib", "المكتبة") for o in at.radio(key="nav").options)   # no library section
     at.button(key="act_sub").click().run()
     t = texts(at)
     assert "دج" not in t and "wa.me" not in t and activation.dash(DEV) in t
+
+
+def test_google_play_library_shows_files_without_price():
+    """teacher 2026-12-21: the library exists in the phone app too, as a catalogue with free previews; no price, no order (Play payments policy)"""
+    at = app(play=True)
+    assert "المكتبة" in at.radio(key="nav").options       # options = the shown names
+    at.radio(key="nav").set_value("lib").run()
+    at.button(key="lib_lv_1as").click().run()          # one stream: the lessons show at once
+    t = texts(at)
+    assert not at.exception, at.exception
+    for bad in ("دج", "wa.me", "m.me", "طريقة الطلب"):
+        i = t.find(bad)
+        assert i < 0, (bad, t[max(0, i - 400):i + 60])
+    assert "صفحة" in t
 
 
 def test_activate_button_goes_to_the_code_box():
