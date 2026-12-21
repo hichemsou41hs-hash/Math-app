@@ -82,3 +82,21 @@ def test_tangent_typed_x0_and_drawing():
     g = (xx ** 2 + 1) / xx
     png = extras.tangent_png(g, xx, (1.0, 0.0, 2.0), [{"type": "v", "val": 0.0}, {"type": "oblique", "a": 1.0, "b": 0.0}])
     assert png[:4] == b"\x89PNG"
+
+
+def test_tangent_at_a_corner_point_is_refused():
+    """teacher's trial 2026-12-21: |x^2-4| at 2 has two half-tangents, never (T): y = 0"""
+    import sympy as sp, extras
+    x = sp.Symbol("x", real=True)
+    f = sp.Abs(x**2 - 4)
+    assert extras.tangent_data(f, x, extras.parse_x0("2")) is None
+    out = " ".join(c for k, c in extras.tangent(f, x, extras.parse_x0("-2")) if k != "data")
+    assert "نصفي مماس" in out and "x + 2" in out and "--" not in out
+    assert extras.tangent_data(f, x, extras.parse_x0("0"))[1] == 0      # a true tangent stays
+
+
+def test_ln_power_in_brackets():
+    import sympy as sp, extras
+    assert extras._lat(sp.log(2)**2 / 2) == r"\frac{\left(\ln 2\right)^{2}}{2}"
+    x = sp.Symbol("x", real=True)
+    assert r"\left(\ln 2\right)^{2}" in extras.tangent_data(x * sp.exp(-x), x, extras.parse_x0("ln(2)"))[3]

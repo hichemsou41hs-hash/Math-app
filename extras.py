@@ -48,13 +48,20 @@ def _fmt(v, nd=2):
     return ("%.*f" % (nd, v)).rstrip("0").rstrip(".").replace(".", "{,}")
 
 
+def _ln_int(s):
+    """ln of a whole number written as in class: \\ln 2, and its powers in brackets (\\ln 2)^{2}, never \\ln 2^{2} (= ln 4)"""
+    import re
+    s = re.sub(r"\\ln\{\\left\((\d+) \\right\)\}\^\{([^{}]+)\}", r"\\left(\\ln \1\\right)^{\2}", s)
+    return re.sub(r"\\ln\{\\left\((\d+) \\right\)\}", r"\\ln \1", s)
+
+
 def _lat(e):
     try:
         s = LATEX(sp.nsimplify(e, rational=False) if e.is_Float else e)
     except Exception:
         s = LATEX(e)
     import re
-    s = re.sub(r"\\ln\{\\left\((\d+) \\right\)\}", r"\\ln \1", s)                  # \ln 2
+    s = _ln_int(s)                                                                    # \ln 2, (\ln 2)^{2}
     s = re.sub(r"e\^\{-1\}(?![0-9])", r"\\frac{1}{e}", s)
     return s.replace(r"e^{\frac{1}{2}}", r"\sqrt{e}").replace(r"e^{- \frac{1}{2}}", r"\frac{1}{\sqrt{e}}")   # √e as in class
 
@@ -264,7 +271,7 @@ def _lat_rev(e):
     try:
         r = LATEX(e, order="rev-lex")
         import re
-        r = re.sub(r"\\ln\{\\left\((\d+) \\right\)\}", r"\\ln \1", r).replace(r"e^{\frac{1}{2}}", r"\sqrt{e}")
+        r = _ln_int(r).replace(r"e^{\frac{1}{2}}", r"\sqrt{e}")
         return r
     except Exception:
         return s
@@ -292,6 +299,31 @@ def tangent_data(f, x, x0=None):
     return None
 
 
+def _one_sided(f, x, x0, y0):
+    """(left, right) LaTeX of the one-sided derivative numbers when they differ, else None (teacher's test 2026-12-21: |x^2-4| at 2)"""
+    fn = _num(f, x)
+    a, b = float(x0), float(y0)
+    def q(h):
+        with np.errstate(all="ignore"):
+            v = (float(np.real(fn(a + h))) - b) / h
+        return v
+    try:
+        qs = [(q(-h), q(h)) for h in (1e-4, 1e-6)]
+    except Exception:
+        return None
+    l, r = qs[-1]
+    if not (np.isfinite(l) and np.isfinite(r)) or abs(l - r) <= 1e-3 * (1 + abs(l) + abs(r)):
+        return None
+    out = []
+    for d, v in (("-", l), ("+", r)):
+        try:
+            e = sp.limit((f - y0) / (x - x0), x, x0, d)
+            out.append(_lat(e) if e.is_real and e.is_finite else _fmt(v, 3))
+        except Exception:
+            out.append(_fmt(v, 3))
+    return out
+
+
 def tangent(f, x, x0):
     x0 = x0_value(x0)
     x0 = x0 if isinstance(x0, sp.Basic) and x0.is_number else sp.nsimplify(x0)
@@ -301,6 +333,14 @@ def tangent(f, x, x0):
         s0 = sp.simplify(d.subs(x, x0))
         if not (y0.is_real and s0.is_real) or y0.has(sp.zoo, sp.oo, sp.nan) or s0.has(sp.zoo, sp.oo, sp.nan):
             return [("text", "الدالة $f$ غير قابلة للاشتقاق عند $x_0=%s$ (أو غير معرّفة)." % _lat(x0))]
+        side = _one_sided(f, x, x0, y0)       # a corner point (|u|, piecewise...): f'(x0) from the formula is not the derivative
+        if side is not None:
+            return [("text", "الدالة $f$ غير قابلة للاشتقاق عند $x_0=%s$ :" % _lat(x0)),
+                    ("math", r"\lim_{\substack{x \to %s \\ x < %s}} \frac{f(x)-f(%s)}{%s} = %s"
+                     % (_lat(x0), _lat(x0), _lat(x0), _lat(x - x0), side[0])),
+                    ("math", r"\lim_{\substack{x \to %s \\ x > %s}} \frac{f(x)-f(%s)}{%s} = %s"
+                     % (_lat(x0), _lat(x0), _lat(x0), _lat(x - x0), side[1])),
+                    ("text", "العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن $(C_f)$ يقبل عند النقطة ذات الفاصلة $%s$ نصفي مماس، ولا يقبل مماسًا." % _lat(x0))]
         line = sp.collect(sp.expand(s0 * (x - x0) + y0), x)
         return [
             ("text", "معادلة المماس $(T)$ للمنحنى $(C_f)$ عند النقطة ذات الفاصلة $x_0=%s$ :" % _lat(x0)),
