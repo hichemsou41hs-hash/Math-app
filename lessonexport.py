@@ -47,6 +47,7 @@ PRE = r"""% ============================================================
 \usepackage{array}
 \usepackage{fancyhdr}
 \usepackage{needspace}
+\usepackage{graphicx}
 \definecolor{cBlue}{RGB}{@BLUE@}
 \definecolor{cDark}{RGB}{@DARK@}
 \definecolor{cGreen}{RGB}{@GREEN@}
@@ -58,7 +59,7 @@ PRE = r"""% ============================================================
 \newcommand{\bx}[1]{\ensuremath{\colorbox{cPale}{$\displaystyle #1$}}}
 \newcommand{\Banner}[2]{\par\begin{LTR}\begin{tcolorbox}[colback=cPale,colframe=cBlue,arc=2mm,boxrule=0.6pt,halign=center]
  \ar{{\LARGE\bfseries\color{cDark} #1}\ifx&#2&\else\\[2pt]{\large\color{gray} #2}\fi}\end{tcolorbox}\end{LTR}\par}
-\newcommand{\Head}[2]{\par\Needspace{6\baselineskip}\medskip{\large\bfseries\ifx&#1&\else\colorbox{cBlue}{\textcolor{white}{#1}}\ \fi{\addfontfeatures{Color=@DARKHEX@}#2}}\par}
+\newcommand{\Head}[2]{\par\Needspace{6\baselineskip}\medskip{\large\bfseries\ifx&#1&\else\foreignlanguage{english}{\tikz[baseline=(t.base)]\node[fill=cBlue,text=white,inner sep=2.5pt,rounded corners=1.5pt,font=\normalsize\bfseries](t){\ar{#1}};}\ \fi{\addfontfeatures{Color=@DARKHEX@}#2}}\par}
 \newcommand{\Ok}[1]{{\bfseries\addfontfeatures{Color=@GREENHEX@}#1}}
 \newcommand{\PageBox}{\begin{LTR}\tikz[baseline=(p.base)]\node[fill=black,text=white,inner sep=2.5pt,minimum width=1.6em](p){\ifnum\value{page}<10 0\fi\arabic{page}};\end{LTR}}
 \pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0.4pt}
@@ -143,10 +144,30 @@ def _tikz(els, k):
     return "\n".join(L)
 
 
-def _tex_items(its, stmt=False):
+def _png_lines(c):
+    """height of a picture of the app, in lines of text (about 7 mm), plus two"""
+    try:
+        from PIL import Image
+        w, h = Image.open(io.BytesIO(c[0])).size
+        return int(min(1.0, c[1] / 175.0) * 160 * h / w / 7) + 2
+    except Exception:
+        return 20
+
+
+def _tex_items(its, stmt=False, imgs=None):
     from lessonpdf import svg_parts
     out = []
     for k, c in _keep(its):
+        if k == "png" and imgs is not None:          # a picture made by the app (tables, graph): a file beside the .tex
+            imgs.append(c[0])
+            ns = "\\Needspace{%d\\baselineskip}\n" % _png_lines(c)   # the picture stays with the line that announces it
+            if out and out[-1].endswith("\\par\n") and not out[-1].startswith("\\par\\begin{LTR}"):
+                out.insert(len(out) - 1, ns)
+            else:
+                out.append(ns)
+            out.append("\\par\\begin{LTR}\\noindent\\hfill\\includegraphics[width=%.2f\\linewidth]{img%d.png}\\hfill\\null\\end{LTR}\\par\n"
+                       % (min(1.0, c[1] / 175.0), len(imgs)))
+            continue
         if k == "text":
             out.append(_tex_text(c) + "\\par\n")
         elif k == "ok":
@@ -366,6 +387,12 @@ def _picture(d, png, width_mm):
 def _docx_items(d, its, stmt=False):
     from lessonpdf import svg_parts
     for k, c in _keep(its):
+        if k == "png":
+            if c[0]:
+                _picture(d, c[0], c[1])
+            continue
+        if k == "data":
+            continue
         if k in ("text", "ok"):
             p = _para(d, keep=c.rstrip().endswith(":"))
             _rich(p, c, color=GREEN if k == "ok" else None, bold=k == "ok")
@@ -465,6 +492,47 @@ def to_docx(title, stmt, sections=None, sub="تمرين وحلّه المفصّ�
     b = io.BytesIO()
     d.save(b)
     return b.getvalue()
+
+
+def study(fmt, title, head_tex, blocks, name="monaqasha"):
+    """the function study of the app: blocks = [(number, title, items)], items as in the lessons plus ("png", (bytes, width_mm));
+    fmt docx -> .docx bytes; fmt tex -> .zip with main.tex and the pictures (Overleaf: New Project → Upload Project)"""
+    import re as _re
+
+    def paper(s):          # the screen colours (light tints for a dark page) are dropped: black on white paper
+        return _re.sub(r"\\(?:color|textcolor)\{#[0-9A-Fa-f]{3,6}\}", "", s) if isinstance(s, str) else s
+    blocks = [(g, paper(t), [(k, paper(c) if isinstance(c, str) else c) for k, c in its]) for g, t, its in blocks]
+    head_tex = paper(head_tex)
+    if fmt == "docx":
+        d = _docx()
+        _banner(d, title)
+        p = _para(d, "center", rtl=False)
+        _math(p, head_tex, True)
+        for g, t, its in blocks:
+            _head(d, g, t)
+            _docx_items(d, its)
+        _footer(d)
+        b = io.BytesIO()
+        d.save(b)
+        return b.getvalue()
+    imgs = []
+    T = [PRE.replace("@BLUE@", "%d,%d,%d" % BLUE).replace("@DARK@", "%d,%d,%d" % DARK).replace("@GREEN@", "%d,%d,%d" % GREEN).replace("@NAME@", NAME)
+         .replace("@DARKHEX@", "%02X%02X%02X" % DARK).replace("@GREENHEX@", "%02X%02X%02X" % GREEN)]
+    T.append(r"\Banner{%s}{}" % _tex_text(title) + "\n")
+    T.append("\\[" + _tex_math(head_tex) + "\\]\n")
+    for g, t, its in blocks:
+        if its and its[0][0] == "png":
+            T.append("\\Needspace{%d\\baselineskip}\n" % (_png_lines(its[0][1]) + 3))
+        T.append(r"\Head{%s}{%s}" % (g, _tex_text(t)) + "\n")
+        T.append(_tex_items(its, imgs=imgs))
+    T.append("\\end{document}\n")
+    import zipfile
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
+        f.writestr(f"{name}.tex", "".join(T))
+        for i, b in enumerate(imgs, 1):
+            f.writestr(f"img{i}.png", b)
+    return z.getvalue()
 
 
 def make(fmt, title, stmt, sections=None):

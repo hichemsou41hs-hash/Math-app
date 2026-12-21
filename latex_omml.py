@@ -239,8 +239,8 @@ class _P:
             return _eqarr(rows)
         if name == "lim":
             def put(sub, sup, n="lim"):
-                low = f"<m:limLow><m:e>{_r(n, normal=True)}</m:e><m:lim>{sub or ''}</m:lim></m:limLow>"
-                return f"<m:func><m:fName>{low}</m:fName><m:e></m:e></m:func>"
+                # lim with its bound under it, then a thin space: no empty argument box (Word shows it as a dotted square)
+                return f"<m:limLow><m:e>{_r(n, normal=True)}</m:e><m:lim>{sub or ''}</m:lim></m:limLow>" + _r("\u2009")
             return ("lim", put)
         if name in NARY:
             ch = NARY[name]

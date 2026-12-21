@@ -3245,7 +3245,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             'eq_bytes': eq_bytes,
             'disc_table_bytes': disc_table_bytes, 'rel_pos_tables_info': rel_pos_tables_info,
             'm_min_val': m_min_val, 'm_max_val': m_max_val, 'f_expr': f_expr, 'g_expr': g_orig,
-            'm_dom_latex': interval_latex_dz(m_dom),
+            'm_dom_latex': interval_latex_dz(m_dom), 'g_latex': sanitize_latex(g_expr),
         })
     except Exception as e:
         cache['error'] = str(e)
@@ -3828,6 +3828,96 @@ else:
         except Exception:
             return None
 
+    @st.cache_data(show_spinner=False, max_entries=12)
+    def get_study_file(fmt, f_key, g_key, m_sub_k=None, x0_k=None):
+        """the same study in Word (real equations) or LaTeX (.zip: the .tex and its pictures), teacher 2026-12-21:
+        «اضف خاصية تحميل الملف بثلاث صيغ وورد ولاتاك و pdf»; built from the data shown on the screen"""
+        import lessonexport as _lx
+        try:
+            B, its = [], [("math", cache['domain_latex_st'])]
+            for li in cache['limits_data_detailed']:
+                its.append(("math", li['main']))
+                if li['steps']:
+                    its.append(("text", "التعليل (خطوات الحساب):"))
+                    its += [("math", s_l) for s_l in li['steps']]
+                    if li.get('step_note'):
+                        its.append(("text", "(" + li['step_note'] + ")"))
+                if li.get('geo_txt'):
+                    its.append(("ok", li['geo_txt']))
+            B.append(("1", "حساب النهايات واستنتاج المقاربات العمودية والأفقية", its))
+            its = []
+            for d_s in cache.get('deriv_steps_detailed', []):
+                its.append(("text", d_s['label']))
+                its += [("math", m_s) for m_s in d_s['math_list']]
+            its += [("text", "العبارة النهائية للمشتقة:"), ("result", "f'(x) = " + cache['df_latex_str_safe'])]
+            pcs = cache.get('df_pieces')
+            if pcs:
+                its.append(("text", "كتابة $f(x)$ دون رمز القيمة المطلقة:"))
+                its += [("math", l_p) for l_p in pcs['f_lines']]
+                its.append(("text", "كتابة المشتقة على مجالات:"))
+                its += [("result", l_p) for l_p in pcs['df_lines']]
+                if pcs['notes']:
+                    its.append(("text", "العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن $f$ غير قابلة للاشتقاق عند هذه القيمة (نقطة زاوية):"))
+                    its += [("math", l_p) for l_p in pcs['notes']]
+            B.append(("2", "حساب الدالة المشتقة", its))
+            its = [("png", (cache['var_table_bytes'], 175))] if cache.get('var_table_bytes') else []
+            for a_n in cache.get('alpha_notes', []):
+                its.append(("text", a_n['label']))
+                its += [("math", l_a) for l_a in a_n['lines']]
+            B.append(("3", "جدول التغيرات", its))
+            n_s = 4
+            if cache.get('rel_pos_tables_info'):
+                its = []
+                for od in cache['rel_pos_tables_info']:
+                    tg = od['target_latex']
+                    its += [("text", fr"بما أن $\lim_{{x \to {tg}}} f(x) = \pm\infty$، نبحث عن معامل التوجيه $a$ ثم $b$ بجوار ${tg}$:"),
+                            ("math", fr"a = \lim_{{x \to {tg}}} \frac{{f(x)}}{{x}} = {od['a_lat']}"),
+                            ("math", fr"b = \lim_{{x \to {tg}}} [f(x) {minus_ax(od['a_lat'])}] = {od['b_lat']}"),
+                            ("math", fr"\lim_{{x \to {tg}}} \left[ f(x) - ({od['line_lat']}) \right] = \lim_{{x \to {tg}}} \left( {od['rem_lat']} \right) = 0"),
+                            ("ok", fr"ومنه المنحنى $(C_f)$ يقبل مستقيماً مقارباً مائلاً $(\Delta)$ بجوار ${tg}$ معادلته: $y = {od['line_lat']}$")]
+                B.append((str(n_s), r"استنتاج معادلة المستقيم المقارب المائل $(\Delta)$", its))
+                n_s += 1
+                its = []
+                for od in cache['rel_pos_tables_info']:
+                    its += [("text", "ندرس إشارة الفرق بين عبارة الدالة ومعادلة المستقيم المقارب المائل:"), ("math", fr"f(x) - y = {od['rem_lat']}")]
+                    if od.get('rel_pos_bytes'):
+                        its.append(("png", (od['rel_pos_bytes'], 175)))
+                B.append((str(n_s), r"الوضع النسبي بين المقارب المائل $(\Delta)$ والمنحنى $(C_f)$", its))
+                n_s += 1
+            ex_f = None
+            try:
+                vas_f = tuple(sorted({round(a_v['val'], 6) for a_v in cache['unique_asymptotes'] if a_v['type'] == 'v' and a_v['val'] is not None}))
+                ex_f = get_extras(sp.srepr(cache['f_expr']), cache['f_expr'], x0_k, vas_f)
+            except Exception:
+                ex_f = None
+            if ex_f and not isinstance(ex_f, dict):
+                for title_s, items_s in ex_f:
+                    B.append((str(n_s), title_s, items_s))
+                    n_s += 1
+            fig_l, _ = draw_plot(0, mode='light')
+            B.append((str(n_s), "التمثيل البياني للدالة $(C_f)$", [("png", (fig_to_bytes(fig_l), 165))]))
+            plt.close(fig_l)
+            n_s += 1
+            g_lat = cache.get('g_latex') or sanitize_latex(cache['g_expr'])
+            rows_d = [["قيم الوسيط $m$", "عدد وإشارة حلول المعادلة"]] + [["$" + m_l + "$", s_t] for m_l, s_t, _l, _h in cache['final_table']]
+            B.append((str(n_s), "المناقشة البيانية", [("text", "حلول المعادلة هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذي المعادلة:"),
+                                                      ("math", fr"f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}"), ("tabler", rows_d)]))
+            n_s += 1
+            if ex_f and not isinstance(ex_f, dict):
+                its = []
+                for case_k, (_k, t_k) in zip(("abs", "even"), extras.ABS_EXPLAIN):
+                    its.append(("text", t_k))
+                    png_k = get_abs_png(sp.srepr(cache['f_expr']), cache['f_expr'], float(min(cache.get('plot_x_bound', 6.0) or 6.0, 12.0)), False,
+                                        (cache.get('plot_y_min', -8.0), cache.get('plot_y_max', 8.0)), case_k)
+                    if png_k:
+                        its.append(("png", (png_k, 150)))
+                B.append((str(n_s), "استنتاج منحنيي الدالتين $|f(x)|$ و $f(|x|)$", its))
+            return _lx.study(fmt, "المناقشة البيانية ودراسة تغيرات دالة", "f(x) = " + sanitize_latex(cache['f_expr']), B)
+        except Exception:
+            import traceback
+            print("study file", fmt, traceback.format_exc())     # server log / browser console of the offline version
+            return None
+
     if st.session_state.auto_play and not is_param_mode:
         m_val = st.session_state.m_anim
         stop_points = sorted(list(set(([0.0] if not m_critical_num else m_critical_num + [m_critical_num[0]-1.5, m_critical_num[-1]+1.5] + [(m_critical_num[i]+m_critical_num[i+1])/2.0 for i in range(len(m_critical_num)-1)]))))
@@ -3994,19 +4084,26 @@ else:
 
     if PDF_ENABLED and not st.session_state.auto_play:
         pdf_key = (current_f, current_g, m_val_param_selected, st.session_state.get("tan_x0"))
-        if st.button("📄 تجهيز ملف PDF", width='stretch'):
-            with st.spinner("جاري إنشاء ملف الـ PDF..."):
-                st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", st.session_state.get("tan_x0")))
+        if st.button("📄 تجهيز الملف: الدراسة والحل (PDF · Word · LaTeX)", width='stretch'):
+            with st.spinner("جاري إنشاء الملفات..."):
+                x0_p = st.session_state.get("tan_x0")
+                st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", x0_p))
+                st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in ("docx", "tex")})
         _pd = st.session_state.get("pdf_data")
         pdf_bytes = _pd[1] if (_pd and _pd[0] == pdf_key) else None
-        if pdf_bytes:
-            st.download_button(
-                label="📥 تحميل الحل والدراسة كملف PDF",
-                data=pdf_bytes,
-                file_name="monaqasha_souaissia.pdf",
-                mime="application/pdf",
-                disabled=st.session_state.auto_play
-            )
+        _sf = st.session_state.get("study_files")
+        other_f = _sf[1] if (_sf and _sf[0] == pdf_key) else {}
+        if pdf_bytes or any(other_f.values()):
+            c_p, c_w, c_t = st.columns(3)
+            if pdf_bytes:
+                c_p.download_button("📥 PDF", data=pdf_bytes, file_name="monaqasha_souaissia.pdf", mime="application/pdf",
+                                    disabled=st.session_state.auto_play, type="primary", width="stretch")
+            if other_f.get("docx"):
+                c_w.download_button("📥 Word", data=other_f["docx"], file_name="monaqasha_souaissia.docx",
+                                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", width="stretch")
+            if other_f.get("tex"):
+                c_t.download_button("📥 LaTeX", data=other_f["tex"], file_name="monaqasha_souaissia_latex.zip", mime="application/zip", width="stretch")
+            st.caption("Word: المعادلات قابلة للتعديل · LaTeX: ملف مضغوط فيه ‎.tex‎ والصور، يُفتح في Overleaf (Upload Project) ويُترجَم بـ XeLaTeX")
         elif _pd and _pd[0] == pdf_key:
             # فشل التجهيز (خط غير متوفر أو خطأ): رسالة واضحة، ولا نحتفظ بالفشل في الذاكرة كي تنجح المحاولة التالية
             get_cached_pdf_bytes.clear()
