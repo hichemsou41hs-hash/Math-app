@@ -45,13 +45,13 @@ body.full #gw{flex:1;min-height:0} body.full svg{height:100%;touch-action:none}
 body.full .hint, body.full table, body.full #tanb{display:none} body.full #now{min-height:0;margin:4px 0 0 0} body.full .bar{margin:6px 0 0 0}
 body.full .row{margin:6px 2px 0 2px}
 /* the name and equation of every line beside it, so the pupil tells the tangent from an asymptote (teacher 2026-12-21) */
-.tag{display:inline-block;padding:3px 8px 4px;border-radius:8px;background:rgba(11,22,34,.84);border:1px solid var(--c);color:var(--c);
-     font-size:17px;line-height:1.15;text-align:center;white-space:nowrap;box-shadow:0 0 10px color-mix(in srgb,var(--c) 30%,transparent)}
-.tag small{display:block;direction:rtl;font:700 13px Tajawal,"Segoe UI",sans-serif;opacity:.95;margin-bottom:1px}
-.tag .katex{color:var(--c);font-size:1em}
+#lb{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:14px}
+.eq{position:absolute;color:var(--c);font-size:18px;line-height:1;white-space:nowrap;transform-origin:center;
+    text-shadow:0 0 3px #0F1C2E,0 0 6px #0F1C2E,0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
+.eq .katex{color:inherit;font-size:1em}
 #meas{position:absolute;left:-9999px;top:0;visibility:hidden}
 </style></head><body>
-<div id="gw"><svg id="s"></svg><div class="tools"><button id="zin" title="تقريب">＋</button><button id="zout" title="تبعيد">−</button><button id="zres" title="الرسم الأصلي">⟲</button><button id="zfull" title="الشاشة كاملة">⛶</button></div></div>
+<div id="gw"><svg id="s"></svg><div id="lb"></div><div class="tools"><button id="zin" title="تقريب">＋</button><button id="zout" title="تبعيد">−</button><button id="zres" title="الرسم الأصلي">⟲</button><button id="zfull" title="الشاشة كاملة">⛶</button></div></div>
 <div class="row"><label class="mbox"><span>m =</span><input id="mv" inputmode="decimal" autocomplete="off"></label><input id="r" type="range"></div>
 <div class="hint">اسحب المؤشر، أو اكتب أي قيمة لـ m في الخانة · للتكبير: ＋ − أو بإصبعين، وفي الشاشة الكاملة اسحب الرسم لتحريكه</div>
 <div class="bar"><button id="play">▶ تشغيل المناقشة آليًا</button><button id="stop">⏹ إيقاف</button><button id="tanb" hidden>📐 إظهار / إخفاء المماس (T)</button></div>
@@ -129,32 +129,37 @@ function build() {
   dots = el("g", { "clip-path": "url(#pa)" });
   labels();
 }
-// ---------- labels beside the lines: type in words + equation (KaTeX), on a free place along the line
-const MS = document.getElementById("meas");
+// ---------- the equation of every line written ALONG it, tilted like the line, no words, no frame (teacher 2026-12-21)
+const MS = document.getElementById("meas"), LB = document.getElementById("lb");
 function labels() {
+  LB.textContent = "";
   const k = W / (s.clientWidth || W), placed = [
     { x: 0, y: 0, w: 58 * k, h: 196 * k },                 // the zoom buttons
     { x: 62, y: 8, w: 120, h: 30 }, { x: W - 70, y: 6, w: 66, h: 32 } ];   // y = m and (C_f)
-  const pts = [];                                            // the curve on screen, to keep labels off it
+  const pts = [];                                            // the curve on screen, to keep the equations off it
   for (let i = 0; i < D.xs.length; i++) { const v = D.ys[i]; if (v != null && D.xs[i] >= x0 && D.xs[i] <= x1 && v >= Y0 && v <= Y1) pts.push([X(D.xs[i]), Y(v)]); }
-  const hit = r => pts.reduce((n, p) => n + (p[0] > r.x - 3 && p[0] < r.x + r.w + 3 && p[1] > r.y - 3 && p[1] < r.y + r.h + 3), 0);
-  function tag(c, word, tex, cands) {
-    const html = `<div class="tag" style="--c:${c}"><small>${word}</small>${katex.renderToString(tex.replace(/\\frac/g, "\\dfrac"), { throwOnError: false })}</div>`;
-    MS.innerHTML = html; const w = MS.firstChild.offsetWidth + 2, h = MS.firstChild.offsetHeight + 2;
+  function tag(c, tex, cands) {
+    const html = katex.renderToString(tex.replace(/\\frac/g, "\\dfrac"), { throwOnError: false });
+    MS.innerHTML = `<div class="eq">${html}</div>`; const w = MS.firstChild.offsetWidth + 4, h = MS.firstChild.offsetHeight + 2;
     let best = null, bs = Infinity;
-    for (const [cx, cy] of cands(w, h)) {
-      const r = { x: cx - w / 2, y: cy - h / 2, w, h };
-      if (r.x < PL() + 2 || r.x + w > PL() + PW() - 2 || r.y < 22 || r.y + h > H - 32) continue;
-      const sc = hit(r) * 3 + placed.filter(q => q.x < r.x + r.w && r.x < q.x + q.w && q.y < r.y + r.h && r.y < q.y + q.h).length * 1000;
-      if (sc < bs) { bs = sc; best = r; } if (sc === 0) break;
+    for (const [cx, cy, th] of cands(w, h)) {
+      const co = Math.cos(th), si = Math.sin(th), bw = Math.abs(co) * w + Math.abs(si) * h, bh = Math.abs(si) * w + Math.abs(co) * h;
+      const r = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+      if (r.x < PL() + 2 || r.x + bw > PL() + PW() - 2 || r.y < 22 || r.y + bh > H - 32) continue;
+      let hits = 0;                                          // curve points inside the turned box
+      for (const p of pts) { const dx = p[0] - cx, dy = p[1] - cy, lx = dx * co + dy * si, ly = -dx * si + dy * co; if (Math.abs(lx) < w / 2 + 3 && Math.abs(ly) < h / 2 + 3) hits++; }
+      const sc = hits * 3 + placed.filter(q => q.x < r.x + r.w && r.x < q.x + q.w && q.y < r.y + r.h && r.y < q.y + q.h).length * 1000;
+      if (sc < bs) { bs = sc; best = { r, cx, cy, th }; } if (sc === 0) break;
     }
     if (!best || bs >= 1000) return;
-    placed.push(best);
-    const fo = el("foreignObject", { x: best.x, y: best.y, width: best.w, height: best.h });
-    fo.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`;
+    placed.push(best.r);
+    const e = document.createElement("div"); e.className = "eq"; e.style.setProperty("--c", c); e.innerHTML = html;
+    e.style.left = (best.cx / W * 100) + "%"; e.style.top = (best.cy / H * 100) + "%";
+    e.style.transform = `translate(-50%,-50%) rotate(${best.th}rad) scale(${1 / k})`;
+    LB.appendChild(e);
   }
   const FR = [.8, .2, .62, .38, .92, .08, .5];
-  function slanted(a, b) {                                    // centres along the visible part of y = a x + b, on both sides
+  function slanted(a, b) {                                    // centres along the visible part of y = a x + b, just above or under it
     let xa = x0, xb = x1;
     if (Math.abs(a) > 1e-12) { const u = (Y0 - b) / a, v = (Y1 - b) / a; xa = Math.max(x0, Math.min(u, v)); xb = Math.min(x1, Math.max(u, v)); }
     else if (b < Y0 || b > Y1) return () => [];
@@ -162,18 +167,18 @@ function labels() {
     return (w, h) => FR.flatMap(f => {
       const xs = xa + f * (xb - xa), px = X(xs), py = Y(a * xs + b);
       let dx = X(xs + 1) - X(xs), dy = Y(a * xs + a + b) - py; const L = Math.hypot(dx, dy); dx /= L; dy /= L;
-      let nx = dy, ny = -dx; if (ny > 0) { nx = -nx; ny = -ny; }
-      const d = (Math.abs(nx) * w + Math.abs(ny) * h) / 2 + 7;
-      return [[px + nx * d, py + ny * d], [px - nx * d, py - ny * d]];
+      const th = Math.atan2(dy, dx);                          // the slope on screen (dx > 0: the text is never upside down)
+      const nx = dy, ny = -dx, d = h / 2 + 4;                 // normal pointing up
+      return [[px + nx * d, py + ny * d, th], [px - nx * d, py - ny * d, th]];
     });
   }
-  if (D.tan && tanOn) tag(C.tan, "المماس", D.tan.tex, slanted(D.tan.s, D.tan.y0 - D.tan.s * D.tan.x0));
+  if (D.tan && tanOn) tag(C.tan, D.tan.tex, slanted(D.tan.s, D.tan.y0 - D.tan.s * D.tan.x0));
   for (const a of D.asym) {
     if (!a.label) continue;
-    if (a.type === "oblique" && a.a != null) tag(C.asym, "مقارب مائل", a.label, slanted(a.a, a.b));
-    else if (a.type === "h" && a.val != null) tag(C.asym, "مقارب أفقي", a.label, slanted(0, a.val));
-    else if (a.type === "v" && a.val != null && a.val > x0 && a.val < x1)
-      tag(C.asym, "مقارب عمودي", a.label, (w, h) => FR.flatMap(f => { const yy = Y(Y0 + f * (Y1 - Y0)); return [[X(a.val) + w / 2 + 7, yy], [X(a.val) - w / 2 - 7, yy]]; }));
+    if (a.type === "oblique" && a.a != null) tag(C.asym, a.label, slanted(a.a, a.b));
+    else if (a.type === "h" && a.val != null) tag(C.asym, a.label, slanted(0, a.val));
+    else if (a.type === "v" && a.val != null && a.val > x0 && a.val < x1)          // read from bottom to top, beside the line
+      tag(C.asym, a.label, (w, h) => FR.flatMap(f => { const yy = Y(Y0 + f * (Y1 - Y0)); return [[X(a.val) - h / 2 - 4, yy, -Math.PI / 2], [X(a.val) + h / 2 + 4, yy, -Math.PI / 2]]; }));
   }
 }
 // the y window: the computed one, widened so that a horizontal line y = m stays in sight
@@ -355,5 +360,5 @@ function setFull(on) {
 }
 FB.onclick = () => setFull(!document.body.classList.contains("full"));
 addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("full")) setFull(false); });
-addEventListener("resize", () => { if (document.body.classList.contains("full")) layout(); });
+addEventListener("resize", () => { if (document.body.classList.contains("full")) layout(); else labels(); });
 </script></body></html>
