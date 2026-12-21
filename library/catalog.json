@@ -258,6 +258,10 @@
         {
          "type": "سلسلة تمارين مع الحلول المفصلة",
          "pages": 35
+        },
+        {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 35
         }
        ],
        "preview": [
@@ -475,6 +479,10 @@
         {
          "type": "سلسلة تمارين مع الحلول المفصلة",
          "pages": 35
+        },
+        {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 35
         }
        ],
        "preview": [
@@ -688,6 +696,10 @@
         {
          "type": "ملخص الدرس",
          "pages": 13
+        },
+        {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 35
         },
         {
          "type": "سلسلة تمارين مع الحلول المفصلة",
@@ -912,7 +924,15 @@
        "preview": [
         "previews/molakhas_exp_3as-1.webp",
         "previews/molakhas_exp_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 238,
+        "preview": [
+         "previews/majalla_exp_2027-1.webp",
+         "previews/majalla_exp_2027-2.webp"
+        ]
+       }
       },
       {
        "name": "الدالة اللوغاريتمية",
@@ -933,7 +953,15 @@
        "preview": [
         "previews/molakhas_ln_3as-1.webp",
         "previews/molakhas_ln_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 194,
+        "preview": [
+         "previews/majalla_ln_2027-1.webp",
+         "previews/majalla_ln_2027-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال القوى والجذر النوني",
@@ -1051,7 +1079,15 @@
        "preview": [
         "previews/molakhas_proba_3as-1.webp",
         "previews/molakhas_proba_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 93,
+        "preview": [
+         "previews/majalla_proba_2026-1.webp",
+         "previews/majalla_proba_2026-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد المركبة والتحويلات النقطية",
@@ -1174,7 +1210,15 @@
        "preview": [
         "previews/molakhas_exp_3as-1.webp",
         "previews/molakhas_exp_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 238,
+        "preview": [
+         "previews/majalla_exp_2027-1.webp",
+         "previews/majalla_exp_2027-2.webp"
+        ]
+       }
       },
       {
        "name": "الدالة اللوغاريتمية",
@@ -1195,7 +1239,15 @@
        "preview": [
         "previews/molakhas_ln_3as-1.webp",
         "previews/molakhas_ln_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 194,
+        "preview": [
+         "previews/majalla_ln_2027-1.webp",
+         "previews/majalla_ln_2027-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال القوى والجذر النوني",
@@ -1313,7 +1365,15 @@
        "preview": [
         "previews/molakhas_arith_3as-1.webp",
         "previews/molakhas_arith_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 125,
+        "preview": [
+         "previews/majalla_arith_2026-1.webp",
+         "previews/majalla_arith_2026-2.webp"
+        ]
+       }
       },
       {
        "name": "الاحتمالات",
@@ -1334,7 +1394,15 @@
        "preview": [
         "previews/molakhas_proba_3as-1.webp",
         "previews/molakhas_proba_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 93,
+        "preview": [
+         "previews/majalla_proba_2026-1.webp",
+         "previews/majalla_proba_2026-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد المركبة والتحويلات النقطية",
@@ -1457,7 +1525,15 @@
        "preview": [
         "previews/molakhas_exp_3as-1.webp",
         "previews/molakhas_exp_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 238,
+        "preview": [
+         "previews/majalla_exp_2027-1.webp",
+         "previews/majalla_exp_2027-2.webp"
+        ]
+       }
       },
       {
        "name": "الدالة اللوغاريتمية",
@@ -1478,7 +1554,15 @@
        "preview": [
         "previews/molakhas_ln_3as-1.webp",
         "previews/molakhas_ln_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 194,
+        "preview": [
+         "previews/majalla_ln_2027-1.webp",
+         "previews/majalla_ln_2027-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال القوى والجذر النوني",
@@ -1596,7 +1680,15 @@
        "preview": [
         "previews/molakhas_arith_3as-1.webp",
         "previews/molakhas_arith_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 125,
+        "preview": [
+         "previews/majalla_arith_2026-1.webp",
+         "previews/majalla_arith_2026-2.webp"
+        ]
+       }
       },
       {
        "name": "الاحتمالات",
@@ -1617,7 +1709,15 @@
        "preview": [
         "previews/molakhas_proba_3as-1.webp",
         "previews/molakhas_proba_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 93,
+        "preview": [
+         "previews/majalla_proba_2026-1.webp",
+         "previews/majalla_proba_2026-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد المركبة والتحويلات النقطية",
