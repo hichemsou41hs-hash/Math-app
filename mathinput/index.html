@@ -140,7 +140,7 @@ function lesson(k) {                      // the page of keys of a lesson tool
 }
 function setLabel(el, t) {                // "u_{n+1} =" -> u with a real subscript
   el.textContent = "";
-  t.split(/_\{([^}]*)\}/).forEach((p, i) => {
+  t.replace(/_([A-Za-z0-9])(?![{\w])/g, "_{$1}").split(/_\{([^}]*)\}/).forEach((p, i) => {     // x_0 or x_{0}: a real subscript
     const e = document.createElement(i % 2 ? "sub" : "span"); e.textContent = p; if (i % 2) e.style.fontSize = "62%"; el.appendChild(e); });
 }
 // labels drawn in HTML so they stay inside the key on narrow phones

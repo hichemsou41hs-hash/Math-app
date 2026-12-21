@@ -3355,6 +3355,14 @@ else:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "disc_live.html"), encoding="utf-8") as f_d:
             return f_d.read()
 
+    @st.cache_data(show_spinner=False, max_entries=60)
+    def get_tan_data(key_k, _f_expr_k, x0_k):
+        x_k = [s_k for s_k in _f_expr_k.free_symbols if s_k.name == 'x']
+        try:
+            return extras.tangent_data(_f_expr_k, x_k[0], x0_k) if x_k else None
+        except Exception:
+            return None
+
     def disc_live_data():
         """data of disc_live.html, or None when y = g(x, m) is not affine in m (then the server draws each frame)"""
         try:
@@ -3377,7 +3385,10 @@ else:
                              if a['type'] in ('v', 'h', 'oblique')],
                     "g": current_g.strip(), "mmin": float(m_min_val), "mmax": float(m_max_val), "m0": float(m_min_val),
                     "crit": [float(c) for c in (m_critical_num or []) if np.isfinite(c)],
-                    "table": [[m_l, None, sol_text_html(s_t), get_sol_color_html(s_t), fin(L_t), fin(H_t)] for m_l, s_t, L_t, H_t in cache['final_table']]}
+                    "table": [[m_l, None, sol_text_html(s_t), get_sol_color_html(s_t), fin(L_t), fin(H_t)] for m_l, s_t, L_t, H_t in cache['final_table']],
+                    # the tangent (T) of the «أسئلة مكمّلة» drawn on the function's own graph (teacher 2026-12-21); shown at once when the pupil typed x0
+                    "tan": (lambda d_t: {"x0": d_t[0], "s": d_t[1], "y0": d_t[2], "tex": d_t[3], "on": bool(st.session_state.get("tan_x0"))}
+                            if d_t and all(np.isfinite(d_t[:3])) else None)(get_tan_data(sp.srepr(cache['f_expr']), cache['f_expr'], st.session_state.get("tan_x0")))}
         except Exception:
             return None
 
@@ -3899,18 +3910,10 @@ else:
             return None
         return _run_with_deadline(extras.complete_study, (_f_expr_k, x_k[0], x0_k, vas_k), 25)
 
-    @st.cache_data(show_spinner=False, max_entries=30)
-    def get_tan_png(key_k, _f_expr_k, tan_k, asym_k, bound_k):
-        x_k = [s_k for s_k in _f_expr_k.free_symbols if s_k.name == 'x']
-        try:
-            return extras.tangent_png(_f_expr_k, x_k[0], tan_k, cache['unique_asymptotes'], x_bound=bound_k) if x_k else None
-        except Exception:
-            return None
-
     def tangent_input():
         """x0 typed with the maths keyboard: 2, -1/2, e, √e, ln 2… (teacher 2026-12-21); empty = automatic choice"""
         st.markdown("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):")      # plain Markdown: KaTeX is not drawn inside an HTML div
-        v_t = _lui.keyboard("tan_kbd", st.session_state.get("tan_tex", ""), letters="num", f_label="x_0 =", go="معادلة المماس",
+        v_t = _lui.keyboard("tan_kbd", st.session_state.get("tan_tex", ""), letters="num", f_label="x_{0} =", go="معادلة المماس",
                             sync=st.session_state.get("tan_sync", 0))
         if v_t and v_t.get("n") != st.session_state.get("tan_n"):
             st.session_state.tan_n = v_t.get("n")
@@ -3966,12 +3969,8 @@ else:
                             tangent_input()
                         st.markdown(f"<div dir='rtl' style='text-align:right; color:#38BDF8'>\n\n#### {i_s}. {title_s}\n\n</div>", unsafe_allow_html=True)
                         show_extra_items(items_s)
-                        tan_d = next((c_t["tangent"] for k_t, c_t in items_s if k_t == "data" and "tangent" in c_t), None)
-                        if tan_d:                         # teacher 2026-12-21: draw (T) with (C_f) and the asymptotes
-                            png_t = get_tan_png(sp.srepr(cache['f_expr']), cache['f_expr'], tuple(tan_d), repr(cache['unique_asymptotes']),
-                                                float(min(cache.get('plot_x_bound', 8.0) or 8.0, 12.0)))
-                            if png_t:
-                                st.image(png_t, width='stretch')
+                        if "المماس" in title_s and any(k_t == "data" for k_t, _ in items_s):     # (T) is drawn on the graph of the discussion above
+                            st.markdown("📈 المماس $(T)$ مرسوم في معلم الدالة أعلاه، مع المنحنى والمقاربات.")
             with st.expander("🪞 منحنيا الدالتين |f(x)| و f(|x|)", expanded=False):
                 for (case_k, colour_k), (_, text_k) in zip((("abs", "#F97316"), ("even", "#22C55E")), extras.ABS_EXPLAIN):
                     st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; font-weight:bold'>\n\n{colour_math(text_k, colour_k)}\n\n</div>", unsafe_allow_html=True)

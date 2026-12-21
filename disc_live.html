@@ -7,7 +7,7 @@
 *{box-sizing:border-box} html,body{margin:0;background:transparent;font-family:Tajawal,"Segoe UI",Roboto,sans-serif;color:#E9F1F4}
 svg{display:block;width:100%;border:1px solid rgba(143,214,232,.35);border-radius:14px;direction:ltr;touch-action:pan-y;
     box-shadow:0 0 0 1px rgba(15,28,46,.6),0 8px 26px rgba(0,0,0,.35),inset 0 0 40px rgba(143,214,232,.06)}
-.bar{display:flex;gap:8px;direction:rtl;margin:10px 0 4px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;direction:rtl;margin:10px 0 4px 0}
 button{font-family:inherit;cursor:pointer;border-radius:12px;border:1px solid rgba(143,214,232,.35);background:#1B2F45;color:#E9F1F4;font-weight:700;font-size:15px;height:42px;padding:0 12px;flex:1;-webkit-tap-highlight-color:transparent}
 #play{background:linear-gradient(135deg,#F2C177,#D99A45);color:#0B1622;border:0;font-weight:800}
 .row{display:flex;align-items:center;gap:10px;direction:ltr;margin:8px 2px}
@@ -17,33 +17,34 @@ button{font-family:inherit;cursor:pointer;border-radius:12px;border:1px solid rg
 input[type=range]{flex:1;height:34px;accent-color:#E8B56A;touch-action:none}
 .hint{direction:rtl;text-align:center;color:#9FB3C4;font-size:12.5px;margin:-2px 0 2px 0}
 #now{direction:rtl;text-align:center;min-height:40px;margin:6px 0 10px 0}
-#now .sol{font-size:18px;font-weight:800;padding:6px 18px}
+#now .sol{display:inline-block;font-size:18px;font-weight:800;padding:7px 20px;border-radius:12px;color:var(--c);
+     background:color-mix(in srgb,var(--c) 20%,#122236);box-shadow:0 0 18px color-mix(in srgb,var(--c) 35%,transparent);text-shadow:0 0 10px color-mix(in srgb,var(--c) 75%,transparent)}
 table{width:100%;border-collapse:collapse;direction:rtl;border:1.5px solid rgba(143,214,232,.55);border-radius:12px;overflow:hidden}
 th{background:#1C3352;color:#E9F1F4;font-size:14.5px;font-weight:800;padding:9px 6px;border:1px solid rgba(143,214,232,.45)}
 td{padding:9px 8px;text-align:center;font-size:16px;font-weight:700;background:#122236;border:1px solid rgba(143,214,232,.35);transition:background .15s}
 td.m{white-space:nowrap;direction:ltr;color:#F2C177;width:44%}
 td.m .katex{color:#F2C177}
 tr:nth-child(even) td{background:#152A40}
-/* the solutions: a coloured pill that glows */
-.sol{display:inline-block;padding:5px 12px;border-radius:14px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);
-     color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 70%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--c) 30%,transparent);line-height:1.5}
+/* the solutions: the whole cell lit in its colour, no frame (teacher 2026-12-21) */
+td.s{color:var(--c);background:color-mix(in srgb,var(--c) 15%,#122236) !important;text-shadow:0 0 8px color-mix(in srgb,var(--c) 65%,transparent);line-height:1.5}
 tr.on td{background:#24405E}
-tr.on td.m{box-shadow:inset -3px 0 0 #E8B56A}
-tr.on .sol{background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--c) 65%,transparent),inset 0 0 8px color-mix(in srgb,var(--c) 30%,transparent);
-     text-shadow:0 0 10px var(--c)}
+tr.on td.s{background:color-mix(in srgb,var(--c) 30%,#122236) !important;box-shadow:inset 0 0 18px color-mix(in srgb,var(--c) 45%,transparent);text-shadow:0 0 12px var(--c)}
 tr.on{outline:2px solid #E8B56A;outline-offset:-2px}
+#tanb{flex:1 1 100%;padding:0 14px;color:#6EE7A0;border-color:rgba(110,231,160,.5)}
+#tanb.off{color:#9FB3C4;border-color:rgba(143,214,232,.35);opacity:.8}
 text{font-family:"Times New Roman",serif}
 </style></head><body>
 <svg id="s"></svg>
 <div class="row"><label class="mbox"><span>m =</span><input id="mv" inputmode="decimal" autocomplete="off"></label><input id="r" type="range"></div>
 <div class="hint">اسحب المؤشر، أو اكتب أي قيمة لـ m في الخانة</div>
-<div class="bar"><button id="play">▶ تشغيل المناقشة آليًا</button><button id="stop">⏹ إيقاف</button></div>
+<div class="bar"><button id="play">▶ تشغيل المناقشة آليًا</button><button id="stop">⏹ إيقاف</button><button id="tanb" hidden>📐 إظهار / إخفاء المماس (T)</button></div>
 <div id="now"></div>
 <table id="t"><thead><tr><th>قيم الوسيط <i style="font-family:'Times New Roman',serif">m</i></th><th>عدد وإشارة حلول المعادلة</th></tr></thead><tbody></tbody></table>
 <script>
 const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s"), R = document.getElementById("r"), MV = document.getElementById("mv");
 const PH = innerWidth < 560, W = PH ? 440 : 760, H = PH ? 500 : 500, [x0, x1] = D.xlim;     // phone: taller drawing, bigger text
-const C = { grid: "rgba(143,214,232,.10)", grid2: "rgba(143,214,232,.20)", axis: "#E9F1F4", tick: "#B9CCD9", curve: "#8FD6E8", asym: "#C9A8F5", line: "#E8B56A", dot: "#FF8A65" };
+// colours (teacher 2026-12-21: the pale curve and the lilac asymptote rejected): vivid sky-blue curve, rose asymptotes, gold line y = m, green tangent
+const C = { grid: "rgba(143,214,232,.10)", grid2: "rgba(143,214,232,.20)", axis: "#E9F1F4", tick: "#B9CCD9", curve: "#38BDF8", asym: "#FB7185", line: "#F5C46B", dot: "#FFF6E0", tan: "#4ADE80" };
 s.setAttribute("viewBox", `0 0 ${W} ${H}`);
 let Y0 = D.ylim[0], Y1 = D.ylim[1];
 const X = v => (PH ? 30 : 40) + (v - x0) / (x1 - x0) * (W - (PH ? 42 : 60)), Y = v => H - 30 - (v - Y0) / (Y1 - Y0) * (H - 50);
@@ -89,7 +90,17 @@ function build() {
     else if (a.type === "h" && a.val != null) el("line", Object.assign({ x1: X(x0), x2: X(x1), y1: Y(a.val), y2: Y(a.val) }, st));
     else if (a.type === "oblique" && a.a != null) el("line", Object.assign({ x1: X(x0), x2: X(x1), y1: Y(clipY(a.a * x0 + a.b)), y2: Y(clipY(a.a * x1 + a.b)) }, st));
   }
-  path(D.ys, { stroke: C.curve, "stroke-width": 3.2, "stroke-linejoin": "round", filter: "url(#glow)" });
+  if (D.tan && tanOn) {                // the tangent (T) and its point A
+    const T = D.tan, ty = v => T.y0 + T.s * (v - T.x0);
+    el("line", { x1: X(x0), x2: X(x1), y1: Y(clipY(ty(x0))), y2: Y(clipY(ty(x1))), stroke: C.tan, "stroke-width": 2.4, filter: "url(#glow)" });
+    if (T.y0 >= Y0 && T.y0 <= Y1) {
+      el("circle", { cx: X(T.x0), cy: Y(T.y0), r: 6.5, fill: C.tan, stroke: "#0F1C2E", "stroke-width": 2 });
+      el("text", { x: X(T.x0) + 9, y: Y(T.y0) - 9, fill: C.tan, "font-size": 17, "font-weight": 700, "font-style": "italic" }, "A");
+    }
+    const xe = [x1 - (x1 - x0) * .06, x0 + (x1 - x0) * .06].find(v => ty(v) > Y0 + (Y1 - Y0) * .08 && ty(v) < Y1 - (Y1 - Y0) * .08);
+    if (xe != null) el("text", { x: X(xe) + (xe > (x0 + x1) / 2 ? -6 : 6), y: Y(ty(xe)) - 10, fill: C.tan, "font-size": 17, "font-weight": 700, "font-style": "italic", "text-anchor": xe > (x0 + x1) / 2 ? "end" : "start" }, "(T)");
+  }
+  path(D.ys, { stroke: C.curve, "stroke-width": 3.4, "stroke-linejoin": "round", filter: "url(#glow)" });
   const cf = el("text", { x: W - 16, y: 28, fill: C.curve, "font-size": 19, "font-style": "italic", "text-anchor": "end" }, "(C");
   el("tspan", { "font-size": 13, dy: 5 }, "f", cf); el("tspan", { dy: -5 }, ")", cf);
   line = path([], { stroke: C.line, "stroke-width": 2.8, "stroke-dasharray": "11 6", filter: "url(#glow)" });
@@ -109,7 +120,7 @@ const rows = document.querySelector("#t tbody"), trs = D.table.map(r => {
   const tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
   a.className = "m";                     // RTL table: the values of m on the RIGHT, the solutions on the left (teacher 2026-12-21)
   try { katex.render(r[0], a, { throwOnError: false }); } catch (e) { a.textContent = r[0]; }
-  b.innerHTML = `<span class="sol" style="--c:${r[3]}">${r[2]}</span>`;
+  b.className = "s"; b.style.setProperty("--c", r[3]); b.innerHTML = r[2];
   tr.append(a, b); rows.appendChild(tr); return tr;
 });
 function active(m) {
@@ -149,13 +160,20 @@ function draw(m, typing) {
     if (!pts.some(t => Math.abs(t[0] - D.xs[i]) < .12)) pts.push([D.xs[i], gy[i]]);
   }
   for (const [px, py] of pts) if (py >= Y0 && py <= Y1) {
-    el("circle", { cx: X(px), cy: Y(py), r: 12, fill: C.dot, opacity: .25 }, null, dots);
-    el("circle", { cx: X(px), cy: Y(py), r: 7, fill: C.dot, stroke: "#FFF4E8", "stroke-width": 2 }, null, dots);
+    el("circle", { cx: X(px), cy: Y(py), r: 12, fill: C.line, opacity: .3 }, null, dots);
+    el("circle", { cx: X(px), cy: Y(py), r: 6.5, fill: C.dot, stroke: C.line, "stroke-width": 2.5 }, null, dots);
   }
   if (!typing) MV.value = fmt(m);
   const k = active(m);
   trs.forEach((tr, i) => tr.classList.toggle("on", i === k));
   document.getElementById("now").innerHTML = D.table.length ? `<span class="sol" style="--c:${D.table[k][3]}">${D.table[k][2]}</span>` : "";
+  cur = m;
+}
+let cur = D.m0, tanOn = !!(D.tan && D.tan.on);
+const TB = document.getElementById("tanb");
+if (D.tan) {                              // show / hide (T) on the graph; on at once when the pupil typed x0
+  TB.hidden = false; TB.classList.toggle("off", !tanOn);
+  TB.onclick = () => { tanOn = !tanOn; TB.classList.toggle("off", !tanOn); build(); draw(cur); };
 }
 build();
 R.min = D.mmin; R.max = D.mmax; R.step = .01; R.value = D.m0;

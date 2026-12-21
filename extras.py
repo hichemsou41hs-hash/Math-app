@@ -270,6 +270,28 @@ def _lat_rev(e):
         return s
 
 
+def default_x0(f, x, x0=None, fn=None, dfn=None):
+    """x0 typed by the pupil, else the first of 0, 1, -1, 2, 3 where f and f' are defined"""
+    x0 = x0_value(x0)
+    if x0 is not None:
+        return x0
+    fn = fn or _num(f, x)
+    dfn = dfn or _num(sp.diff(f, x), x)
+    with np.errstate(all="ignore"):
+        return next((c for c in (0, 1, -1, 2, 3) if np.isfinite(fn(float(c))) and np.isfinite(dfn(float(c)))), 1)
+
+
+def tangent_data(f, x, x0=None):
+    """(x0, slope, y0, LaTeX of (T)) for the drawing of the function's graph (teacher 2026-12-21), or None"""
+    items = tangent(f, x, default_x0(f, x, x0))
+    tex = next((c for k, c in items if k == "result"), "")
+    for kind, c in items:
+        if kind == "data":
+            x0f, s0, y0 = c["tangent"]
+            return x0f, s0, y0, tex
+    return None
+
+
 def tangent(f, x, x0):
     x0 = x0_value(x0)
     x0 = x0 if isinstance(x0, sp.Basic) and x0.is_number else sp.nsimplify(x0)
@@ -326,10 +348,7 @@ def complete_study(f, x, x0=None, vertical_asymptotes=()):
     ax_items, approx = axes_intersections(f, x, fn)
     sections.append(("تقاطع المنحنى $(C_f)$ مع حاملي محوري الإحداثيات", ax_items))
     sections.append(("مبرهنة القيم المتوسطة: حصر حلول المعادلة $f(x)=0$", ivt(f, x, fn, dfn, approx)))
-    x0 = x0_value(x0)
-    if x0 is None:
-        x0 = next((c for c in (0, 1, -1, 2, 3) if np.isfinite(fn(float(c))) and np.isfinite(dfn(float(c)))), 1)
-    sections.append(("معادلة المماس $(T)$", tangent(f, x, x0)))
+    sections.append(("معادلة المماس $(T)$", tangent(f, x, default_x0(f, x, x0, fn, dfn))))
     infl_items, _infl_roots = inflection(f, x)
     sections.append(("نقطة الانعطاف", infl_items))   # (symmetry centre/axis removed at the teacher's request)
     return sections
