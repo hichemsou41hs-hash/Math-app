@@ -43,3 +43,31 @@ def test_library_browse():
     at.radio(key="nav").set_value("study").run()
     assert not at.exception, at.exception
     assert not any((b.key or "").startswith("lib_lv_") for b in at.button)
+
+
+def test_magazines():
+    """the teacher's magazines (2026-12-21): 3AS science streams only, inside their lesson, own 2-page preview, full offer only"""
+    lib = os.path.join(os.path.dirname(APP), "library")
+    seen = set()
+    for lv in CAT["levels"]:
+        for s in lv["streams"]:
+            for les in s["lessons"]:
+                mj = les.get("majalla")
+                if not mj:
+                    continue
+                assert lv["id"] == "3as" and s["id"] != "ge"
+                assert mj["type"] == "مجلة الدرس" and mj["pages"] > 20 and len(mj["preview"]) == 2
+                assert all(os.path.exists(os.path.join(lib, p)) for p in mj["preview"])
+                seen.add(les["name"])
+    assert {"الدالة الأسية", "الدالة اللوغاريتمية", "الاحتمالات"} <= seen
+    at = AppTest.from_file(APP, default_timeout=120)
+    at.run()
+    at.radio(key="nav").set_value("lib").run()
+    at.button(key="lib_lv_3as").click().run()
+    at.radio(key="lib_st_3as").set_value("m").run()
+    tg = [t for t in at.toggle if t.key.startswith("lib_mpv_3as_m_")]
+    assert tg
+    tg[0].set_value(True).run()
+    assert not at.exception, at.exception
+    page = " ".join(m.value for m in at.markdown)
+    assert "مجلة الدرس" in page and f"ضمن عرض {CAT['prices']['all']} دج" in page

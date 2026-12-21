@@ -76,6 +76,8 @@ div.st-key-lib_open_btn button p { color: #0F172A !important; font-size: 16px !i
 .lib-chips div { display: flex; justify-content: space-between; gap: 10px; background: #14263D; border-radius: 10px; padding: 7px 12px;
                  color: #E9F1F4; font-size: 15px; }
 .lib-chips span { color: #8FD6E8; white-space: nowrap; }
+.lib-chips div.lib-maj { background: linear-gradient(135deg,#3A2A0B,#1E293B); border: 1px solid #E8B56A; }
+.lib-chips div.lib-maj span { color: #E8B56A; }
 /* the three levels stay side by side on phones, أولى on the right */
 div.st-key-lib_levels div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; direction: rtl; gap: 8px !important; }
 div.st-key-lib_levels div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
@@ -151,7 +153,7 @@ def _pages(n):
     return _num(n, "صفحة واحدة", "صفحتان", "صفحات", "صفحة")
 
 
-ICONS = (("ملخص", "📘"), ("سلسلة", "✏️"), ("بكالوريا", "🎓"), ("فروض", "📝"), ("اختبارات", "📋"), ("مذكرات", "🗂️"))
+ICONS = (("مجلة", "📰"), ("ملخص", "📘"), ("سلسلة", "✏️"), ("بكالوريا", "🎓"), ("فروض", "📝"), ("اختبارات", "📋"), ("مذكرات", "🗂️"))
 
 
 def _ic(name):
@@ -164,8 +166,15 @@ def _lessons(level, stream):
             st.markdown("<div class='lib-chips'>" + "".join(
                 f"<div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div>" for f in les["files"]) + "</div>",
                 unsafe_allow_html=True)
+            mj = les.get("majalla")
+            if mj:      # the teacher's magazine of the lesson: in the full offer only (teacher 2026-12-21)
+                offer = "" if _play() else f" · ضمن عرض {catalog()['prices']['all']} دج"
+                st.markdown(f"<div class='lib-chips'><div class='lib-maj'>{_ic(mj['type'])} {mj['type']}"
+                            f"<span>{_pages(mj['pages'])}{offer}</span></div></div>", unsafe_allow_html=True)
             if les.get("preview") and st.toggle("👁️ معاينة مجانية", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
                 _preview(les["preview"], les["name"])
+            if mj and st.toggle("📰 معاينة المجلة", key=f"lib_mpv_{level['id']}_{stream['id']}_{i}"):
+                _preview(mj["preview"], f"{mj['type']}: {les['name']}")
 
 
 def _packs(level, stream):

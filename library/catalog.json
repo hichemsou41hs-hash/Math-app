@@ -258,6 +258,10 @@
         {
          "type": "سلسلة تمارين مع الحلول المفصلة",
          "pages": 35
+        },
+        {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 35
         }
        ],
        "preview": [
@@ -475,6 +479,10 @@
         {
          "type": "سلسلة تمارين مع الحلول المفصلة",
          "pages": 35
+        },
+        {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 35
         }
        ],
        "preview": [
@@ -688,6 +696,10 @@
         {
          "type": "ملخص الدرس",
          "pages": 13
+        },
+        {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 35
         },
         {
          "type": "سلسلة تمارين مع الحلول المفصلة",
@@ -912,7 +924,15 @@
        "preview": [
         "previews/molakhas_exp_3as-1.webp",
         "previews/molakhas_exp_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 300,
+        "preview": [
+         "previews/majalla_majalla_exp_3as-1.webp",
+         "previews/majalla_majalla_exp_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدالة اللوغاريتمية",
@@ -933,7 +953,15 @@
        "preview": [
         "previews/molakhas_ln_3as-1.webp",
         "previews/molakhas_ln_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 267,
+        "preview": [
+         "previews/majalla_majalla_ln_3as-1.webp",
+         "previews/majalla_majalla_ln_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال القوى والجذر النوني",
@@ -975,7 +1003,15 @@
        "preview": [
         "previews/molakhas_nihayat_3as-1.webp",
         "previews/molakhas_nihayat_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 184,
+        "preview": [
+         "previews/majalla_majalla_dawal_3as-1.webp",
+         "previews/majalla_majalla_dawal_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "التزايد المقارن",
@@ -988,7 +1024,15 @@
        "preview": [
         "previews/molakhas_tazayud_3as-1.webp",
         "previews/molakhas_tazayud_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 184,
+        "preview": [
+         "previews/majalla_majalla_dawal_3as-1.webp",
+         "previews/majalla_majalla_dawal_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "المتتاليات العددية",
@@ -1009,7 +1053,15 @@
        "preview": [
         "previews/molakhas_suites_3as-1.webp",
         "previews/molakhas_suites_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 233,
+        "preview": [
+         "previews/majalla_majalla_suites_3as-1.webp",
+         "previews/majalla_majalla_suites_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال الأصلية والحساب التكاملي",
@@ -1030,7 +1082,15 @@
        "preview": [
         "previews/molakhas_integ_3as-1.webp",
         "previews/molakhas_integ_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 152,
+        "preview": [
+         "previews/majalla_majalla_integ_3as-1.webp",
+         "previews/majalla_majalla_integ_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الاحتمالات",
@@ -1051,7 +1111,15 @@
        "preview": [
         "previews/molakhas_proba_3as-1.webp",
         "previews/molakhas_proba_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 120,
+        "preview": [
+         "previews/majalla_majalla_proba_3as-1.webp",
+         "previews/majalla_majalla_proba_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد المركبة والتحويلات النقطية",
@@ -1072,7 +1140,15 @@
        "preview": [
         "previews/molakhas_cplx_3as-1.webp",
         "previews/molakhas_cplx_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 209,
+        "preview": [
+         "previews/majalla_majalla_cplx_3as-1.webp",
+         "previews/majalla_majalla_cplx_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الهندسة في الفضاء",
@@ -1082,6 +1158,10 @@
          "pages": 11
         },
         {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 9
+        },
+        {
          "type": "تمارين البكالوريا مع الحلول",
          "pages": 25
         }
@@ -1089,7 +1169,15 @@
        "preview": [
         "previews/molakhas_fadaa_3as-1.webp",
         "previews/molakhas_fadaa_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 50,
+        "preview": [
+         "previews/majalla_majalla_fadaa_3as-1.webp",
+         "previews/majalla_majalla_fadaa_3as-2.webp"
+        ]
+       }
       }
      ],
      "packs": [
@@ -1174,7 +1262,15 @@
        "preview": [
         "previews/molakhas_exp_3as-1.webp",
         "previews/molakhas_exp_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 300,
+        "preview": [
+         "previews/majalla_majalla_exp_3as-1.webp",
+         "previews/majalla_majalla_exp_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدالة اللوغاريتمية",
@@ -1195,7 +1291,15 @@
        "preview": [
         "previews/molakhas_ln_3as-1.webp",
         "previews/molakhas_ln_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 267,
+        "preview": [
+         "previews/majalla_majalla_ln_3as-1.webp",
+         "previews/majalla_majalla_ln_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال القوى والجذر النوني",
@@ -1237,7 +1341,15 @@
        "preview": [
         "previews/molakhas_nihayat_3as-1.webp",
         "previews/molakhas_nihayat_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 184,
+        "preview": [
+         "previews/majalla_majalla_dawal_3as-1.webp",
+         "previews/majalla_majalla_dawal_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "التزايد المقارن",
@@ -1250,7 +1362,15 @@
        "preview": [
         "previews/molakhas_tazayud_3as-1.webp",
         "previews/molakhas_tazayud_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 184,
+        "preview": [
+         "previews/majalla_majalla_dawal_3as-1.webp",
+         "previews/majalla_majalla_dawal_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "المتتاليات العددية",
@@ -1271,7 +1391,15 @@
        "preview": [
         "previews/molakhas_suites_3as-1.webp",
         "previews/molakhas_suites_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 233,
+        "preview": [
+         "previews/majalla_majalla_suites_3as-1.webp",
+         "previews/majalla_majalla_suites_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال الأصلية والحساب التكاملي",
@@ -1292,7 +1420,15 @@
        "preview": [
         "previews/molakhas_integ_3as-1.webp",
         "previews/molakhas_integ_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 152,
+        "preview": [
+         "previews/majalla_majalla_integ_3as-1.webp",
+         "previews/majalla_majalla_integ_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد والحساب",
@@ -1313,7 +1449,15 @@
        "preview": [
         "previews/molakhas_arith_3as-1.webp",
         "previews/molakhas_arith_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 130,
+        "preview": [
+         "previews/majalla_majalla_arith_3as-1.webp",
+         "previews/majalla_majalla_arith_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الاحتمالات",
@@ -1334,7 +1478,15 @@
        "preview": [
         "previews/molakhas_proba_3as-1.webp",
         "previews/molakhas_proba_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 120,
+        "preview": [
+         "previews/majalla_majalla_proba_3as-1.webp",
+         "previews/majalla_majalla_proba_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد المركبة والتحويلات النقطية",
@@ -1355,7 +1507,15 @@
        "preview": [
         "previews/molakhas_cplx_3as-1.webp",
         "previews/molakhas_cplx_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 209,
+        "preview": [
+         "previews/majalla_majalla_cplx_3as-1.webp",
+         "previews/majalla_majalla_cplx_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الهندسة في الفضاء",
@@ -1365,6 +1525,10 @@
          "pages": 11
         },
         {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 9
+        },
+        {
          "type": "تمارين البكالوريا مع الحلول",
          "pages": 25
         }
@@ -1372,7 +1536,15 @@
        "preview": [
         "previews/molakhas_fadaa_3as-1.webp",
         "previews/molakhas_fadaa_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 50,
+        "preview": [
+         "previews/majalla_majalla_fadaa_3as-1.webp",
+         "previews/majalla_majalla_fadaa_3as-2.webp"
+        ]
+       }
       }
      ],
      "packs": [
@@ -1457,7 +1629,15 @@
        "preview": [
         "previews/molakhas_exp_3as-1.webp",
         "previews/molakhas_exp_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 300,
+        "preview": [
+         "previews/majalla_majalla_exp_3as-1.webp",
+         "previews/majalla_majalla_exp_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدالة اللوغاريتمية",
@@ -1478,7 +1658,15 @@
        "preview": [
         "previews/molakhas_ln_3as-1.webp",
         "previews/molakhas_ln_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 267,
+        "preview": [
+         "previews/majalla_majalla_ln_3as-1.webp",
+         "previews/majalla_majalla_ln_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال القوى والجذر النوني",
@@ -1520,7 +1708,15 @@
        "preview": [
         "previews/molakhas_nihayat_3as-1.webp",
         "previews/molakhas_nihayat_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 184,
+        "preview": [
+         "previews/majalla_majalla_dawal_3as-1.webp",
+         "previews/majalla_majalla_dawal_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "التزايد المقارن",
@@ -1533,7 +1729,15 @@
        "preview": [
         "previews/molakhas_tazayud_3as-1.webp",
         "previews/molakhas_tazayud_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 184,
+        "preview": [
+         "previews/majalla_majalla_dawal_3as-1.webp",
+         "previews/majalla_majalla_dawal_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "المتتاليات العددية",
@@ -1554,7 +1758,15 @@
        "preview": [
         "previews/molakhas_suites_3as-1.webp",
         "previews/molakhas_suites_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 233,
+        "preview": [
+         "previews/majalla_majalla_suites_3as-1.webp",
+         "previews/majalla_majalla_suites_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الدوال الأصلية والحساب التكاملي",
@@ -1575,7 +1787,15 @@
        "preview": [
         "previews/molakhas_integ_3as-1.webp",
         "previews/molakhas_integ_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 152,
+        "preview": [
+         "previews/majalla_majalla_integ_3as-1.webp",
+         "previews/majalla_majalla_integ_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد والحساب",
@@ -1596,7 +1816,15 @@
        "preview": [
         "previews/molakhas_arith_3as-1.webp",
         "previews/molakhas_arith_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 130,
+        "preview": [
+         "previews/majalla_majalla_arith_3as-1.webp",
+         "previews/majalla_majalla_arith_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الاحتمالات",
@@ -1617,7 +1845,15 @@
        "preview": [
         "previews/molakhas_proba_3as-1.webp",
         "previews/molakhas_proba_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 120,
+        "preview": [
+         "previews/majalla_majalla_proba_3as-1.webp",
+         "previews/majalla_majalla_proba_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الأعداد المركبة والتحويلات النقطية",
@@ -1638,7 +1874,15 @@
        "preview": [
         "previews/molakhas_cplx_3as-1.webp",
         "previews/molakhas_cplx_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 209,
+        "preview": [
+         "previews/majalla_majalla_cplx_3as-1.webp",
+         "previews/majalla_majalla_cplx_3as-2.webp"
+        ]
+       }
       },
       {
        "name": "الهندسة في الفضاء",
@@ -1648,6 +1892,10 @@
          "pages": 11
         },
         {
+         "type": "سلسلة تمارين مع الحلول المفصلة",
+         "pages": 9
+        },
+        {
          "type": "تمارين البكالوريا مع الحلول",
          "pages": 25
         }
@@ -1655,7 +1903,15 @@
        "preview": [
         "previews/molakhas_fadaa_3as-1.webp",
         "previews/molakhas_fadaa_3as-2.webp"
-       ]
+       ],
+       "majalla": {
+        "type": "مجلة الدرس",
+        "pages": 50,
+        "preview": [
+         "previews/majalla_majalla_fadaa_3as-1.webp",
+         "previews/majalla_majalla_fadaa_3as-2.webp"
+        ]
+       }
       }
      ],
      "packs": [
