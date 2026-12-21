@@ -3366,10 +3366,23 @@ else:
     def disc_live_data():
         """data of disc_live.html, or None when y = g(x, m) is not affine in m (then the server draws each frame)"""
         try:
-            xs = np.asarray(cache['x_vals_plot'], dtype=float)
-            ys = np.asarray(cache['y_vals_plot'], dtype=float)
-            k = max(1, len(xs) // 900)
-            xs, ys = xs[::k], ys[::k]
+            # curve data wider than the window and dense in it, so that the pupil can zoom in and out (teacher 2026-12-21)
+            xb_d = float(cache.get('plot_x_bound', 12.0))
+            xs = np.unique(np.concatenate([np.linspace(-xb_d, xb_d, 2401), np.linspace(-5 * xb_d, -xb_d, 500), np.linspace(xb_d, 5 * xb_d, 500)]))
+            vas_d = [float(a_d['val']) for a_d in cache['unique_asymptotes'] if a_d['type'] == 'v' and a_d.get('val') is not None and np.isfinite(a_d['val'])]
+            if vas_d:
+                xs = np.unique(np.concatenate([xs] + [[v_d - e_d, v_d + e_d] for v_d in vas_d for e_d in (1e-3, 1e-2, 5e-2)]))
+            with np.errstate(all='ignore'):
+                ys = np.asarray(cache['f_func'](xs))
+            if np.iscomplexobj(ys):
+                ys = np.where(np.isreal(ys), ys.real, np.nan)
+            ys = np.array(np.broadcast_to(ys, xs.shape), dtype=float)
+            for v_d in vas_d:                                 # never join the two branches across a vertical asymptote
+                i_d = np.searchsorted(xs, v_d)
+                if 0 < i_d < len(xs):
+                    ys[i_d - 1 if abs(xs[i_d - 1] - v_d) < 1e-9 else i_d] = np.nan
+                    xs = np.insert(xs, i_d, v_d)
+                    ys = np.insert(ys, i_d, np.nan)
             with np.errstate(all='ignore'):
                 g = [np.broadcast_to(np.asarray(cache['g_func'](xs, mv), dtype=float), xs.shape) for mv in (0.0, 1.0, 2.5)]
             p, q = g[0], g[1] - g[0]
@@ -3377,9 +3390,9 @@ else:
             if not ok.any() or np.nanmax(np.abs(g[2] - (p + 2.5 * q))[ok]) > 1e-6:
                 return None
             y0b, y1b = float(cache.get('plot_y_min', -8.0)), float(cache.get('plot_y_max', 8.0))
-            cl = lambda a: [None if not np.isfinite(v) or abs(v) > 1e6 else round(float(v), 5) for v in a]
+            cl = lambda a: [None if not np.isfinite(v) or abs(v) > 1e6 else round(float(v), 4) for v in a]
             fin = lambda v: None if v is None or not np.isfinite(v) else float(v)
-            return {"xs": [round(float(v), 5) for v in xs], "ys": cl(ys), "p": cl(p), "q": cl(q),
+            return {"xs": [round(float(v), 5) for v in xs], "ys": cl(ys), "xlim0": [-xb_d, xb_d], "p": cl(p), "q": cl(q),
                     "xlim": [-float(cache.get('plot_x_bound', 12.0)), float(cache.get('plot_x_bound', 12.0))], "ylim": [y0b, y1b],
                     "asym": [{k_a: (fin(v_a) if k_a != 'type' and k_a != 'label' else v_a) for k_a, v_a in a.items()} for a in cache['unique_asymptotes']
                              if a['type'] in ('v', 'h', 'oblique')],
