@@ -1,50 +1,47 @@
 <!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- graphical discussion moved in the browser (teacher 2026-12-21): the line y = g(m) follows the finger at once, no server round trip -->
+<!-- graphical discussion moved in the browser (teacher 2026-12-21): the line y = g(m) follows the finger at once, no server round trip;
+     m may take any value (box), the y window follows a horizontal line; lit «Calm Focus» background, table with its lines -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <style>
 *{box-sizing:border-box} html,body{margin:0;background:transparent;font-family:Tajawal,"Segoe UI",Roboto,sans-serif;color:#E9F1F4}
-svg{display:block;width:100%;background:#0F172A;border:1px solid #334155;border-radius:12px;direction:ltr;touch-action:pan-y}
+svg{display:block;width:100%;border:1px solid rgba(143,214,232,.35);border-radius:14px;direction:ltr;touch-action:pan-y;
+    box-shadow:0 0 0 1px rgba(15,28,46,.6),0 8px 26px rgba(0,0,0,.35),inset 0 0 40px rgba(143,214,232,.06)}
 .bar{display:flex;gap:8px;direction:rtl;margin:10px 0 4px 0}
 button{font-family:inherit;cursor:pointer;border-radius:12px;border:1px solid rgba(143,214,232,.35);background:#1B2F45;color:#E9F1F4;font-weight:700;font-size:15px;height:42px;padding:0 12px;flex:1;-webkit-tap-highlight-color:transparent}
 #play{background:linear-gradient(135deg,#F2C177,#D99A45);color:#0B1622;border:0;font-weight:800}
-.row{display:flex;align-items:center;gap:10px;direction:ltr;margin:6px 2px}
-#mv{min-width:118px;text-align:center;font:italic 700 19px "Times New Roman",serif;color:#FFD700;background:#1E293B;border:1px solid #475569;border-radius:10px;padding:5px 8px;white-space:nowrap}
+.row{display:flex;align-items:center;gap:10px;direction:ltr;margin:8px 2px}
+.mbox{display:flex;align-items:center;gap:4px;min-width:132px;background:#16283D;border:1px solid rgba(232,181,106,.6);border-radius:10px;padding:3px 8px}
+.mbox span{font:italic 700 19px "Times New Roman",serif;color:#E8B56A;white-space:nowrap}
+#mv{width:74px;background:transparent;border:0;outline:0;color:#F2C177;font:italic 700 19px "Times New Roman",serif;text-align:left;padding:2px 0}
 input[type=range]{flex:1;height:34px;accent-color:#E8B56A;touch-action:none}
+.hint{direction:rtl;text-align:center;color:#9FB3C4;font-size:12.5px;margin:-2px 0 2px 0}
 #now{direction:rtl;text-align:center;font-weight:800;font-size:18px;min-height:30px;margin:4px 0 8px 0}
-table{width:100%;border-collapse:separate;border-spacing:0 6px;direction:rtl}
-th{color:#94A3B8;font-size:14px;font-weight:700;padding:2px 6px}
-td{padding:7px 8px;text-align:center;font-size:16px;font-weight:700;background:#111C2E;border:2px solid transparent}
-td:first-child{border-radius:0 10px 10px 0} td:last-child{border-radius:10px 0 0 10px;white-space:nowrap;direction:ltr}
-tr.on td{background:#334155;border-color:#FFD700}
+table{width:100%;border-collapse:collapse;direction:rtl;border:1.5px solid rgba(143,214,232,.55);border-radius:12px;overflow:hidden}
+th{background:#1C3352;color:#E9F1F4;font-size:14.5px;font-weight:800;padding:9px 6px;border:1px solid rgba(143,214,232,.45)}
+td{padding:8px 8px;text-align:center;font-size:16px;font-weight:700;background:#122236;border:1px solid rgba(143,214,232,.35)}
+td:last-child{white-space:nowrap;direction:ltr}
+tr:nth-child(even) td{background:#152A40}
+tr.on td{background:#2A3F57;box-shadow:inset 0 0 0 2px #E8B56A}
 text{font-family:"Times New Roman",serif}
 </style></head><body>
 <svg id="s"></svg>
-<div class="row"><div id="mv"></div><input id="r" type="range"></div>
+<div class="row"><label class="mbox"><span>m =</span><input id="mv" inputmode="decimal" autocomplete="off"></label><input id="r" type="range"></div>
+<div class="hint">اسحب المؤشر، أو اكتب أي قيمة لـ m في الخانة</div>
 <div class="bar"><button id="play">▶ تشغيل المناقشة آليًا</button><button id="stop">⏹ إيقاف</button></div>
 <div id="now"></div>
-<table id="t"><thead><tr><th>عدد و إشارة حلول المعادلة</th><th>المجال / القيمة المضبوطة</th></tr></thead><tbody></tbody></table>
+<table id="t"><thead><tr><th>عدد وإشارة حلول المعادلة</th><th>قيم الوسيط m</th></tr></thead><tbody></tbody></table>
 <script>
-const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s"), R = document.getElementById("r");
-const W = 760, H = 500, [x0, x1] = D.xlim, [Y0, Y1] = D.ylim;
+const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s"), R = document.getElementById("r"), MV = document.getElementById("mv");
+const PH = innerWidth < 560, W = PH ? 440 : 760, H = PH ? 500 : 500, [x0, x1] = D.xlim;     // phone: taller drawing, bigger text
+const C = { grid: "rgba(143,214,232,.10)", grid2: "rgba(143,214,232,.20)", axis: "#E9F1F4", tick: "#B9CCD9", curve: "#8FD6E8", asym: "#C9A8F5", line: "#E8B56A", dot: "#FF8A65" };
 s.setAttribute("viewBox", `0 0 ${W} ${H}`);
-const X = v => 40 + (v - x0) / (x1 - x0) * (W - 60), Y = v => H - 30 - (v - Y0) / (Y1 - Y0) * (H - 50);
+let Y0 = D.ylim[0], Y1 = D.ylim[1];
+const X = v => (PH ? 30 : 40) + (v - x0) / (x1 - x0) * (W - (PH ? 42 : 60)), Y = v => H - 30 - (v - Y0) / (Y1 - Y0) * (H - 50);
 const el = (t, a, txt, p) => { const e = document.createElementNS(NS, t); for (const i in a) e.setAttribute(i, a[i]); if (txt != null) e.textContent = txt; (p || s).appendChild(e); return e; };
 const fmt = v => { const r = Math.round(v * 100) / 100; return String(Object.is(r, -0) ? 0 : r).replace(".", ",").replace("-", "−"); };
-function stepOf(span) { const r = span / 10, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
-// ---- the fixed layer: grid, axes, asymptotes, curve
-const sx = stepOf(x1 - x0), sy = stepOf(Y1 - Y0);
-for (let v = Math.ceil(x0 / sx) * sx; v <= x1; v += sx) { el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: "#1E293B", "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: X(v), y: Math.min(Math.max(Y(0) + 17, 30), H - 12), fill: "#94A3B8", "font-size": 13, "text-anchor": "middle" }, fmt(v)); }
-for (let v = Math.ceil(Y0 / sy) * sy; v <= Y1; v += sy) { el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: "#1E293B", "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: Math.min(Math.max(X(0) - 6, 34), W - 20), y: Y(v) + 4, fill: "#94A3B8", "font-size": 13, "text-anchor": "end" }, fmt(v)); }
-if (Y0 < 0 && Y1 > 0) el("line", { x1: X(x0), x2: X(x1), y1: Y(0), y2: Y(0), stroke: "#E2E8F0", "stroke-width": 2 });
-if (x0 < 0 && x1 > 0) el("line", { x1: X(0), x2: X(0), y1: Y(Y0), y2: Y(Y1), stroke: "#E2E8F0", "stroke-width": 2 });
-const clipY = v => Math.max(Y1 + 2 * (Y0 - Y1), Math.min(Y0 + 2 * (Y1 - Y0), v));
-for (const a of D.asym) {
-  if (a.type === "v") el("line", { x1: X(a.val), x2: X(a.val), y1: Y(Y0), y2: Y(Y1), stroke: "#F472B6", "stroke-width": 2, "stroke-dasharray": "8 6" });
-  else if (a.type === "h") el("line", { x1: X(x0), x2: X(x1), y1: Y(a.val), y2: Y(a.val), stroke: "#F472B6", "stroke-width": 2, "stroke-dasharray": "8 6" });
-  else if (a.type === "oblique") el("line", { x1: X(x0), x2: X(x1), y1: Y(clipY(a.a * x0 + a.b)), y2: Y(clipY(a.a * x1 + a.b)), stroke: "#F472B6", "stroke-width": 2, "stroke-dasharray": "10 5 3 5" });
-}
-function path(ys, attrs) {
+function stepOf(span) { const r = span / (PH ? 7 : 10), p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+function path(ys, attrs, p) {
   let d = "", pen = false;
   for (let i = 0; i < D.xs.length; i++) {
     const v = ys[i];
@@ -52,14 +49,53 @@ function path(ys, attrs) {
     d += (pen ? "L" : "M") + X(D.xs[i]).toFixed(1) + " " + Y(v).toFixed(1);
     pen = true;
   }
-  return el("path", Object.assign({ d, fill: "none" }, attrs));
+  return el("path", Object.assign({ d, fill: "none" }, attrs), null, p);
 }
-path(D.ys, { stroke: "#00E5FF", "stroke-width": 3.3, "stroke-linejoin": "round" });
-el("text", { x: W - 14, y: 24, fill: "#00E5FF", "font-size": 18, "font-style": "italic", "text-anchor": "end" }, "(Cf)");
-// ---- the moving layer: line y = g(m), its label, the intersection points
-const line = path([], { stroke: "#FFD700", "stroke-width": 2.8, "stroke-dasharray": "10 6" });
-const lab = el("text", { x: 52, y: 24, fill: "#FFD700", "font-size": 19, "font-weight": 700, "font-style": "italic" }, "");
-const dots = el("g", {});
+// ---- background, grid, axes, asymptotes, curve: rebuilt only when the y window changes
+let line, lab, dots;
+function build() {
+  s.textContent = "";
+  const defs = el("defs", {});
+  const g = el("radialGradient", { id: "bg", cx: "50%", cy: "42%", r: "75%" }, null, defs);
+  el("stop", { offset: "0", "stop-color": "#22406A" }, null, g); el("stop", { offset: ".55", "stop-color": "#1A3152" }, null, g); el("stop", { offset: "1", "stop-color": "#0F1C2E" }, null, g);
+  const f = el("filter", { id: "glow", filterUnits: "userSpaceOnUse", x: 0, y: 0, width: W, height: H }, null, defs);   // user space: a horizontal line (box of height 0) keeps its glow
+  el("feGaussianBlur", { stdDeviation: "3.2", result: "b" }, null, f);
+  const mg = el("feMerge", {}, null, f); el("feMergeNode", { in: "b" }, null, mg); el("feMergeNode", { in: "SourceGraphic" }, null, mg);
+  const mk = el("marker", { id: "ar", viewBox: "0 0 10 10", refX: "8", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" }, null, defs);
+  el("path", { d: "M0 0 L10 5 L0 10 z", fill: C.axis }, null, mk);
+  el("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#bg)" });
+  const sx = stepOf(x1 - x0), sy = stepOf(Y1 - Y0);
+  for (let v = Math.ceil(x0 / (sx / 2)) * (sx / 2); v <= x1; v += sx / 2) el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid, "stroke-width": 1 });
+  for (let v = Math.ceil(Y0 / (sy / 2)) * (sy / 2); v <= Y1; v += sy / 2) el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: C.grid, "stroke-width": 1 });
+  const ty = Math.min(Math.max(Y(0) + 18, 30), H - 10), tx = Math.min(Math.max(X(0) - 7, 34), W - 20);
+  for (let v = Math.ceil(x0 / sx) * sx; v <= x1; v += sx) { el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: X(v), y: ty, fill: C.tick, "font-size": 13, "text-anchor": "middle" }, fmt(v)); }
+  for (let v = Math.ceil(Y0 / sy) * sy; v <= Y1; v += sy) { el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: tx, y: Y(v) + 4, fill: C.tick, "font-size": 13, "text-anchor": "end" }, fmt(v)); }
+  if (Y0 < 0 && Y1 > 0) el("line", { x1: X(x0), x2: X(x1) + 12, y1: Y(0), y2: Y(0), stroke: C.axis, "stroke-width": 1.8, "marker-end": "url(#ar)" });
+  if (x0 < 0 && x1 > 0) el("line", { x1: X(0), x2: X(0), y1: Y(Y0), y2: Y(Y1) - 12, stroke: C.axis, "stroke-width": 1.8, "marker-end": "url(#ar)" });
+  if (x0 < 0 && x1 > 0 && Y0 < 0 && Y1 > 0) el("text", { x: X(0) - 8, y: Y(0) + 18, fill: C.tick, "font-size": 14, "text-anchor": "end", "font-style": "italic" }, "O");
+  const clipY = v => Math.max(Y1 + 2 * (Y0 - Y1), Math.min(Y0 + 2 * (Y1 - Y0), v));
+  for (const a of D.asym) {
+    const st = { stroke: C.asym, "stroke-width": 2, "stroke-dasharray": a.type === "oblique" ? "10 5 3 5" : "8 6", opacity: .9 };
+    if (a.type === "v" && a.val != null) el("line", Object.assign({ x1: X(a.val), x2: X(a.val), y1: Y(Y0), y2: Y(Y1) }, st));
+    else if (a.type === "h" && a.val != null) el("line", Object.assign({ x1: X(x0), x2: X(x1), y1: Y(a.val), y2: Y(a.val) }, st));
+    else if (a.type === "oblique" && a.a != null) el("line", Object.assign({ x1: X(x0), x2: X(x1), y1: Y(clipY(a.a * x0 + a.b)), y2: Y(clipY(a.a * x1 + a.b)) }, st));
+  }
+  path(D.ys, { stroke: C.curve, "stroke-width": 3.2, "stroke-linejoin": "round", filter: "url(#glow)" });
+  const cf = el("text", { x: W - 16, y: 28, fill: C.curve, "font-size": 19, "font-style": "italic", "text-anchor": "end" }, "(C");
+  el("tspan", { "font-size": 13, dy: 5 }, "f", cf); el("tspan", { dy: -5 }, ")", cf);
+  line = path([], { stroke: C.line, "stroke-width": 2.8, "stroke-dasharray": "11 6", filter: "url(#glow)" });
+  lab = el("text", { x: 54, y: 28, fill: C.line, "font-size": 19, "font-weight": 700, "font-style": "italic" }, "");
+  dots = el("g", {});
+}
+// the y window: the computed one, widened so that a horizontal line y = m stays in sight
+function view(m) {
+  let a = D.ylim[0], b = D.ylim[1];
+  if (D.g === "m") {                   // grows by whole grid steps, so the background is redrawn only now and then
+    const q = stepOf(b - a), pad = Math.max(1, (b - a) * .08);
+    a = Math.min(a, Math.floor((m - pad) / q) * q); b = Math.max(b, Math.ceil((m + pad) / q) * q);
+  }
+  return [a, b];
+}
 const rows = document.querySelector("#t tbody"), trs = D.table.map(r => {
   const tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
   a.innerHTML = r[2]; a.style.color = r[3];
@@ -77,9 +113,11 @@ function label(m) {
   if (D.g === "m") return "y = " + v;
   return "y = " + D.g.replace(/m/g, m < 0 ? "(" + v + ")" : v).replace(/\*/g, "");
 }
-function draw(m) {
+function draw(m, typing) {
+  const [a, b] = view(m);
+  if (a !== Y0 || b !== Y1) { Y0 = a; Y1 = b; build(); }
   const gy = D.p.map((p, i) => p == null || D.q[i] == null ? null : p + m * D.q[i]);
-  const nl = path(gy, { stroke: "#FFD700", "stroke-width": 2.8, "stroke-dasharray": "10 6" });
+  const nl = path(gy, {});
   line.setAttribute("d", nl.getAttribute("d")); nl.remove();
   lab.textContent = label(m);
   dots.textContent = "";
@@ -100,22 +138,37 @@ function draw(m) {
     if (v.includes(null) || v[1] > eps || v[1] > v[0] || v[1] > v[2]) continue;
     if (!pts.some(t => Math.abs(t[0] - D.xs[i]) < .12)) pts.push([D.xs[i], gy[i]]);
   }
-  for (const [px, py] of pts) if (py >= Y0 && py <= Y1) el("circle", { cx: X(px), cy: Y(py), r: 7.5, fill: "#EF4444", stroke: "#fff", "stroke-width": 1.8 }, null, dots);
-  document.getElementById("mv").textContent = "m = " + fmt(m);
+  for (const [px, py] of pts) if (py >= Y0 && py <= Y1) {
+    el("circle", { cx: X(px), cy: Y(py), r: 12, fill: C.dot, opacity: .25 }, null, dots);
+    el("circle", { cx: X(px), cy: Y(py), r: 7, fill: C.dot, stroke: "#FFF4E8", "stroke-width": 2 }, null, dots);
+  }
+  if (!typing) MV.value = fmt(m);
   const k = active(m);
   trs.forEach((tr, i) => tr.classList.toggle("on", i === k));
   const now = document.getElementById("now"); now.innerHTML = D.table.length ? D.table[k][2] : ""; now.style.color = D.table.length ? D.table[k][3] : "";
 }
+build();
 R.min = D.mmin; R.max = D.mmax; R.step = .01; R.value = D.m0;
 R.addEventListener("input", () => { stop(); draw(+R.value); });
+// any value typed in the box: the slider follows (its range grows if needed)
+MV.addEventListener("input", () => {
+  const v = parseFloat(MV.value.replace(",", ".").replace("−", "-"));
+  if (!isFinite(v)) return;
+  stop();
+  if (v < +R.min) R.min = Math.floor(v - 1);
+  if (v > +R.max) R.max = Math.ceil(v + 1);
+  R.value = v; draw(v, true);
+});
+MV.addEventListener("focus", () => MV.select());
 // automatic run: m from min to max, a short stop at every critical value
 let timer = null;
 function stop() { if (timer) { cancelAnimationFrame(timer); timer = null; } }
 document.getElementById("stop").onclick = stop;
 document.getElementById("play").onclick = () => {
   stop();
-  let m = D.mmin, last = performance.now(), wait = 0;
-  const speed = (D.mmax - D.mmin) / 12000, crit = D.crit.slice().sort((a, b) => a - b);
+  const lo = +R.min, hi = +R.max;
+  let m = lo, last = performance.now(), wait = 0;
+  const speed = (hi - lo) / 12000, crit = D.crit.slice().sort((a, b) => a - b);
   const tick = t => {
     const dt = t - last; last = t;
     if (wait > 0) wait -= dt;
@@ -123,11 +176,14 @@ document.getElementById("play").onclick = () => {
       const nm = m + speed * dt, c = crit.find(v => v > m + 1e-9 && v <= nm);
       if (c != null) { m = c; wait = 1300; } else m = nm;
     }
-    if (m >= D.mmax) { m = D.mmax; R.value = m; draw(m); timer = null; return; }
+    if (m >= hi) { m = hi; R.value = m; draw(m); timer = null; return; }
     R.value = m; draw(m);
     timer = requestAnimationFrame(tick);
   };
   timer = requestAnimationFrame(tick);
 };
 draw(+R.value);
+// the frame takes the height of its content (wide screen: big drawing; phone: small), nothing cut
+function fit() { try { const f = window.frameElement; if (f) { const h = Math.ceil(document.documentElement.scrollHeight) + 4; f.style.height = h + "px"; f.height = h; if (f.parentElement) f.parentElement.style.height = "auto"; } } catch (e) {} }
+new ResizeObserver(fit).observe(document.body); addEventListener("load", fit); fit();
 </script></body></html>

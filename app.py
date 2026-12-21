@@ -2587,13 +2587,13 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
 
         m_critical_num = sorted(m_critical_floats)
 
+        # the range of m follows the critical values, however far they are (teacher 2026-12-21: «ماذا لو كانت القيم الحدية أقل من -6 أو أكبر من 6»)
         m_min_val, m_max_val = -6.0, 6.0
-        if m_critical_num:
-            if m_critical_num[0] - 2.5 < m_min_val:
-                m_min_val = float(np.floor(m_critical_num[0] - 2.5))
-            if m_critical_num[-1] + 2.5 > m_max_val:
-                m_max_val = float(np.ceil(m_critical_num[-1] + 2.5))
-        m_min_val, m_max_val = float(max(-35.0, m_min_val)), float(min(35.0, m_max_val))
+        m_fin = [c for c in m_critical_num if np.isfinite(c) and abs(c) < 1e6]
+        if m_fin:
+            pad = max(2.5, 0.3 * (m_fin[-1] - m_fin[0]))
+            m_min_val = float(min(m_min_val, np.floor(m_fin[0] - pad)))
+            m_max_val = float(max(m_max_val, np.ceil(m_fin[-1] + pad)))
 
         # تأطير عمودي ذكي وغير متناظر (Smart Asymmetric Y-Framing) لإظهار الفروع العليا والسفلى بوضوح تام
         key_y_floats = [0.0]
@@ -3369,10 +3369,6 @@ else:
             if not ok.any() or np.nanmax(np.abs(g[2] - (p + 2.5 * q))[ok]) > 1e-6:
                 return None
             y0b, y1b = float(cache.get('plot_y_min', -8.0)), float(cache.get('plot_y_max', 8.0))
-            if current_g.strip() == 'm':                      # room for the horizontal line when it is not too far
-                lo, hi = min(y0b, float(m_min_val) - 1.0), max(y1b, float(m_max_val) + 1.0)
-                if hi - lo <= 2.2 * (y1b - y0b):
-                    y0b, y1b = lo, hi
             cl = lambda a: [None if not np.isfinite(v) or abs(v) > 1e6 else round(float(v), 5) for v in a]
             fin = lambda v: None if v is None or not np.isfinite(v) else float(v)
             return {"xs": [round(float(v), 5) for v in xs], "ys": cl(ys), "p": cl(p), "q": cl(q),
@@ -3527,7 +3523,7 @@ else:
 
         live_d = None if is_param_mode else disc_live_data()
         if live_d:                                   # teacher 2026-12-21: the line follows the slider at once (drawn in the browser)
-            components.html(_disc_tpl().replace("__DATA__", json.dumps(live_d, allow_nan=False)), height=int(470 + 52 * len(live_d["table"])))
+            components.html(_disc_tpl().replace("__DATA__", json.dumps(live_d, allow_nan=False)), height=int(540 + 50 * len(live_d["table"])))
             m_val_manual = m_min_val
         elif not is_param_mode:
             col1, col2 = st.columns(2)
