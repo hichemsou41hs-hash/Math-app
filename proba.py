@@ -561,7 +561,7 @@ def page():
     args, err = {"urn": _form_urn, "tree": _form_tree, "cond": _form_cond, "law": _form_law, "count": _form_count}[mode]()
     go = st.button(GO[mode], key="pb_go", type="primary", width="stretch")
     if go:
-        st.session_state.pb_n = st.session_state.get("pb_n", 0) + 1
+        st.session_state.pb_runs = st.session_state.get("pb_runs", 0) + 1
     if not err:
         with st.spinner("⏳ أحسب…"):
             d = solve(mode, args)
@@ -570,12 +570,12 @@ def page():
         with st.container(key="ls_err"):
             st.warning("⚠️ " + err)
         if go:
-            ui.scroll_to("ls_err", st.session_state.pb_n)
+            ui.scroll_to("ls_err", st.session_state.pb_runs)
         return
     full = ui.full()
     ui.result_title()
     if go:
-        ui.scroll_to("ls_res", st.session_state.pb_n)
+        ui.scroll_to("ls_res", st.session_state.pb_runs)
     ui.sections(d["free"], 1, "f")
     if not full:
         ui.sections(d["lock"], len(d["free"]) + 1, "l")
