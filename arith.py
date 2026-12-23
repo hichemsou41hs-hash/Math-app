@@ -329,8 +329,10 @@ def page():
     if go:
         ui.scroll_to("ls_res", st.session_state.ar_go)
     ui.sections(d["free"], 1, "f")
-    if not ui.full():
-        ui.locked("الحل الكامل خطوة بخطوة", "النتائج الأولى مجانًا")
+    ex = ("arith", md, args[0][:3] if md == "eq" else args[:2] if md == "pow" else args[:-1] if md == "cong" else args)   # without the extra condition
+    if not ui.open_for(*ex):
+        ui.locked("الحل الكامل خطوة بخطوة", "النتائج الأولى مجانًا", d["full"], *ex)
         return
+    ui.opened(*ex)
     ui.sections(d["full"], len(d["free"]) + 1, "s")
     ui.pdf_button((md, args), lambda fmt: pdf(md, args, fmt), "tamrin_hisab.pdf")

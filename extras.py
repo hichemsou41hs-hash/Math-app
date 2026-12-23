@@ -144,8 +144,20 @@ def _sign_changes(fn, xs, ys):
             if np.isfinite(fn(r - 1e-4)) and np.isfinite(fn(r + 1e-4)) and fn(r - 1e-4) * fn(r + 1e-4) < 0]
 
 
+def _trig(f, x):
+    return any(t.has(x) for t in f.atoms(sp.sin, sp.cos, sp.tan))
+
+
+def _on_2pi(f, x, roots):
+    """a trigonometric function has no end of zeros: those of [-2π ; 2π], as in the discussion"""
+    return [r for r in roots if abs(r) <= 2 * math.pi + 1e-9] if _trig(f, x) else roots
+
+
 def _exact_root(f, x, r):
     """Exact value of a numeric root r when SymPy solves f=0 exactly near r."""
+    k = round(r * 12 / math.pi)
+    if k and abs(r - k * math.pi / 12) < 1e-8 and _trig(f, x):          # π, -3π/4 … read as such, not as α ≈ 3,142
+        return sp.Rational(k, 12) * sp.pi
     try:
         sols = sp.solveset(f, x, domain=sp.S.Reals)
         if isinstance(sols, sp.FiniteSet):
@@ -176,8 +188,8 @@ def axes_intersections(f, x, fn):
         items.append(("text", "العدد $0$ لا ينتمي إلى $D_f$ ، إذن $(C_f)$ لا يقطع حامل محور التراتيب."))
     xs, ys = _grid(fn)
     flat = _zero_runs(xs, ys)
-    roots = _roots(fn, xs, ys)
-    items.append(("text", "مع حامل محور الفواصل: نحل المعادلة $f(x)=0$ :"))
+    roots = _on_2pi(f, x, _roots(fn, xs, ys))
+    items.append(("text", "مع حامل محور الفواصل: نحل المعادلة $f(x)=0$ " + (r"على المجال $[-2\pi\,;\,2\pi]$ " if _trig(f, x) else "") + ":"))
     for lo, hi in flat:
         lb, hb = _bound(lo, xs[0], xs[-1]), _bound(hi, xs[0], xs[-1])
         items.append(("ok", r"$f(x) = 0$ على المجال $%s%s\,;\,%s%s$" % (
@@ -362,6 +374,7 @@ def inflection(f, x):
     xs, ys = _grid(fn2)
     fn = _num(f, x)
     roots = [r for r in _sign_changes(fn2, xs, ys) if np.isfinite(fn(r))]   # only points of D_f
+    roots = _on_2pi(f, x, roots)
     items = [("math", r"f''(x) = %s" % LATEX(d2))]
     if not roots:
         items.append(("ok", r"$f''$ لا تنعدم مغيّرة إشارتها، إذن $(C_f)$ لا يقبل نقطة انعطاف."))
@@ -504,7 +517,7 @@ ABS_EXPLAIN = [
 
 # ----------------------------------------------------------------- PDF helpers
 _SYM = {r"\alpha": "α", r"\omega": "ω", r"\infty": "∞", r"\cap": "∩", r"\times": "×", r"\leq": "≤",
-        r"\geq": "≥", r"\approx": "≈", r"\in": "∈", r"\mapsto": "↦", r"\cup": "∪", r"\neq": "≠"}
+        r"\geq": "≥", r"\approx": "≈", r"\in": "∈", r"\mapsto": "↦", r"\cup": "∪", r"\neq": "≠", r"\pi": "π"}
 
 
 def latex_to_plain(s):
@@ -537,3 +550,22 @@ def math_png(latex, color="#1F3A5F", fontsize=17):
         return buf.getvalue()
     except Exception:
         return None
+
+
+def active_row(table, m, snap=0.005):
+    """row of the table (latex, text, L, H) that holds m: a single value wins when m is close to it (snap), but never over a narrow
+    interval beside it; the ends of an interval count only when its bracket is closed"""
+    ends = sorted({float(v) for r in table for v in r[2:4] if abs(v) != float("inf")})
+    for i, (_, _, a, b) in enumerate(table):
+        if a == b:
+            gap = min((abs(v - a) for v in ends if abs(v - a) > 1e-9), default=1.0)
+            if abs(m - a) <= min(snap, gap / 3):
+                return i
+    for i, (tex, _, a, b) in enumerate(table):
+        if a == b:
+            continue
+        left = "in [" in tex or r"\in[" in tex.replace(" ", "")
+        right = tex.rstrip().endswith("]")
+        if (a < m or left and abs(m - a) < 1e-9) and (m < b or right and abs(m - b) < 1e-9):
+            return i
+    return None

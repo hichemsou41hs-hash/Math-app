@@ -351,10 +351,12 @@ def page():
         st.info(d["note"])
     if go:
         ui.scroll_to("ls_res", st.session_state.cx_go)
-    if not ui.full():
+    ex = ("cplx", sub, args[0] if sub == "form" else args)      # without the extra question
+    if not ui.open_for(*ex):
         ui.sections(d["free"], 1, "f")
-        ui.locked("الحل الكامل خطوة بخطوة", "الرسم والنتائج الأولى مجانًا")
+        ui.locked("الحل الكامل خطوة بخطوة", "الرسم والنتائج الأولى مجانًا", d["full"], *ex)
         return
+    ui.opened(*ex)
     first = figures(d["free"])          # the solution follows: the drawing only, no results in advance
     ui.sections(first, 1, "f")
     ui.sections(d["full"], len(first) + 1, "s")

@@ -1,11 +1,13 @@
 <!doctype html>
 <html><head><meta charset="utf-8"></head><body><script>
-// Invisible component of activation.py: the phone's number and its activation code.
+// Invisible component of activation.py: the phone's number, its activation code, and the proof that it is this phone.
 // They are kept by the page around the app (github.io, ../index.html); if that page does not answer, by this page itself.
+// Proof: a key made in the phone that cannot be read or copied signs the question («nonce») of the server (phonekey.py).
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
 const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const newDev = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => A[b & 31]).join("");
-let shell = false, id = null, saved = "";
+const framed = window.top !== window.parent;
+let shell = false, id = null, saved = "", nonce = null, timer = 0;
 
 function local() {
   let o = {};
@@ -14,23 +16,72 @@ function local() {
   return o;
 }
 function store(o) { try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (e) {} }
+
+/* phone key: same lines in ../index.html */
+const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+function keyStore(mode, work) {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open("graphical.act", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("k");
+    r.onerror = r.onblocked = () => no(r.error);
+    r.onsuccess = () => {
+      const t = r.result.transaction("k", mode), q = work(t.objectStore("k"));
+      t.oncomplete = () => { r.result.close(); ok(q.result); };
+      t.onerror = t.onabort = () => { r.result.close(); no(t.error); };
+    };
+  });
+}
+async function prove(n) {
+  let k = await keyStore("readonly", (s) => s.get("key"));
+  if (!k) {
+    const made = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+    try { await keyStore("readwrite", (s) => s.add(made, "key")); } catch (e) {}      // two tabs at once: the first key stays
+    k = await keyStore("readonly", (s) => s.get("key"));
+  }
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k.privateKey, new TextEncoder().encode("graphical|" + n));
+  return { pub: hex(await crypto.subtle.exportKey("raw", k.publicKey)), sig: hex(sig) };
+}
+const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("late")), ms))]);
+/* end of the phone key */
+
 function ready(o) {
   if (id) return;
   id = o;
-  send("streamlit:setComponentValue", { value: { dev: o.dev, code: o.code || "", play: !!o.play }, dataType: "json" });
+  clearTimeout(timer);
+  send("streamlit:setComponentValue", { dataType: "json",
+    value: { dev: o.dev, code: o.code || "", free: o.free || "", play: !!o.play, pub: o.pub || "", sig: o.sig || "", nonce } });
+}
+async function alone() {
+  if (id) return;
+  let p = {};
+  try { p = await late(prove(nonce), 4000); } catch (e) {}
+  if (!shell) ready(Object.assign(local(), p));
+}
+function ask() {
+  if (!framed) { alone(); return; }
+  window.top.postMessage({ type: "graphical-id?", nonce }, "*");
+  timer = setTimeout(alone, 1500);
 }
 window.addEventListener("message", (e) => {
   const d = e.data || {};
-  if (d.type === "graphical-id" && e.source === window.top && d.dev) { shell = true; ready(d); return; }
-  if (d.type !== "streamlit:render" || !id) return;
-  const code = (d.args || {}).code || "";
-  if (!code || code === id.code || code === saved) return;
-  saved = code;
-  if (shell) window.top.postMessage({ type: "graphical-save", code }, "*");
-  else store({ dev: id.dev, code });
+  if (framed && e.source === window.top) {
+    if (d.type === "graphical-wait" && !id) { clearTimeout(timer); timer = setTimeout(alone, 8000); return; }   // the page is signing
+    if (d.type === "graphical-id" && d.dev) { if (!id) { shell = true; ready(d); } return; }
+  }
+  if (d.type !== "streamlit:render") return;
+  const args = d.args || {};
+  if (nonce === null) { nonce = String(args.nonce || ""); ask(); return; }
+  if (!id) return;
+  const code = args.code || "", dev = args.dev || "", free = args.free || "";    // free: exercises opened without subscription (trial.py)
+  const now = JSON.stringify([code, dev, free]);
+  if (now === saved || ((!code || (code === id.code && dev === id.dev)) && (!free || free === id.free))) return;
+  saved = now;
+  if (shell) { window.top.postMessage({ type: "graphical-save", code, dev, free }, "*"); return; }
+  const o = local();
+  if (code) Object.assign(o, { code, dev: dev || o.dev });
+  if (free) o.free = free;
+  store(o);
 });
 send("streamlit:componentReady", { apiVersion: 1 });
 send("streamlit:setFrameHeight", { height: 0 });
-if (window.top !== window.parent) window.top.postMessage({ type: "graphical-id?" }, "*");
-setTimeout(() => ready(id || local()), window.top !== window.parent ? 1500 : 0);
 </script></body></html>

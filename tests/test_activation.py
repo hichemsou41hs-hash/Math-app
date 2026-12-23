@@ -13,8 +13,12 @@ import activation  # noqa: E402
 SECRET, DEV = "test-secret", "AB12CD34"
 
 
+OWN = "x^2-3*x+1"      # a function of the pupil: the one shown first is a ready example, open to everybody (trial.py)
+
+
 def app(code="", ok=False, play=False, secret=True):
     at = AppTest.from_file(APP, default_timeout=240)
+    at.session_state["f_val"] = OWN
     if secret:
         at.secrets["ACTIVATION_SECRET"] = SECRET
         at.session_state["act"] = {"dev": DEV, "code": code, "ok": ok, "play": play}
@@ -46,7 +50,7 @@ def test_without_secret_everything_is_open():
 def test_free_phone_sees_the_graph_only():
     at = app()
     assert not is_open(at)
-    assert any(b.key == "act_sub" for b in at.button) and any(b.key == "act_sub2" for b in at.button)
+    assert any(b.key == "act_sub" for b in at.button) and any(b.key == "act_free" for b in at.button)
     assert "تشغيل المناقشة" not in texts(at)
 
 

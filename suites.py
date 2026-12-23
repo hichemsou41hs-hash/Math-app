@@ -336,9 +336,11 @@ def page():
         with st.container(key="ls_sec_plot"):
             ui.title("التمثيل البياني", len(d["free"]) + 1)
             plot(d)
-    if not ui.full():
-        ui.locked("الحل الكامل لهذه المتتالية", "الحدود الأولى والرسم مجانًا")
+    ex = ("suites", mode, args[:3] if mode == "rec" else args)      # the way of writing the heredity is not another exercise
+    if not ui.open_for(*ex):
+        ui.locked("الحل الكامل لهذه المتتالية", "الحدود الأولى والرسم مجانًا", d["full"], *ex)
         return
+    ui.opened(*ex)
     ui.sections(d["full"], len(d["free"]) + 2, "s")
     if d.get("stmt"):
         ui.pdf_button(("suites", mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_mutataliyat.pdf")

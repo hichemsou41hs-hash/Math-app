@@ -22,6 +22,7 @@ import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import ctypes
 import threading
 import sys
 from matplotlib.figure import Figure
@@ -54,6 +55,10 @@ import urllib.error
 import tempfile
 from PIL import Image, ImageOps, ImageEnhance
 import extras
+import hashlib
+import mathguard
+import quota
+import trial
 from sympy.parsing.sympy_parser import parse_expr as _raw_parse_expr, standard_transformations, implicit_multiplication_application
 
 # ---- طبقة أمان موسعة: تشمل الدوال المثلثية العكسية والجذر التكعيبي ----
@@ -79,24 +84,6 @@ def real_odd_powers(expr):
     except Exception:
         return expr
 
-def _guard_huge_powers(s, *args, **kwargs):
-    """9^9^9 أو 10^(10^8): حساب العدد يجمّد الخادم (لا يمكن مقاطعته) — نرفض الأسس العددية الضخمة قبل الحساب."""
-    kw = dict(kwargs)
-    kw['evaluate'] = False
-    try:
-        tree = _raw_parse_expr(s, *args, **kw)
-    except Exception:
-        return  # خطأ الصياغة يظهر لاحقاً برسالته المعتادة
-    for node in sp.preorder_traversal(tree):
-        if isinstance(node, sp.Pow) and node.exp.is_number:
-            try:
-                big = abs(complex(node.exp.evalf(15))) > 1000
-            except Exception:
-                big = True
-            if big:
-                raise ValueError("الأس كبير جداً")
-
-
 def parse_expr(s, *args, **kwargs):
     s = str(s)
     if len(s) > 220 or re.search(r'[^0-9A-Za-z+\-*/().\s]', s):
@@ -104,7 +91,7 @@ def parse_expr(s, *args, **kwargs):
     for tok in re.findall(r'[A-Za-z_]+', s):
         if not _SAFE_TOKEN.fullmatch(tok):
             raise ValueError("كلمة غير مسموحة: " + tok)
-    _guard_huge_powers(s, *args, **kwargs)
+    mathguard.check(s, *args, **kwargs)   # 9^9^9: لا يمكن مقاطعة حسابه، فيُرفض قبل الحساب
     res = _raw_parse_expr(s, *args, **kwargs)
     if sp.count_ops(res) > 350:
         raise ValueError("العبارة معقدة جداً")
@@ -519,7 +506,11 @@ def extract_math_from_image(image_file, api_key):
     except Exception:
         pass
 
-    orig_img = Image.open(image_file).convert("RGB")
+    try:
+        orig_img = ImageOps.exif_transpose(Image.open(image_file)).convert("RGB")   # صورة الهاتف قد تكون مقلوبة
+    except Exception:
+        return None, "تعذّر فتح الصورة. اختر صورة JPG أو PNG سليمة."
+    orig_img.thumbnail((2400, 2400))       # صورة كاميرا كاملة تملأ ذاكرة الخادم بلا فائدة
     w, h = orig_img.size
     if w < 800 or h < 250:
         scale = max(2, int(900 / max(w, 1)))
@@ -587,13 +578,13 @@ def extract_math_from_image(image_file, api_key):
         }],
         "generationConfig": {
             "temperature": 0.0,
-            "maxOutputTokens": 150
+            "maxOutputTokens": 2048
         }
     }
     payload_bytes = json.dumps(payload_dict).encode('utf-8')
 
     last_err = ""
-    for model_name in candidate_models:
+    for model_name in candidate_models[:4]:      # صورة واحدة لا تستهلك عشرات الطلبات
         for api_ver in ["v1beta", "v1"]:
             url = f"https://generativelanguage.googleapis.com/{api_ver}/models/{model_name}:generateContent"
             req = urllib.request.Request(
@@ -630,16 +621,40 @@ def extract_math_from_image(image_file, api_key):
                     last_err = "الخادم مشغول حالياً (تم تجاوز حد الطلبات في الدقيقة)، يرجى الانتظار ثواني والمحاولة مجدداً."
                     break
                 else:
-                    last_err = f"HTTP {he.code}: {err_body[:120]}"
+                    print("image reading:", model_name, he.code, err_body[:300])      # سجل الخادم، لا شاشة التلميذ
+                    last_err = "خدمة قراءة الصور غير متاحة حالياً. اكتب الدالة بلوحة المفاتيح أو أعد المحاولة بعد قليل."
                     break
             except Exception as e:
-                last_err = str(e)
+                print("image reading:", model_name, repr(e))
+                last_err = "تعذّر الاتصال بخدمة قراءة الصور. أعد المحاولة بعد قليل."
                 break
 
     return None, last_err
 
 def fix_arabic_pdf(text):
     return get_display(arabic_reshaper.reshape(text)) if PDF_ENABLED else text
+
+def pdf_lines(text, width=None, measure=len):
+    """نص عربي فيه صيغ $...$ -> أسطره الجاهزة للطباعة من الأول إلى الأخير.
+    كل صيغة قطعة واحدة تُقرأ من اليسار إلى اليمين كما هي ([-9,5 ; -9,4])، والتقطيع إلى أسطر يسبق قلب الاتجاه:
+    لو قُطع النص بعد القلب لطُبع السطر الأخير أولاً."""
+    maths = []
+    def keep(mt):
+        t = extras.latex_to_plain(mt[1])
+        if re.search('[\u0600-\u06FF]', t):
+            return t
+        maths.append(t)
+        return chr(0xE000 + len(maths) - 1)
+    back = lambda t: re.sub('[\uE000-\uF8FF]', lambda c: maths[ord(c[0]) - 0xE000], t)
+    words = extras.latex_to_plain(re.sub(r'\$([^$]*)\$', keep, text)).split(" ")
+    if PDF_ENABLED:
+        words = [arabic_reshaper.reshape(w) for w in words]
+    lines = [[]]
+    for w in words:
+        if width and lines[-1] and measure(back(" ".join(lines[-1] + [w]))) > width:
+            lines.append([])
+        lines[-1].append(w)
+    return [back(get_display(" ".join(ln), base_dir="R")) if PDF_ENABLED else back(" ".join(ln)) for ln in lines]
 
 # matplotlib orders right-to-left text by itself from 3.11; the offline build (Pyodide) has an older one
 _MPL_RTL = tuple(int(v_m) for v_m in re.findall(r"\d+", matplotlib.__version__)[:2]) >= (3, 11)
@@ -871,6 +886,12 @@ def safe_solve_real(expr, x_sym, scan_limit=30.0):
                     if 0 < i and abs(ys[i-1]) < 1e-9 and abs(ys[i+1]) < 1e-9:
                         continue   # inside an interval where the expression is identically 0 (|x+1|+x): only its ends count
                     r_num = float(xs[i])
+                    k_pi = int(round(r_num * 12 / np.pi))
+                    if is_periodic_trig and k_pi and abs(r_num - k_pi * np.pi / 12) < 1e-7:
+                        if not any(abs(er_f - r_num) < 1e-3 for er_f in roots_fl):
+                            roots.append(sp.Rational(k_pi, 12) * sp.pi)
+                            roots_fl.append(r_num)
+                        continue
                     if not any(abs(er_f - r_num) < 1e-3 for er_f in roots_fl):
                         roots.append(sp.Integer(int(round(r_num))) if abs(r_num - round(r_num)) < 1e-5 else sp.nsimplify(round(r_num, 4), tolerance=1e-3))
                         roots_fl.append(r_num)
@@ -897,7 +918,10 @@ def safe_solve_real(expr, x_sym, scan_limit=30.0):
                     if np.isfinite(f_chk) and abs(f_chk) < 1e-3:
                         if not any(abs(er_f - r_num) < 1e-3 for er_f in roots_fl):
                             roots_fl.append(r_num)
-                            if abs(r_num - round(r_num)) < 1e-5:
+                            k_pi = int(round(r_num * 12 / np.pi))
+                            if is_periodic_trig and k_pi and abs(r_num - k_pi * np.pi / 12) < 1e-7:   # π/6، -3π/4… قيمة مضبوطة
+                                roots.append(sp.Rational(k_pi, 12) * sp.pi)
+                            elif abs(r_num - round(r_num)) < 1e-5:
                                 roots.append(sp.Integer(int(round(r_num))))
                             elif abs(r_num - 0.5) < 1e-4:
                                 roots.append(sp.Rational(1, 2))
@@ -1140,7 +1164,7 @@ def get_sol_color_pdf(sol_text):
     return "#1F3A5F"
 
 GREEK_U = {r'\alpha': 'α', r'\beta': 'β', r'\gamma': 'γ', r'\delta': 'δ'}
-AR_COUNT = {3: 'ثلاثة', 4: 'أربعة', 5: 'خمسة', 6: 'ستة', 7: 'سبعة', 8: 'ثمانية'}
+AR_COUNT = {3: 'ثلاثة', 4: 'أربعة', 5: 'خمسة', 6: 'ستة', 7: 'سبعة', 8: 'ثمانية', 9: 'تسعة', 10: 'عشرة'}
 
 def split_sol_condition(sol_text):
     """'ما لا نهاية من الحلول (x ≤ −1)' -> ('ما لا نهاية من الحلول', 'x ≤ −1'); other texts -> (text, '')."""
@@ -1217,6 +1241,33 @@ if mi_val and mi_val.get("n") != st.session_state.get("mi_n"):
         st.session_state.g_val = (ascii_to_app(mi_val.get("g", "")) or "m")[:200]
         apply_current_inputs(from_mathfield=True)
 
+def open_example(f, g):
+    st.session_state.f_val, st.session_state.g_val = f, g
+    apply_current_inputs()
+
+with st.container(key="fn_ex"):       # always open in full, for everybody (trial.py)
+    for c_e, (name_e, f_e, g_e) in zip(st.columns(len(trial.FUNCTIONS)), trial.FUNCTIONS):
+        c_e.button("مثال  \n" + name_e, key="fn_ex_" + name_e, width="stretch", on_click=open_example, args=(f_e, g_e))
+
+def read_photo(img, key):
+    """the photo -> its function, within the daily number of photos (quota.py); the same photo again is not counted"""
+    who, seen = activation.phone(), st.session_state.setdefault("photos", {})
+    h = hashlib.sha256(img.getvalue()).hexdigest()
+    if h in seen:
+        return seen[h], None
+    per_phone, per_app = quota.limits()
+    if not quota.counter().take(who, per_phone, per_app):
+        if quota.counter().left(who, per_phone, per_phone + 10 ** 9) == 0:
+            return None, f"قرأتَ {per_phone} صور اليوم، وهو الحد اليومي. اكتب الدالة بلوحة المفاتيح، وتعود قراءة الصور غدًا."
+        return None, "بلغ التطبيق حدّه اليومي من قراءة الصور. اكتب الدالة بلوحة المفاتيح، وتعود الخدمة غدًا."
+    text, err = extract_math_from_image(img, key)
+    if text:
+        seen[h] = text
+        return text, None
+    if err:                                     # the service failed: not counted
+        quota.counter().give_back(who)
+    return None, err or "لم أجد عبارة دالة واضحة في الصورة."
+
 api_key = None
 try:
     api_key = st.secrets["GEMINI_API_KEY"]
@@ -1236,7 +1287,7 @@ with st.expander("📷 قراءة الدالة من صورة", expanded=False):
                 st.warning("🔒 قراءة الدالة من صورة تحتاج كود التفعيل. الكتابة في الشاشة مجانية.")
             elif st.button("استخراج الدالة 🤖", width='stretch'):
                 with st.spinner("جاري قراءة الصورة واستخراج العبارة الرياضية..."):
-                    extracted_text, err_msg = extract_math_from_image(img_file, api_key)
+                    extracted_text, err_msg = read_photo(img_file, api_key)
                     if extracted_text:
                         st.session_state.f_val = extracted_text
                         if not st.session_state.g_val.strip():
@@ -1372,7 +1423,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         g_k_mode = bool(g_expr.has(m_sym) and not g_expr.has(x_sym) and g_expr != m_sym)
         if g_k_mode:
             g_expr = m_sym
-        is_periodic_f = hasattr(f_expr, 'has') and f_expr.has(sp.sin, sp.cos, sp.tan)
+        is_periodic_f = any(a_t.has(x_sym) for a_t in f_expr.atoms(sp.sin, sp.cos, sp.tan))
         
         candidate_v_asymptotes = []
         try:
@@ -2450,12 +2501,39 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         if m_equals_f and alpha_info:   # use the exact root α of f'(x) = 0, not the rounded abscissa of the scan
             for a_i in alpha_info:
                 x_split_syms = [xs for xs in x_split_syms if abs(safe_float(xs) - a_i['val']) > 0.02] + [sp.Float(a_i['val'], 20)]
-        unique_x_splits = [{'val': -np.inf, 'sym': -sp.oo}]
+        # دالة مثلثية: عدد لا نهائي من التقاطعات على ℝ، فالمناقشة على [-2π ; 2π] (وتُكتب هذه الملاحظة للتلميذ)
+        x_end, x_end_sym = (2 * np.pi, 2 * sp.pi) if is_periodic_f else (np.inf, sp.oo)
+        unique_x_splits = [{'val': -x_end, 'sym': -x_end_sym}]
+        if is_periodic_f:
+            unique_x_splits.append({'val': x_end, 'sym': x_end_sym})
+        if is_periodic_f:      # القيم المقروءة من الرسم مقربة إلى 0.01: نأخذ القيمة المضبوطة للحدية (kπ/12 أو جذر المشتقة)
+            dm_t = safe_lambdify(x_sym, sp.diff(m_expr, x_sym))
+            def _exact_split(r_s):
+                fl = safe_float(r_s)
+                if not r_s.has(sp.Float) or not np.isfinite(fl):
+                    return r_s
+                try:
+                    with np.errstate(all='ignore'):
+                        k_pi = int(round(fl * 12 / np.pi))
+                        if k_pi and abs(fl - k_pi * np.pi / 12) < 0.011 and abs(float(dm_t(k_pi * np.pi / 12))) < 1e-9:
+                            return sp.Rational(k_pi, 12) * sp.pi
+                        a_t, b_t = fl - 0.02, fl + 0.02
+                        s_t = float(dm_t(a_t))
+                        if s_t * float(dm_t(b_t)) < 0:
+                            for _ in range(60):
+                                c_t = (a_t + b_t) / 2
+                                a_t, b_t = (c_t, b_t) if s_t * float(dm_t(c_t)) > 0 else (a_t, c_t)
+                            return sp.Float(a_t, 20)
+                except Exception:
+                    pass
+                return r_s
+            x_split_syms = [_exact_split(sp.sympify(r_s)) for r_s in x_split_syms]
         for r_s in x_split_syms:
             fl = safe_float(r_s)
-            if np.isfinite(fl) and not any(abs(p['val'] - fl) < 1e-4 for p in unique_x_splits):
+            if np.isfinite(fl) and abs(fl) < x_end and not any(abs(p['val'] - fl) < 1e-4 for p in unique_x_splits):
                 unique_x_splits.append({'val': fl, 'sym': r_s})
-        unique_x_splits.append({'val': np.inf, 'sym': sp.oo})
+        if not is_periodic_f:
+            unique_x_splits.append({'val': np.inf, 'sym': sp.oo})
         unique_x_splits.sort(key=lambda item: item['val'])
 
         dm_func = df_func_test if m_equals_f else safe_lambdify(x_sym, dm_expr)
@@ -2789,11 +2867,15 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             else:
                 if pos_d == 1:
                     desc.append("حل مضاعف موجب")
-                elif pos_d > 1:
+                elif pos_d == 2:
+                    desc.append("حلان مضاعفان موجبان")
+                elif pos_d > 2:
                     desc.append(f"{AR_COUNT.get(pos_d, pos_d)} حلول مضاعفة موجبة")
                 if neg_d == 1:
                     desc.append("حل مضاعف سالب")
-                elif neg_d > 1:
+                elif neg_d == 2:
+                    desc.append("حلان مضاعفان سالبان")
+                elif neg_d > 2:
                     desc.append(f"{AR_COUNT.get(neg_d, neg_d)} حلول مضاعفة سالبة")
                 if zero_d == 1:
                     desc.append("حل مضاعف معدوم")
@@ -2820,10 +2902,11 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             if pos_s == 1 and neg_s == 2 and pos_d == 0 and neg_d == 0 and zero_s == 0:
                 return "ثلاثة حلول: حل موجب وحلان سالبان"
 
+            how_many = f"{total_roots} حلاً" if total_roots > 10 else f"{AR_COUNT.get(total_roots, total_roots)} حلول"
             if not desc:
-                return f"{AR_COUNT.get(total_roots, total_roots)} حلول"
+                return how_many
             if total_roots >= 3:   # the total first, in words: «أربعة حلول: حل موجب وثلاثة حلول سالبة»
-                return f"{AR_COUNT.get(total_roots, total_roots)} حلول: " + " و".join(desc)
+                return how_many + ": " + " و".join(desc)
             return " و".join(desc)
 
         atomic_items = []
@@ -3075,7 +3158,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                         ax_c.text(5.0, y_pos, f"${content}$", fontsize=18, ha='center', va='center', color='#1F3A5F', fontweight='bold')
                     elif r_type == 'main':
                         ax_c.text(7.2, y_pos, f"${content[0]}$", fontsize=16.5, ha='right', va='center', color='#1F3A5F')
-                        ax_c.text(7.4, y_pos, f"${content[1]}$", fontsize=18, ha='left', va='center', color='#9B2226', fontweight='bold')
+                        rhs_t = fix_arabic_mpl("غير موجودة") if "غير موجودة" in content[1] else f"${content[1]}$"   # mathtext has no Arabic letters
+                        ax_c.text(7.4, y_pos, rhs_t, fontsize=18, ha='left', va='center', color='#9B2226', fontweight='bold')
                     elif r_type == 'step_label':
                         ax_c.text(9.7, y_pos, fix_arabic_mpl(content), fontsize=13, ha='right', va='center', color='#0F5E6B', fontweight='bold')
                     elif r_type == 'step_math':
@@ -3179,7 +3263,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             intro_txt = "حلول المعادلة هي فواصل نقط تقاطع منحنى الدالة f مع المستقيم ذو المعادلة:"
             ax_e.text(9.7, 1.45, fix_arabic_mpl(intro_txt), fontsize=14.5, ha='right', va='center', color='#0F5E6B', fontweight='bold')
             try:
-                ax_e.text(5.0, 0.55, fr"$f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}$", fontsize=17.5, ha='center', va='center', color='#1F3A5F', fontweight='bold')
+                ax_e.text(5.0, 0.55, fr"$f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}" + (r" \quad ; \quad x \in [-2\pi ; 2\pi]$" if is_periodic_f else "$"), fontsize=17.5, ha='center', va='center', color='#1F3A5F', fontweight='bold')
             except Exception:
                 ax_e.text(5.0, 0.55, f"y = {current_g}", fontsize=16, ha='center', va='center', color='#1F3A5F', fontweight='bold')
             return fig_to_bytes(fig_e)
@@ -3230,7 +3314,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             return [b_img] if b_img else []
 
         cache.update({
-            'valid': True, 'is_parametric_f': is_parametric_f,
+            'valid': True, 'is_parametric_f': is_parametric_f, 'on_2pi': is_periodic_f,
             'f_func': f_func, 'g_func': g_func,
             'x_vals_plot': x_vals_plot, 'y_vals_plot': y_vals_plot,
             'plot_x_bound': plot_x_bound, 'plot_y_min': plot_y_min, 'plot_y_max': plot_y_max,
@@ -3251,7 +3335,6 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         cache['error'] = str(e)
     return cache
 
-@st.cache_resource
 @st.cache_resource
 def _ctx_store():
     """ذاكرة مشتركة لنتائج التحليل (كانت تُنشأ فارغة في كل استدعاء فلا يُحفظ شيء)."""
@@ -3287,7 +3370,8 @@ def _run_with_deadline(fn, args, seconds):
     t = threading.Thread(target=worker, daemon=True)
     t.start()
     t.join(seconds + 15)
-    if t.is_alive():
+    if t.is_alive():   # نوقف الحساب العالق: لو تُرك لأبطأ الخادم على الجميع
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(t.ident), ctypes.py_object(_AbortAnalysis))
         return None
     return box.get('res')
 
@@ -3301,8 +3385,11 @@ def build_with_timeout(f_str, g_str, tag, m_sub_val=None, seconds=100):
     if res is None:
         return {'valid': False, 'error': 'انتهت مهلة التحليل؛ الدالة معقدة جداً لهذا الخادم. جرّب دالة أبسط.'}
     if res.get('valid'):
-        if len(store) >= 30:
-            store.pop(next(iter(store)))
+        while len(store) >= 30:      # الذاكرة مشتركة بين كل التلاميذ: قد يحذف زائر آخر المفتاح في اللحظة نفسها
+            try:
+                store.pop(next(iter(store)), None)
+            except (StopIteration, RuntimeError):
+                break
         store[key] = res
     return res
 
@@ -3335,7 +3422,9 @@ if not cache.get('valid'):
     if cache.get('error') == 'EMPTY' or not current_f:
         st.info("✏️ الخانة فارغة حالياً؛ اكتب عبارة الدالة f(x) في الأعلى ثم اضغط على زر «تأكيد ورسم الدالة».")
     else:
-        st.error(f"⚠️ صيغة الدالة غير مكتملة. تأكد من كتابة العبارة الرياضية بشكل صحيح ثم اضغط على زر «تأكيد ورسم الدالة». ({cache.get('error', '')})")
+        why = str(cache.get('error', ''))
+        why = f" ({why})" if re.search('[\u0621-\u064A]', why) else ""      # رسائل بايثون الإنجليزية لا تفيد التلميذ
+        st.error(f"⚠️ صيغة الدالة غير مكتملة. تأكد من كتابة العبارة الرياضية بشكل صحيح ثم اضغط على زر «رسم الدالة».{why}")
 else:
     g_latex_disp = sanitize_latex(cache['g_expr'])
     shell.step(2, "الدراسة")
@@ -3343,6 +3432,9 @@ else:
         _latex(rf"\color{{#FFD700}} \begin{{cases}} f_m(x) = {param_family_info['fm_latex']} \\ f_{{{fmt(m_val_param_selected)}}}(x) = {sanitize_latex(cache['f_expr'])} \end{{cases}}")
     else:
         _latex(rf"\color{{#FFD700}} \begin{{cases}} f(x) = {sanitize_latex(cache['f_expr'])} \\ y = {g_latex_disp} \end{{cases}}")
+
+    if not is_param_mode:
+        shell.jumps((("go-disc", "المنحنى والمناقشة"), ("go-extras", "أسئلة مكمّلة"), *([("go-file", "الملف")] if PDF_ENABLED else [])))
 
     m_min_val, m_max_val, m_critical_num = cache['m_min_val'], cache['m_max_val'], cache['m_critical_num']
 
@@ -3369,6 +3461,10 @@ else:
             # curve data wider than the window and dense in it, so that the pupil can zoom in and out (teacher 2026-12-21)
             xb_d = float(cache.get('plot_x_bound', 12.0))
             xs = np.unique(np.concatenate([np.linspace(-xb_d, xb_d, 2401), np.linspace(-5 * xb_d, -xb_d, 500), np.linspace(xb_d, 5 * xb_d, 500)]))
+            trig = bool(cache.get('on_2pi'))
+            if trig:                                          # drawn where it is discussed: [-2π ; 2π], graduated in π/2
+                xs = np.unique(np.concatenate([np.linspace(-2 * np.pi, 2 * np.pi, 2401), np.arange(-24, 25) * np.pi / 12]))
+                xb_d = 2 * np.pi + 0.35
             vas_d = [float(a_d['val']) for a_d in cache['unique_asymptotes'] if a_d['type'] == 'v' and a_d.get('val') is not None and np.isfinite(a_d['val'])]
             if vas_d:
                 xs = np.unique(np.concatenate([xs] + [[v_d - e_d, v_d + e_d] for v_d in vas_d for e_d in (1e-3, 1e-2, 5e-2)]))
@@ -3390,13 +3486,17 @@ else:
             if not ok.any() or np.nanmax(np.abs(g[2] - (p + 2.5 * q))[ok]) > 1e-6:
                 return None
             y0b, y1b = float(cache.get('plot_y_min', -8.0)), float(cache.get('plot_y_max', 8.0))
+            mlo, mhi = float(m_min_val), float(m_max_val)
+            if trig and not vas_d and np.isfinite(ys).any() and np.nanmax(ys) - np.nanmin(ys) < 8 and current_g.strip() == "m":
+                y0b, y1b = float(np.floor(np.nanmin(ys)) - 1), float(np.ceil(np.nanmax(ys)) + 1)      # sin x: a tall wave, not a flat line
+                mlo, mhi = y0b, y1b
             cl = lambda a: [None if not np.isfinite(v) or abs(v) > 1e6 else round(float(v), 4) for v in a]
             fin = lambda v: None if v is None or not np.isfinite(v) else float(v)
             return {"xs": [round(float(v), 5) for v in xs], "ys": cl(ys), "xlim0": [-xb_d, xb_d], "p": cl(p), "q": cl(q),
-                    "xlim": [-float(cache.get('plot_x_bound', 12.0)), float(cache.get('plot_x_bound', 12.0))], "ylim": [y0b, y1b],
+                    "xlim": [-xb_d, xb_d], "ylim": [y0b, y1b], "pi": trig,
                     "asym": [{k_a: (fin(v_a) if k_a != 'type' and k_a != 'label' else v_a) for k_a, v_a in a.items()} for a in cache['unique_asymptotes']
                              if a['type'] in ('v', 'h', 'oblique')],
-                    "g": current_g.strip(), "mmin": float(m_min_val), "mmax": float(m_max_val), "m0": float(m_min_val),
+                    "g": current_g.strip(), "mmin": mlo, "mmax": mhi, "m0": mlo,
                     "crit": [float(c) for c in (m_critical_num or []) if np.isfinite(c)],
                     "table": [[m_l, None, sol_text_html(s_t), get_sol_color_html(s_t), fin(L_t), fin(H_t)] for m_l, s_t, L_t, H_t in cache['final_table']],
                     # the tangent (T) of the «أسئلة مكمّلة» drawn on the function's own graph (teacher 2026-12-21); shown at once when the pupil typed x0
@@ -3407,7 +3507,7 @@ else:
 
     def draw_plot(m_val, mode='dark', curve_only=False):   # curve_only = the free graph: no line y = g(m), no asymptotes
         fig, ax = new_fig(figsize=(9.5, 6.0))
-        x_lim_b = cache.get('plot_x_bound', 12.0)
+        x_lim_b = 6.6 if cache.get('on_2pi') else cache.get('plot_x_bound', 12.0)
         y_min_b = cache.get('plot_y_min', -8.0)
         y_max_b = cache.get('plot_y_max', 8.0)
         if mode == 'dark' and not curve_only and not is_param_mode and current_g.strip() == 'm':
@@ -3508,15 +3608,16 @@ else:
             pass
         return fig, ax
 
-    if not activation.full():   # free: the graph only
+    fn_ex = trial.function(current_f)
+    if not activation.open_for("fn", fn_ex):   # free: the graph only
         with study_box:
             st.image(fig_to_bytes(draw_plot(m_val_param_selected if is_param_mode else 0.0, curve_only=True)[0]), width='stretch')
-            if not activation.waiting():
-                activation.card()
+            activation.offer("fn", fn_ex, "الدراسة الكاملة لهذه الدالة", "الرسم مجاني دائمًا")
         library.footer()
         st.stop()
 
     with study_box:
+        activation.tag("fn", fn_ex)
         if is_param_mode:
             st.markdown("<h3 class='sec-band'>دراسة تغيرات الدالة الوسيطية f_m(x) حسب قيم المعلمة m</h3>", unsafe_allow_html=True)
             st.info("🔹 عبارة الدالة المشتقة بدلالة المعلمة الحقيقية $m$:")
@@ -3525,9 +3626,10 @@ else:
                 st.markdown("<div class='step-box-deriv'>🔸 إشارة المشتقة من إشارة البسط، نحسب المميز Δ_m بدلالة m:</div>", unsafe_allow_html=True)
                 _latex(fr"\color{{#FDE68A}}{{{param_family_info['delta_latex']}}}")
             md_param = "| اتجاه التغير ووجود القيم الحدية (العظمى أو الصغرى) | مجال / قيم المعلمة $m$ |\n| :---: | :---: |\n"
-            for m_lat_p, desc_p, Lp, Hp in param_family_info.get('extrema_table', []):
+            act_p = extras.active_row(param_family_info.get('extrema_table', []), m_val_param_selected, 0.1)
+            for i_p, (m_lat_p, desc_p, Lp, Hp) in enumerate(param_family_info.get('extrema_table', [])):
                 c_p = get_sol_color_html(desc_p)
-                is_act_p = (Lp == Hp and abs(m_val_param_selected - Lp) <= 0.1) or (Lp < m_val_param_selected < Hp)
+                is_act_p = i_p == act_p
                 if is_act_p:
                     t_c = f"<span style='display:inline-block; width:92%; background-color:#334155; border:2px solid #FFD700; padding:4px; border-radius:6px; color:{c_p}; font-weight:bold; font-size:16px;'>{desc_p}</span>"
                     m_c = f"<span style='display:inline-block; width:92%; background-color:#334155; border:2px solid #FFD700; padding:4px; border-radius:6px; white-space:nowrap; font-size:16px;'>**${m_lat_p}$**</span>"
@@ -3539,15 +3641,16 @@ else:
 
 
     with disc_box:
-        shell.step(3, "المناقشة البيانية")
+        shell.step(3, "المناقشة البيانية", "go-disc")
         st.info(fr"🔹 حلول المعادلة $f(x) = {g_latex_disp}$ هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذو المعادلة: $y = {g_latex_disp}$")
         if cache.get('m_dom_latex'):
             st.info(fr"🔹 العبارة ${g_latex_disp}$ معرّفة من أجل $m \in {cache['m_dom_latex']}$ ، فالمناقشة على هذا المجال فقط.")
-
+        if cache.get('on_2pi'):
+            st.info(r"🔹 الدالة مثلثية، فالمناقشة على المجال $[-2\pi\,;\,2\pi]$ فقط: الحلول المعدودة في الجدول هي التي تنتمي إلى هذا المجال.")
 
         live_d = None if is_param_mode else disc_live_data()
         if live_d:                                   # teacher 2026-12-21: the line follows the slider at once (drawn in the browser)
-            components.html(_disc_tpl().replace("__DATA__", json.dumps(live_d, allow_nan=False)), height=int(540 + 50 * len(live_d["table"])))
+            components.html(_disc_tpl().replace("__DATA__", json.dumps(live_d, allow_nan=False).replace("<", "\\u003c")), height=int(540 + 50 * len(live_d["table"])))
             m_val_manual = m_min_val
         elif not is_param_mode:
             col1, col2 = st.columns(2)
@@ -3570,10 +3673,7 @@ else:
 
     def generate_st_markdown_table(current_m):
         md = "| عدد و إشارة حلول المعادلة | المجال / القيمة المضبوطة |\n| :---: | :---: |\n"
-        active_idx = 0
-        for idx, (m_latex, sol_text, L, H) in enumerate(cache['final_table']):
-            if (L == H and abs(current_m - L) <= 0.04) or (L == float('-inf') and current_m <= H - 0.04) or (H == float('inf') and current_m >= L + 0.04) or (L + 0.04 <= current_m <= H - 0.04):
-                active_idx = idx
+        active_idx = extras.active_row(cache['final_table'], current_m, 0.026)
         for idx, (m_latex, sol_text, L, H) in enumerate(cache['final_table']):
             c_text = get_sol_color_html(sol_text)
             if idx == active_idx:
@@ -3613,10 +3713,14 @@ else:
         except Exception:
             pass
 
+    def pdf_text(pdf, text, h=7.5):
+        for ln in pdf_lines(text, 176, pdf.get_string_width):
+            pdf.cell(180, h, ln, ln=True, align='R')
+
     def pdf_section_title(pdf, title_text, size=15):
         pdf.set_font("Amiri", size=size)
         pdf.set_text_color(15, 94, 107)
-        pdf.cell(0, 8, fix_arabic_pdf(title_text), ln=True, align='R')
+        pdf.cell(0, 8, pdf_lines(title_text)[0], ln=True, align='R')
         y_line = pdf.get_y()
         pdf.set_line_width(0.2)
         pdf.set_draw_color(203, 213, 225)
@@ -3630,7 +3734,7 @@ else:
         if not chunks_list:
             return
         first_h = get_img_height_mm(chunks_list[0], w)
-        if pdf.get_y() + 10 + first_h > 280 and pdf.get_y() > 35:
+        if pdf.get_y() + 12 + first_h > 280 and pdf.get_y() > 35:
             pdf.add_page()
         pdf_section_title(pdf, title_text)
         for chunk_b in chunks_list:
@@ -3753,7 +3857,7 @@ else:
                     for title_s, items_s in ex_secs:
                         if pdf.get_y() > 250:
                             pdf.add_page()
-                        pdf_section_title(pdf, f"{sec_n}. " + extras.latex_to_plain(title_s) + ":")
+                        pdf_section_title(pdf, f"{sec_n}. " + title_s + ":")
                         sec_n += 1
                         for kind_k, content_k in items_s:
                             if kind_k == 'data':
@@ -3761,7 +3865,7 @@ else:
                             if kind_k in ('text', 'ok') or '\\text' in content_k:
                                 pdf.set_font("Amiri", size=13)
                                 pdf.set_text_color(*((15, 94, 107) if kind_k == 'text' else (21, 128, 61)))
-                                pdf.multi_cell(180, 7.5, fix_arabic_pdf(extras.latex_to_plain(content_k)), align='R')
+                                pdf_text(pdf, content_k)
                             else:
                                 png_k = extras.math_png(content_k, '#9B2226' if kind_k == 'result' else '#1F3A5F')
                                 if png_k:
@@ -3778,7 +3882,7 @@ else:
             light_bytes = fig_to_bytes(fig_light)
             plot_h = get_img_height_mm(light_bytes, 165)
 
-            if pdf.get_y() + 10 + plot_h > 280 and pdf.get_y() > 35:
+            if pdf.get_y() + 12 + plot_h > 280 and pdf.get_y() > 35:
                 pdf.add_page()
             pdf_section_title(pdf, f"{sec_n}. التمثيل البياني للدالة (Cf):")
             sec_n += 1
@@ -3789,7 +3893,7 @@ else:
             disc_img = cache['disc_table_bytes']()
             eq_h = get_img_height_mm(eq_img, 180)
             disc_h = get_img_height_mm(disc_img, 180)
-            if pdf.get_y() + 10 + eq_h + disc_h > 282 and pdf.get_y() > 35:
+            if pdf.get_y() + 12 + eq_h + disc_h > 282 and pdf.get_y() > 35:
                 pdf.add_page()
             pdf_section_title(pdf, f"{sec_n}. المناقشة البيانية:")
             sec_n += 1
@@ -3802,13 +3906,13 @@ else:
             if ex_secs:
                 try:
                     pdf.add_page()
-                    pdf_section_title(pdf, f"{sec_n}. " + extras.latex_to_plain("استنتاج منحنيي الدالتين $|f(x)|$ و $f(|x|)$") + ":")
+                    pdf_section_title(pdf, f"{sec_n}. " + "استنتاج منحنيي الدالتين $|f(x)|$ و $f(|x|)$:")
                     for (case_k, rgb_k), (_k, t_k) in zip((("abs", (194, 85, 12)), ("even", (21, 128, 61))), extras.ABS_EXPLAIN):
                         png_k = get_abs_png(sp.srepr(cache['f_expr']), cache['f_expr'], float(min(cache.get('plot_x_bound', 6.0) or 6.0, 12.0)), False,
                                             (cache.get('plot_y_min', -8.0), cache.get('plot_y_max', 8.0)), case_k)
                         pdf.set_font("Amiri", size=13)
                         pdf.set_text_color(*rgb_k)
-                        pdf.multi_cell(180, 7.5, fix_arabic_pdf(extras.latex_to_plain(t_k)), align='R')   # the case, in its colour
+                        pdf_text(pdf, t_k)   # the case, in its colour
                         if png_k:
                             pdf_add_bytes_image(pdf, png_k, x=30, w=150)                               # then its curve
                         pdf.ln(3)
@@ -3901,7 +4005,8 @@ else:
             g_lat = cache.get('g_latex') or sanitize_latex(cache['g_expr'])
             rows_d = [["قيم الوسيط $m$", "عدد وإشارة حلول المعادلة"]] + [["$" + m_l + "$", s_t] for m_l, s_t, _l, _h in cache['final_table']]
             B.append((str(n_s), "المناقشة البيانية", [("text", "حلول المعادلة هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذي المعادلة:"),
-                                                      ("math", fr"f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}"), ("tabler", rows_d)]))
+                                                      ("math", fr"f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}"), *([("text", r"الدالة مثلثية، فالمناقشة على المجال $[-2\pi ; 2\pi]$ فقط.")] if cache.get('on_2pi') else []),
+                                                      ("tabler", rows_d)]))
             n_s += 1
             if ex_f and not isinstance(ex_f, dict):
                 its = []
@@ -4015,7 +4120,7 @@ else:
 
     def tangent_input():
         """x0 typed with the maths keyboard: 2, -1/2, e, √e, ln 2… (teacher 2026-12-21); empty = automatic choice"""
-        st.markdown("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):")      # plain Markdown: KaTeX is not drawn inside an HTML div
+        st.container(key="tan_lbl").markdown("فاصلة نقطة التماس $x_0$ (اتركها فارغة لاختيار آلي):")      # plain Markdown: KaTeX is not drawn inside an HTML div
         v_t = _lui.keyboard("tan_kbd", st.session_state.get("tan_tex", ""), letters="num", f_label="x_{0} =", go="معادلة المماس",
                             sync=st.session_state.get("tan_sync", 0))
         if v_t and v_t.get("n") != st.session_state.get("tan_n"):
@@ -4057,6 +4162,7 @@ else:
 
     with extras_box:
         if not st.session_state.auto_play:
+            shell.anchor("go-extras")
             _vas = tuple(sorted({round(a_v['val'], 6) for a_v in cache['unique_asymptotes'] if a_v['type'] == 'v' and a_v['val'] is not None}))
             with st.expander("أسئلة مكمّلة: التقاطع مع المحورين، القيم المتوسطة، المماس، الانعطاف", expanded=False):
                 x0_user = st.session_state.get("tan_x0")   # its keyboard is drawn just above the tangent section (text: e, √e, ln 2…)
@@ -4084,17 +4190,26 @@ else:
 
     if PDF_ENABLED and not st.session_state.auto_play:
         pdf_key = (current_f, current_g, m_val_param_selected, st.session_state.get("tan_x0"))
-        if st.button("📄 تجهيز الملف: الدراسة والحل (PDF · Word · LaTeX)", width='stretch'):
+        shell.anchor("go-file")
+        sample = not activation.full()         # one sample for everybody: the PDF of the first example
+        if sample and fn_ex != trial.function(trial.FUNCTIONS[0][1]):
+            st.markdown("<div class='file-lock'>📄 ملف دراستك (PDF وWord وLaTeX) للمشتركين. نموذج PDF مجاني تحت «مثال أسية».</div>", unsafe_allow_html=True)
+            make_file = False
+        else:
+            make_file = st.button("📄 حضّر نموذج الملف (PDF)" if sample else "📄 حضّر الملف (PDF أو Word أو LaTeX)", width='stretch')
+        if make_file:
             with st.spinner("جاري إنشاء الملفات..."):
                 x0_p = st.session_state.get("tan_x0")
                 st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", x0_p))
-                st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in ("docx", "tex")})
+                st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in (() if sample else ("docx", "tex"))})
         _pd = st.session_state.get("pdf_data")
         pdf_bytes = _pd[1] if (_pd and _pd[0] == pdf_key) else None
         _sf = st.session_state.get("study_files")
         other_f = _sf[1] if (_sf and _sf[0] == pdf_key) else {}
+        if other_f and not all(other_f.values()):
+            get_study_file.clear()         # لا نحتفظ بالفشل كي تنجح المحاولة التالية
         if pdf_bytes or any(other_f.values()):
-            c_p, c_w, c_t = st.columns(3)
+            c_p, c_w, c_t = st.container(key="dl_row").columns(3)
             if pdf_bytes:
                 c_p.download_button("📥 PDF", data=pdf_bytes, file_name="monaqasha_souaissia.pdf", mime="application/pdf",
                                     disabled=st.session_state.auto_play, type="primary", width="stretch")
@@ -4103,12 +4218,13 @@ else:
                                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", width="stretch")
             if other_f.get("tex"):
                 c_t.download_button("📥 LaTeX", data=other_f["tex"], file_name="monaqasha_souaissia_latex.zip", mime="application/zip", width="stretch")
-            st.caption("Word: المعادلات قابلة للتعديل · LaTeX: ملف مضغوط فيه ‎.tex‎ والصور، يُفتح في Overleaf (Upload Project) ويُترجَم بـ XeLaTeX")
+            if other_f:
+                st.caption("معادلات ملف Word قابلة للتعديل. أما ملف LaTeX فمضغوط، يُرفع كما هو إلى موقع Overleaf ويُترجَم بـ XeLaTeX.")
         elif _pd and _pd[0] == pdf_key:
             # فشل التجهيز (خط غير متوفر أو خطأ): رسالة واضحة، ولا نحتفظ بالفشل في الذاكرة كي تنجح المحاولة التالية
             get_cached_pdf_bytes.clear()
             st.session_state.pdf_data = None
-            st.error("⚠️ تعذّر تجهيز ملف PDF هذه المرة. أعد الضغط على «تجهيز ملف PDF».")
+            st.error("⚠️ تعذّر تجهيز ملف PDF هذه المرة. أعد الضغط على «حضّر الملف».")
 
 library.footer()
 # ==================== نهاية الجزء (4/4) ====================

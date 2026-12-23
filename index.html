@@ -88,20 +88,56 @@
         (function () {
             // loading screen: stays until the app itself says it is on the screen (message from mathinput/index.html)
             var splash = document.getElementById("splash"), msg = document.getElementById("splash-msg");
-            var frame = document.getElementById("app"), shownAt = Date.now();
+            var frame = document.getElementById("app"), shownAt = Date.now(), ready = false;
             var BASE = frame.src.split("/~/")[0], wrapped = false;
             function hideSplash() { setTimeout(function () { splash.className = "hide"; }, Math.max(0, 700 - (Date.now() - shownAt))); }
             window.addEventListener("message", function (e) {
                 if (e.origin !== BASE || !e.data) return;
-                if (e.data.type === "graphical-ready") hideSplash();
+                if (e.data.type === "graphical-ready") { ready = true; hideSplash(); }
                 // trial and activation (gate/index.html in the app): this page keeps the phone's number and its code
-                if (e.data.type === "graphical-id?") e.source.postMessage(Object.assign({ type: "graphical-id", play: inPlay }, act()), e.origin);
-                if (e.data.type === "graphical-save" && e.data.code) {
+                if (e.data.type === "graphical-id?") {
+                    var from = e.source, org = e.origin;
+                    var answer = function (p) { from.postMessage(Object.assign({ type: "graphical-id", play: inPlay }, act(), p), org); };
+                    if (!e.data.nonce) answer({});
+                    else {
+                        from.postMessage({ type: "graphical-wait" }, org);
+                        late(prove(String(e.data.nonce)), 6000).then(answer, function () { answer({}); });
+                    }
+                }
+                if (e.data.type === "graphical-save" && (e.data.code || e.data.free)) {
                     var o = act();
-                    o.code = String(e.data.code).slice(0, 20);
+                    if (e.data.free) o.free = String(e.data.free).slice(0, 4000);      // exercises opened without subscription (trial.py)
+                    if (e.data.code) o.code = String(e.data.code).slice(0, 20);
+                    if (e.data.code && /^[0-9A-Z]{8}$/.test(e.data.dev || "")) o.dev = e.data.dev;
+                    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});   // the browser must not clean the key away
                     try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (err) {}
                 }
             });
+            // phone key (same lines in gate/index.html): made in the phone, cannot be read or copied; it signs the server's question
+            const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+            function keyStore(mode, work) {
+              return new Promise((ok, no) => {
+                const r = indexedDB.open("graphical.act", 1);
+                r.onupgradeneeded = () => r.result.createObjectStore("k");
+                r.onerror = r.onblocked = () => no(r.error);
+                r.onsuccess = () => {
+                  const t = r.result.transaction("k", mode), q = work(t.objectStore("k"));
+                  t.oncomplete = () => { r.result.close(); ok(q.result); };
+                  t.onerror = t.onabort = () => { r.result.close(); no(t.error); };
+                };
+              });
+            }
+            async function prove(n) {
+              let k = await keyStore("readonly", (s) => s.get("key"));
+              if (!k) {
+                const made = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+                try { await keyStore("readwrite", (s) => s.add(made, "key")); } catch (e) {}      // two tabs at once: the first key stays
+                k = await keyStore("readonly", (s) => s.get("key"));
+              }
+              const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k.privateKey, new TextEncoder().encode("graphical|" + n));
+              return { pub: hex(await crypto.subtle.exportKey("raw", k.publicKey)), sig: hex(sig) };
+            }
+            const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("late")), ms))]);
             var memo = null;
             function act() {
                 var o = memo;
@@ -136,12 +172,13 @@
             frame.addEventListener("load", function () { setTimeout(hideSplash, 5000); });
             setTimeout(hideSplash, 45000);
 
-            // no connection: banner; when the connection returns, reload the frame only if it had failed
+            // no connection: banner; when the connection returns, reload the frame only if the app never appeared
+            // (an open app reconnects by itself and keeps the pupil's work)
             var off = document.getElementById("offline"), wasOffline = false;
             function net() {
                 if (navigator.onLine) {
                     off.style.display = "none";
-                    if (wasOffline) { wasOffline = false; frame.src = frame.src; if (!wrapped) probe(); }
+                    if (wasOffline) { wasOffline = false; if (!ready) { frame.src = frame.src; if (!wrapped) probe(); } }
                 } else { off.style.display = "block"; wasOffline = true; }
             }
             window.addEventListener("online", net); window.addEventListener("offline", net); net();
