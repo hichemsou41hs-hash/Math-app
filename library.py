@@ -130,7 +130,8 @@ def _cover(rel):
 
 
 def _preview(pages, caption):
-    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة لصفحتين فقط" + ("" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
+    n = "لصفحتين" if len(pages) == 2 else f"لـ {len(pages)} صفحات"      # 3 for a magazine (teacher 2026-12-23), 2 elsewhere
+    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة {n} فقط" + ("" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
                 unsafe_allow_html=True)
     for p in pages:
         if _play() and "majalla_" in p and p.endswith("-1.webp"):
@@ -202,23 +203,35 @@ def _lessons(level, stream):
 
 
 def magazines():
-    """[(id, title, pages, preview)]: each magazine once, in the order of the lessons (two lessons share the one on functions)"""
+    """[(id, title, pages, preview)]: each magazine once, in the order of the lessons (two lessons share the one on functions); id «…_ge» = تسيير واقتصاد"""
     out = {}
     for lv in catalog().get("levels", []):
         for s in lv["streams"]:
             for les in s["lessons"]:
                 mj = les.get("majalla")
                 if mj:
-                    mid = mj["preview"][0].split("majalla_")[-1].split("_")[0]
-                    out.setdefault(mid, (mid, MAG_NAMES.get(mid, les["name"]), mj["pages"], mj["preview"]))
-    return sorted(out.values(), key=lambda m: (m[0] != "dawal", m[0] == "fadaa"))
+                    mid = mj["preview"][0].split("majalla_")[-1].split("_3as")[0]
+                    out.setdefault(mid, (mid, MAG_NAMES.get(mid.removesuffix("_ge"), les["name"]), mj["pages"], mj["preview"]))
+    return sorted(out.values(), key=lambda m: (m[0].endswith("_ge"), m[0] != "dawal", m[0] == "fadaa"))
 
 
 MAG_NAMES = {"dawal": "الدوال العددية", "cplx": "الأعداد المركبة"}      # title on the cover when it is not the lesson's name
 
 
 def _open_mag(mid):
+    if mid not in (None, "all"):
+        st.session_state.lib_mag_ge = mid.endswith("_ge")      # back to the same tab after the preview
     st.session_state.lib_mag = mid
+
+
+def _covers(mags):
+    for i in range(0, len(mags), 2):
+        with st.container(key=f"lib_mags_row_{mags[i][0]}"):
+            for col, (mid, name, pages, prev) in zip(st.columns(2), mags[i:i + 2]):
+                with col:
+                    st.image(_cover(prev[0]), width="stretch")
+                    st.markdown(f"<div class='lib-mag-t'>{name}<span>{_pages(pages)}</span></div>", unsafe_allow_html=True)
+                    st.button("👁️ معاينة", key=f"lib_mag_{mid}", width="stretch", on_click=_open_mag, args=(mid,))
 
 
 def _magazines():
@@ -229,18 +242,16 @@ def _magazines():
     offer = "" if _play() else f" · ضمن عرض {catalog()['prices']['all']} دج"
     if cur:
         st.button("➡️ رجوع إلى كل المجلات", key="lib_mag_all", width="stretch", on_click=_open_mag, args=("all",))
-        shell.hero("lib", f"مجلة {cur[1]}", _pages(cur[2]) + offer)
+        shell.hero("lib", f"مجلة {cur[1]}", ("تسيير واقتصاد · " if cur[0].endswith("_ge") else "") + _pages(cur[2]) + offer)
         _preview(cur[3], f"مجلة {cur[1]}")
         return
     st.button("➡️ رجوع إلى المكتبة", key="lib_mag_back", width="stretch", on_click=_open_mag, args=(None,))
-    shell.hero("lib", "مجلات الدروس", f"ثالثة ثانوي، الشعب العلمية: ملخص وتمارين ومواضيع البكالوريا بالحلول{offer}")
-    for i in range(0, len(mags), 2):
-        with st.container(key=f"lib_mags_row{i}"):
-            for col, (mid, name, pages, prev) in zip(st.columns(2), mags[i:i + 2]):
-                with col:
-                    st.image(_cover(prev[0]), width="stretch")
-                    st.markdown(f"<div class='lib-mag-t'>{name}<span>{_pages(pages)}</span></div>", unsafe_allow_html=True)
-                    st.button("👁️ معاينة", key=f"lib_mag_{mid}", width="stretch", on_click=_open_mag, args=(mid,))
+    shell.hero("lib", "مجلات الدروس", f"ثالثة ثانوي، كل الشعب: ملخص وتمارين ومواضيع البكالوريا بالحلول{offer}")
+    groups = [("🔬 الشعب العلمية", [m for m in mags if not m[0].endswith("_ge")]), ("📊 تسيير واقتصاد", [m for m in mags if m[0].endswith("_ge")])]
+    with st.container(key="lib_body"):
+        for tab, (_, group) in zip(st.tabs([t for t, _ in groups], default=groups[bool(st.session_state.get("lib_mag_ge"))][0]), groups):
+            with tab:
+                _covers(group)
     if not _play():
         msg = f"السلام عليكم أستاذ سوايسية هشام، أريد شراء مجلات الدروس (عرض {catalog()['prices']['all']} دج). كيف أدفع وأستلم الملفات؟"
         st.code(msg, language=None, wrap_lines=True)
