@@ -33,7 +33,7 @@
   .tab.on { background: #E8B56A; color: #0B1622; border-color: #E8B56A; }
   .row { display: flex; gap: 6px; margin-bottom: 6px; }
   .k { flex: 1 1 0; min-width: 0; height: 46px; border: 1px solid rgba(143,214,232,.10); border-radius: 10px; box-shadow: 0 2px 0 rgba(0,0,0,.45);
-       font: 21px "Times New Roman", "STIX Two Math", serif; white-space: nowrap; overflow: hidden; background: #1B2F45; color: #E9F1F4; padding: 0; -webkit-tap-highlight-color: transparent; }
+       font: 21px "Times New Roman", "STIX Two Math", serif; white-space: nowrap; overflow: hidden; background: #1B2F45; color: #E9F1F4; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   .k:active { transform: translateY(2px); box-shadow: none; background: #24405C; }
   .k.o { background: #132538; color: #8FD6E8; font-weight: 700; }
   .k.v { color: #F2C177; font-style: italic; font-weight: 700; }
@@ -168,6 +168,19 @@ function press(act) {
   else mf.insert(act, { selectionMode: "placeholder", focus: false });
   mf.focus();
 }
+// a key writes when the finger is LIFTED where it came down; a finger that scrolls the page writes nothing (teacher 2026-12-23).
+// screenX/Y: the frame moves with the page, so clientY would not see the scroll; the browser also sends pointercancel then.
+function onTap(el, fn) {
+  let id = null, x = 0, y = 0;
+  el.addEventListener("pointerdown", ev => {
+    ev.preventDefault();                   // keep the caret in the field
+    if (ev.pointerType === "mouse") { if (ev.button === 0) fn(); return; }
+    id = ev.pointerId; x = ev.screenX; y = ev.screenY;
+  });
+  el.addEventListener("pointermove", ev => { if (ev.pointerId === id && Math.hypot(ev.screenX - x, ev.screenY - y) > 12) id = null; });
+  el.addEventListener("pointercancel", ev => { if (ev.pointerId === id) id = null; });
+  el.addEventListener("pointerup", ev => { if (ev.pointerId === id) { id = null; fn(); } });
+}
 function drawPage(i) {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", +t.dataset.t === i));
   const box = document.getElementById("keys"); box.innerHTML = "";
@@ -177,14 +190,14 @@ function drawPage(i) {
       const k = document.createElement("button"); k.className = "k " + (cls || "");
       if (label.startsWith("@^")) k.innerHTML = '<span class="pw' + (label.length > 4 ? " xs" : "") + '"><i></i><sup>' + (label[2] === "□" ? "<i></i>" : label.slice(2)) + "</sup></span>";
       else if (ICON[label]) k.innerHTML = ICON[label]; else k.textContent = label;
-      k.addEventListener("pointerdown", ev => { ev.preventDefault(); if (act) press(act); });   // keep the caret in the field
+      onTap(k, () => { if (act) press(act); });
       r.appendChild(k);
     }
     box.appendChild(r);
   }
   height();
 }
-document.querySelectorAll(".tab").forEach(t => t.addEventListener("pointerdown", ev => { ev.preventDefault(); drawPage(+t.dataset.t); }));
+document.querySelectorAll(".tab").forEach(t => onTap(t, () => drawPage(+t.dataset.t)));
 
 function height() {
   const h = document.body.scrollHeight + 24;

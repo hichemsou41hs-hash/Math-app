@@ -22,3 +22,10 @@ def test_mathlive_output_parses_to_the_same_function(raw):
     got = parse(ascii_to_app(raw))
     if want is not None:
         assert sp.simplify(got - want) == 0
+
+
+def test_a_scrolling_finger_does_not_type():
+    """keys and tabs go through onTap (writes when the finger is lifted without moving), never directly on pointerdown"""
+    html = open(os.path.join(os.path.dirname(__file__), "..", "mathinput", "index.html"), encoding="utf-8").read()
+    assert html.count('addEventListener("pointerdown"') == 1 and "onTap(k, " in html and "onTap(t, " in html
+    assert "pointercancel" in html
