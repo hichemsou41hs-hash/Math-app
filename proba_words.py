@@ -5,6 +5,7 @@ from fractions import Fraction
 
 import sympy as sp
 
+import mathguard
 from integ_tex import chain, width  # noqa: F401  (re-exported: lines that fit a phone)
 
 N = sp.Symbol("n", integer=True, positive=True)
@@ -131,11 +132,16 @@ def value(t, name, alpha=False):
         raise Bad(f"لم أفهم «{clean(t)}»" + (f" في ${name}$" if name else "") + ".")
     s = re.sub(r"(?<=[\d)])(?=[a(])|(?<=a)(?=[\d(])", "*", s)
     try:
+        assert len(s) <= 60
+        mathguard.check(s, {"a": AL})
         v = sp.sympify(re.sub(r"\d+\.\d*|\.\d+", lambda m: f"Rational('{m[0]}')", s), locals={"a": AL}, rational=True)
         assert v.free_symbols <= {AL} and (v.has(AL) or v.is_Rational)
     except Exception:
         raise Bad(f"لم أفهم «{clean(t)}»" + (f" في ${name}$" if name else "") + ".")
     return sp.expand(v)
+
+
+MAX_BALLS = 200      # «2×99999999» filled the memory of the server
 
 
 def balls(t):
@@ -147,7 +153,10 @@ def balls(t):
         m = re.fullmatch(r"(-?\d+(?:/\d+)?)(?:[×x*](\d+))?", w)
         if not m:
             raise Bad(f"لم أفهم «{w}». اكتب أرقام الكريات وبينها فراغ، مثل: 0 1 1 3")
-        out += [sp.Rational(m[1])] * int(m[2] or 1)
+        k = int(m[2] or 1) if len(m[2] or "") < 6 else MAX_BALLS + 1
+        if len(out) + k > MAX_BALLS or len(m[1]) > 12:
+            raise Bad(f"عدد الكريات أو رقمها كبير جدًّا (الحد الأقصى {MAX_BALLS} كرية).")
+        out += [sp.Rational(m[1])] * k
     return sorted(out)
 
 

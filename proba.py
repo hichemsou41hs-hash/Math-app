@@ -8,6 +8,7 @@ import icons
 import lessonexport
 import lessonpdf
 import lessonui as ui
+import mathguard
 import proba_engine as G
 import proba_text as T
 import proba_words as W
@@ -167,6 +168,7 @@ def _poly(t, name):
     if re.search(r"\*\*\D|\*\*\d\d", s):
         raise Bad("أس كبير أو غير مفهوم.")
     try:
+        mathguard.check(s)
         v = W.sp.sympify(s, rational=True)
     except Exception:
         raise Bad(f"لم أفهم «{t}».")

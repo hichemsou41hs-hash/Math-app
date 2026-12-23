@@ -91,4 +91,22 @@ div.st-key-lib_open_btn button p { color: #0F172A !important; }
 /* tables drawn by matplotlib (variation, relative position): white for the PDF, shown dark on screen */
 div[data-testid="stElementContainer"]:has(.vt-mark) { display: none; }
 div[data-testid="stElementContainer"]:has(.vt-mark) + div[data-testid="stElementContainer"] img {
-  filter: invert(.88) hue-rotate(180deg) saturate(1.5) brightness(1.05); border-color: rgba(143,214,232,.35); }
+  /* inverted white = black, and black disappears in «screen»: the table sits on the card itself, no grey box */
+  filter: invert(1) hue-rotate(180deg) saturate(1.5) brightness(1.05); mix-blend-mode: screen; border-color: rgba(143,214,232,.35); box-shadow: none; }
+
+/* the three formats side by side, on a phone too (Streamlit piles the columns up) */
+.st-key-dl_row [data-testid="stHorizontalBlock"], .st-key-ls_pdf [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; gap: 8px !important; }
+.st-key-dl_row [data-testid="stColumn"], .st-key-ls_pdf [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+.st-key-dl_row [data-testid="stDownloadButton"] button, .st-key-ls_pdf [data-testid="stDownloadButton"] button { padding-left: 4px !important; padding-right: 4px !important; }
+.st-key-dl_row button, .st-key-ls_pdf [data-testid="stDownloadButton"] button { height: 50px !important; margin: 0 !important; }
+/* small notes are Arabic sentences with Latin words inside */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { direction: rtl; text-align: right; }
+/* lists: dark blue like the other boxes on every page (Streamlit's own is brown), text on the right */
+.stApp div[data-testid="stSelectbox"] [role="group"] { background: rgba(8,18,28,.6) !important; border: 1px solid rgba(143,214,232,.35) !important; border-radius: 12px !important; direction: rtl; min-height: 46px; }
+.stApp div[data-testid="stSelectbox"] [role="group"] input { direction: rtl !important; text-align: right !important; padding: 0 12px 0 0 !important; text-overflow: ellipsis; cursor: pointer; }
+.stApp div[data-testid="stSelectbox"] [role="group"] input::placeholder { color: var(--mut) !important; opacity: 1; }
+/* keyboard users see where they are */
+.stApp a:focus-visible, .stApp button:focus-visible, .stApp summary:focus-visible { outline: 2px solid var(--goldB) !important; outline-offset: 2px; }
+[role="listbox"] [role="option"] { direction: rtl; text-align: right; }
+.st-key-tan_lbl p { direction: rtl; text-align: right; }
+div[data-testid="stButton"] button p { direction: rtl; }

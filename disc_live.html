@@ -1,8 +1,11 @@
 <!doctype html><html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- graphical discussion moved in the browser (teacher 2026-12-21): the line y = g(m) follows the finger at once, no server round trip;
      m may take any value (box), the y window follows a horizontal line; lit «Calm Focus» background, table with its lines -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous"
+      onerror="this.onerror=null;this.href='https://unpkg.com/katex@0.16.11/dist/katex.min.css'">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<!-- the same file from a second address when the first one does not answer -->
+<script>window.katex || document.write('<script src="https://unpkg.com/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"><\/script>')</script>
 <style>
 *{box-sizing:border-box} html,body{margin:0;background:transparent;font-family:Tajawal,"Segoe UI",Roboto,sans-serif;color:#E9F1F4}
 svg{display:block;width:100%;border:1px solid rgba(143,214,232,.35);border-radius:14px;direction:ltr;touch-action:pan-y;
@@ -58,6 +61,14 @@ body.full .row{margin:6px 2px 0 2px}
 <div id="now"></div><div id="meas"></div>
 <table id="t"><thead><tr><th>قيم الوسيط <i style="font-family:'Times New Roman',serif">m</i></th><th>عدد وإشارة حلول المعادلة</th></tr></thead><tbody></tbody></table>
 <script>
+// KaTeX did not load (blocked site, bad connection): the formulas are written as plain text, the discussion still works
+function tx(t) {
+  try { return katex.renderToString(t.replace(/\\frac/g, "\\dfrac"), { throwOnError: false }); } catch (e) {}
+  for (let i = 0; i < 4; i++) t = t.replace(/\\d?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "($1)/($2)").replace(/\\sqrt\s*\{([^{}]*)\}/g, "√($1)").replace(/\^\{([^{}]*)\}/g, "^($1)");
+  t = t.replace(/\\infty/g, "∞").replace(/\\in(?![a-z])/g, "∈").replace(/\\pi/g, "π").replace(/\\alpha/g, "α").replace(/\\beta/g, "β").replace(/\\approx/g, "≈").replace(/\\mathbb\s*\{?R\}?/g, "ℝ")
+    .replace(/\\(left|right|quad|,|;|!)/g, "").replace(/\\/g, "").replace(/[{}]/g, "");
+  const s = document.createElement("span"); s.textContent = t; s.style.fontFamily = '"Times New Roman",serif'; return s.outerHTML;
+}
 const D = __DATA__, NS = "http://www.w3.org/2000/svg", s = document.getElementById("s"), R = document.getElementById("r"), MV = document.getElementById("mv");
 let PH = innerWidth < 560, W = PH ? 440 : 760, H = 500, x0 = D.xlim[0], x1 = D.xlim[1];     // phone: taller drawing, bigger text
 let zoomed = null;                        // the window chosen by the pupil (zoom / move), or null = the computed one
@@ -97,11 +108,13 @@ function build() {
   const cp = el("clipPath", { id: "pa" }, null, defs);           // curves stay inside the frame when zooming out
   el("rect", { x: PL(), y: 20, width: PW(), height: H - 50 }, null, cp);
   el("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#bg)" });
-  const sx = stepOf(x1 - x0), sy = stepOf(Y1 - Y0);
+  const inPi = D.pi && x1 - x0 < 45 && x1 - x0 > 2.5, sy = stepOf(Y1 - Y0);      // trigonometric function: the x axis is graduated in π/2
+  const sx = inPi ? (x1 - x0 < (PH ? 9 : 15) ? Math.PI / 2 : x1 - x0 < 24 ? Math.PI : 2 * Math.PI) : stepOf(x1 - x0);
+  const xt = v => { if (!inPi) return fmt(v); const k = Math.round(v / (Math.PI / 2)), a = Math.abs(k), n = a % 2 ? a : a / 2; return (k < 0 ? "−" : "") + (n === 1 ? "" : n) + "π" + (a % 2 ? "/2" : ""); };
   for (let v = Math.ceil(x0 / (sx / 2)) * (sx / 2); v <= x1; v += sx / 2) el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid, "stroke-width": 1 });
   for (let v = Math.ceil(Y0 / (sy / 2)) * (sy / 2); v <= Y1; v += sy / 2) el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: C.grid, "stroke-width": 1 });
   const ty = Math.min(Math.max(Y(0) + 18, 30), H - 10), tx = Math.min(Math.max(X(0) - 7, 34), W - 20);
-  for (let v = Math.ceil(x0 / sx) * sx; v <= x1; v += sx) { el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: X(v), y: ty, fill: C.tick, "font-size": 13, "text-anchor": "middle" }, fmt(v)); }
+  for (let v = Math.ceil(x0 / sx) * sx; v <= x1; v += sx) { el("line", { x1: X(v), x2: X(v), y1: Y(Y0), y2: Y(Y1), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: X(v), y: ty, fill: C.tick, "font-size": 13, "text-anchor": "middle" }, xt(v)); }
   for (let v = Math.ceil(Y0 / sy) * sy; v <= Y1; v += sy) { el("line", { x1: X(x0), x2: X(x1), y1: Y(v), y2: Y(v), stroke: C.grid2, "stroke-width": 1 }); if (Math.abs(v) > 1e-9) el("text", { x: tx, y: Y(v) + 4, fill: C.tick, "font-size": 13, "text-anchor": "end" }, fmt(v)); }
   if (Y0 < 0 && Y1 > 0) el("line", { x1: X(x0), x2: X(x1) + 12, y1: Y(0), y2: Y(0), stroke: C.axis, "stroke-width": 1.8, "marker-end": "url(#ar)" });
   if (x0 < 0 && x1 > 0) el("line", { x1: X(0), x2: X(0), y1: Y(Y0), y2: Y(Y1) - 12, stroke: C.axis, "stroke-width": 1.8, "marker-end": "url(#ar)" });
@@ -139,7 +152,7 @@ function labels() {
   const pts = [];                                            // the curve on screen, to keep the equations off it
   for (let i = 0; i < D.xs.length; i++) { const v = D.ys[i]; if (v != null && D.xs[i] >= x0 && D.xs[i] <= x1 && v >= Y0 && v <= Y1) pts.push([X(D.xs[i]), Y(v)]); }
   function tag(c, tex, cands) {
-    const html = katex.renderToString(tex.replace(/\\frac/g, "\\dfrac"), { throwOnError: false });
+    const html = tx(tex);
     MS.innerHTML = `<div class="eq">${html}</div>`; const w = MS.firstChild.offsetWidth + 4, h = MS.firstChild.offsetHeight + 2;
     let best = null, bs = Infinity;
     for (const [cx, cy, th] of cands(w, h)) {
@@ -194,15 +207,25 @@ function view(m) {
 const rows = document.querySelector("#t tbody"), trs = D.table.map(r => {
   const tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
   a.className = "m";                     // RTL table: the values of m on the RIGHT, the solutions on the left (teacher 2026-12-21)
-  try { katex.render(r[0], a, { throwOnError: false }); } catch (e) { a.textContent = r[0]; }
+  a.innerHTML = window.katex ? katex.renderToString(r[0], { throwOnError: false }) : tx(r[0]);
   b.className = "s"; b.style.setProperty("--c", r[3]); b.innerHTML = r[2];
   tr.append(a, b); rows.appendChild(tr); return tr;
 });
+// the row that holds m: its interval with its own brackets ([ ] closed, ] [ open); a single value when m equals it (2 decimals are shown).
+// -1 = no row (m outside the domain of the line's expression)
+const T = D.table.map(r => { const t = r[0].replace(/\s+/g, ""); return { L: r[4] == null ? -Infinity : r[4], H: r[5] == null ? Infinity : r[5], lc: /\\in\[/.test(t), rc: /\]$/.test(t) }; });
+const ENDS = [...new Set(T.flatMap(r => [r.L, r.H]).filter(isFinite))].sort((a, b) => a - b);
+const gapOf = c => Math.min(...ENDS.filter(v => Math.abs(v - c) > 1e-9).map(v => Math.abs(v - c)), Infinity);
 function active(m) {
-  let k = 0;
-  D.table.forEach((r, i) => { const L = r[4] == null ? -Infinity : r[4], Hh = r[5] == null ? Infinity : r[5];
-    if ((L === Hh && Math.abs(m - L) <= .04) || (L === -Infinity && m <= Hh - .04) || (Hh === Infinity && m >= L + .04) || (L + .04 <= m && m <= Hh - .04)) k = i; });
+  let k = T.findIndex(r => r.L === r.H && Math.abs(m - r.L) <= Math.min(.005, gapOf(r.L) / 3));
+  if (k < 0) k = T.findIndex(r => r.L !== r.H && (m > r.L || r.lc && Math.abs(m - r.L) < 1e-9) && (m < r.H || r.rc && Math.abs(m - r.H) < 1e-9));
   return k;
+}
+// the finger cannot stop exactly on a critical value: the slider catches the nearest one (about one pixel and a half away)
+function magnet(m) {
+  const px = (R.max - R.min) / Math.max(120, R.clientWidth || 300);
+  let c = null; for (const v of ENDS) if (c == null || Math.abs(v - m) < Math.abs(c - m)) c = v;
+  return c != null && Math.abs(c - m) <= Math.min(Math.max(.04, 1.5 * px), gapOf(c) / 3) ? c : m;
 }
 function label(m) {
   const v = fmt(m);
@@ -230,11 +253,19 @@ function draw(m, typing) {
       if (!pts.some(t => Math.abs(t[0] - xc) < .12)) pts.push([xc, c + (d - c) * (u === 0 ? 0 : (xc - D.xs[i]) / (D.xs[i + 1] - D.xs[i]))]);
     }
   }
+  const e = D.xs.length - 1;                    // the last point of a curve that stops there ([-2π ; 2π])
+  if (D.pi && D.ys[e] != null && gy[e] != null && Math.abs(D.ys[e] - gy[e]) < 1e-4 && !pts.some(t => Math.abs(t[0] - D.xs[e]) < .12)) pts.push([D.xs[e], gy[e]]);
   const eps = (Y1 - Y0) * 2e-3;                  // tangency: |f - g| touches 0 without changing sign
   for (let i = 1; i + 1 < D.xs.length; i++) {
     const v = [i - 1, i, i + 1].map(j => D.ys[j] == null || gy[j] == null ? null : Math.abs(D.ys[j] - gy[j]));
     if (v.includes(null) || v[1] > eps || v[1] > v[0] || v[1] > v[2]) continue;
     if (!pts.some(t => Math.abs(t[0] - D.xs[i]) < .12)) pts.push([D.xs[i], gy[i]]);
+  }
+  // the solutions are the abscissas of these points: each one is brought down to the axis
+  const ay = Math.min(Math.max(0, Y0), Y1);
+  for (const [px, py] of pts) if (py >= Y0 && py <= Y1 && px >= x0 && px <= x1 && Math.abs(Y(py) - Y(ay)) > 9) {
+    el("line", { x1: X(px), x2: X(px), y1: Y(py), y2: Y(ay), stroke: C.line, "stroke-width": 1.6, "stroke-dasharray": "3 4", opacity: .75 }, null, dots);
+    el("circle", { cx: X(px), cy: Y(ay), r: 4, fill: C.line, stroke: "#0F1C2E", "stroke-width": 1.5 }, null, dots);
   }
   for (const [px, py] of pts) if (py >= Y0 && py <= Y1) {
     el("circle", { cx: X(px), cy: Y(py), r: 12, fill: C.line, opacity: .3 }, null, dots);
@@ -243,7 +274,8 @@ function draw(m, typing) {
   if (!typing) MV.value = fmt(m);
   const k = active(m);
   trs.forEach((tr, i) => tr.classList.toggle("on", i === k));
-  document.getElementById("now").innerHTML = D.table.length ? `<span class="sol" style="--c:${D.table[k][3]}">${D.table[k][2]}</span>` : "";
+  document.getElementById("now").innerHTML = k >= 0 ? `<span class="sol" style="--c:${D.table[k][3]}">${D.table[k][2]}</span>` :
+    D.table.length ? `<span class="sol" style="--c:#9FB3C4">هذه القيمة خارج مجال المناقشة</span>` : "";
   cur = m;
 }
 let cur = D.m0, tanOn = !!(D.tan && D.tan.on);
@@ -254,7 +286,7 @@ if (D.tan) {                              // show / hide (T) on the graph; on at
 }
 build();
 R.min = D.mmin; R.max = D.mmax; R.step = .01; R.value = D.m0;
-R.addEventListener("input", () => { stop(); draw(+R.value); });
+R.addEventListener("input", () => { stop(); draw(magnet(+R.value)); });
 // any value typed in the box: the slider follows (its range grows if needed)
 MV.addEventListener("input", () => {
   const v = parseFloat(MV.value.replace(",", ".").replace("−", "-"));

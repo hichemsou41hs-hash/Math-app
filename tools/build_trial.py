@@ -30,7 +30,7 @@ with zipfile.ZipFile(os.path.join(OUT, 'app.zip'), 'w', zipfile.ZIP_DEFLATED) as
 shutil.rmtree(os.path.join(OUT, 'files'))
 i = t.index('  files: {'); j = t.index('\n', i)
 t = (t[:i] + '  files: {"app.py": {data: ' + json.dumps(open(os.path.join(ROOT, 'app.py'), encoding='utf-8').read()).replace('</', '<\\/')
-     + '}, ".streamlit/secrets.toml": {data: ' + json.dumps(f'ACTIVATION_SECRET = "{SECRET}"') + '}},\n'
+     + '}, ".streamlit/secrets.toml": {data: ' + json.dumps(f'ACTIVATION_SECRET = "{SECRET}"\nACTIVATION_OLD_NUMBERS = "always"') + '}},\n'
      + f'  archives: [{{url: new URL("../app.zip?v={ver}", location.href).href, format: "zip"}}],' + t[j:])
 t = t.replace('<meta charset="utf-8" />', '<meta charset="utf-8" />\n<meta name="robots" content="noindex,nofollow" />', 1)
 os.makedirs(os.path.join(OUT, 'app'), exist_ok=True)

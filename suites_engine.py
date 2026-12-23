@@ -13,6 +13,7 @@ import re
 
 import sympy as sp
 
+import mathguard
 import suites_chain as _chain
 from sympy.printing.latex import LatexPrinter
 from sympy.parsing.sympy_parser import implicit_multiplication_application, parse_expr, rationalize, standard_transformations
@@ -58,8 +59,13 @@ def parse(text, names=("x",), extra=None):
     s = re.sub(r"([0-9)])(?=[a-zA-Z(])", r"\1*", s)
     s = re.sub(rf"\b({ws})\s*(?=\()", r"\1*", s)
     s = re.sub(r"\b(xn|nx)\b", "x*n", s)
+    how = standard_transformations + (rationalize, implicit_multiplication_application)
     try:
-        r = parse_expr(s, local_dict=loc, transformations=standard_transformations + (rationalize, implicit_multiplication_application))
+        mathguard.check(s, loc, None, how)
+    except mathguard.TooBig:
+        raise Bad("في العبارة عدد أو أس كبير جدًّا.")
+    try:
+        r = parse_expr(s, local_dict=loc, transformations=how)
         r = sp.sympify(r)
     except Exception:
         shown = re.sub(r"[`<>]", "", str(text or ""))[:60]          # what was read, so a pupil (or the teacher) sees the mistake

@@ -55,6 +55,9 @@ div[data-testid="stElementContainer"]:has(.app-bar) { margin-bottom: -6px; }
 .stApp div.st-key-nav_bar [role="radiogroup"] label:has(input:checked) { background: linear-gradient(160deg, rgba(232,181,106,.26), rgba(232,181,106,.10)) !important; border-color: rgba(242,193,119,.75); }
 .stApp div.st-key-nav_bar [role="radiogroup"] label:has(input:checked)::before { background: #F2C177; }
 .stApp div.st-key-nav_bar [role="radiogroup"] label:has(input:checked) p { color: #F2C177 !important; }
+/* narrow phones: a name is never cut in the middle of a word */
+.stApp div.st-key-nav_bar [role="radiogroup"] label p { word-break: keep-all !important; overflow-wrap: normal !important; }
+@media (max-width: 365px) { .stApp div.st-key-nav_bar [role="radiogroup"] label p { font-size: 11px !important; letter-spacing: -.2px; } }
 /* section header */
 .sec-hero { direction: rtl; text-align: right; font-family: Tajawal, sans-serif; display: flex; align-items: center; gap: 12px; margin: 8px 0 6px 0;
   padding: 12px 14px; border-radius: 16px; background: linear-gradient(160deg, rgba(28,51,82,.9), rgba(15,28,46,.9)); border: 1px solid rgba(232,181,106,.55); }
@@ -65,6 +68,16 @@ div[data-testid="stElementContainer"]:has(.app-bar) { margin-bottom: -6px; }
 .sec-step { direction: rtl; text-align: right; font-family: Tajawal, sans-serif; display: flex; align-items: center; gap: 8px; color: #8FD6E8; font-weight: 800; font-size: 16px; margin: 12px 0 4px 0; }
 .sec-step em { font-style: normal; flex: 0 0 26px; height: 26px; border-radius: 8px; background: rgba(143,214,232,.16); border: 1px solid rgba(143,214,232,.5); color: #E9F1F4;
   display: flex; align-items: center; justify-content: center; font-size: 14px; }
+/* links to the parts of the study; a part stops under the sticky bar */
+.go-bar { direction: rtl; display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; font-family: Tajawal, sans-serif; margin: 0 0 12px 0; }
+.stApp .go-bar a { color: #C7E9F5 !important; text-decoration: none !important; font-size: 14px; font-weight: 800; line-height: 1.2; padding: 9px 13px; border-radius: 999px;
+  background: rgba(143,214,232,.10); border: 1px solid rgba(143,214,232,.35); transition: background .15s, border-color .15s; }
+.stApp .go-bar a:first-child { background: rgba(232,181,106,.16); border-color: rgba(242,193,119,.75); color: #F2C177 !important; }
+.stApp .go-bar a:hover, .stApp .go-bar a:focus-visible { background: rgba(232,181,106,.18); border-color: #F2C177; color: #F2C177 !important; }
+.sec-step[id], .go-mark { scroll-margin-top: 92px; }
+.go-mark { height: 0; }
+div[data-testid="stElementContainer"]:has(.go-mark) { margin-bottom: -16px; }
+@media (prefers-reduced-motion: no-preference) { [data-testid="stMain"] { scroll-behavior: smooth; } }
 /* the file box in Arabic (Streamlit writes it in English) */
 .stApp [data-testid="stFileUploaderDropzone"] { direction: rtl; background: rgba(8,18,28,.6) !important; border: 1.5px dashed rgba(143,214,232,.45) !important; border-radius: 14px !important; padding: 12px !important; }
 .stApp [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; }
@@ -141,5 +154,15 @@ def hero(kind, title, sub=""):
                 unsafe_allow_html=True)
 
 
-def step(n, text):
-    st.markdown(f"<div class='sec-step'><em>{n}</em>{text}</div>", unsafe_allow_html=True)
+def step(n, text, ident=""):
+    st.markdown(f"<div class='sec-step'{f' id={ident!r}' if ident else ''}><em>{n}</em>{text}</div>", unsafe_allow_html=True)
+
+
+def anchor(ident):
+    """an invisible place to jump to"""
+    st.markdown(f"<div class='go-mark' id='{ident}'></div>", unsafe_allow_html=True)
+
+
+def jumps(places):
+    """the study is six screens long on a phone: links to its parts, just under the function"""
+    st.markdown("<div class='go-bar'>" + "".join(f"<a href='#{i}' target='_self'>{t}</a>" for i, t in places) + "</div>", unsafe_allow_html=True)

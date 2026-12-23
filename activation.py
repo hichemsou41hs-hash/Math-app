@@ -7,14 +7,23 @@ the page around the app (../index.html), through the invisible component gate/in
 The code = HMAC-SHA256(secret, phone number), checked here on the server. The secret is ONLY in the Streamlit secrets
 (ACTIVATION_SECRET) and in the teacher's private key folder, never in this public repository.
 No secret = no activation: the whole app stays open.
+A number and a code copied to another phone do not open it: the number comes from a key that never leaves the phone, and
+the phone signs a new question at each opening (phonekey.py). Phones activated before that change have an old random
+number: until OLD_UNTIL they are moved to their new number, with its code, without the pupil doing anything.
 """
+import datetime
 import hashlib
 import hmac
 import os
+import secrets
+import threading
 
 import streamlit as st
 import streamlit.components.v1 as components
 
+import phonekey
+
+OLD_UNTIL = datetime.date(2027, 3, 31)
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 _gate = components.declare_component("gate", path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate"))
 
@@ -103,11 +112,83 @@ def enabled():
 def _state():
     if "act" not in st.session_state:
         st.session_state.act = {"dev": "", "code": "", "ok": False, "play": False}
-    return st.session_state.act
+    a = st.session_state.act
+    a.setdefault("nonce", secrets.token_hex(16))      # the question this phone must sign: a new one each time the app is opened
+    for k, v in (("old", ""), ("why", ""), ("key", False)):
+        a.setdefault(k, v)
+    return a
 
 
 def _valid(dev, code):
     return len(norm(dev)) == 8 and hmac.compare_digest(make_code(_secret(), dev), norm(code))
+
+
+class _Moved:
+    """old number -> the new number of the phone it went to (memory of the server)"""
+    def __init__(self):
+        self.lock, self.to = threading.Lock(), {}
+
+    def move(self, old, new):
+        with self.lock:
+            return self.to.setdefault(old, new) == new
+
+
+@st.cache_resource(show_spinner=False)
+def _moved():
+    return _Moved()
+
+
+def _old_ok(old, code):
+    """An old random number with its code, while the phones are being moved to their keys."""
+    if not old or not _valid(old, code):
+        return False
+    try:
+        if st.secrets["ACTIVATION_OLD_NUMBERS"] == "always":      # trial site only (tools/build_trial.py)
+            return True
+    except Exception:
+        pass
+    return datetime.date.today() <= OLD_UNTIL and not phonekey.from_key(norm(old))
+
+
+def _open_with(a, code):
+    """Opens the app if this code belongs to this phone; the reason is in a["why"] otherwise."""
+    a["why"] = ""
+    if a["key"]:
+        if _valid(a["dev"], code):
+            a["code"], a["ok"] = norm(code), True
+        elif _old_ok(a["old"], code):
+            if _moved().move(norm(a["old"]), a["dev"]):
+                a["code"], a["ok"] = make_code(_secret(), a["dev"]), True
+            else:
+                a["why"] = "used"
+        elif norm(code) and _valid(a["old"], code):
+            a["why"] = "other" if phonekey.from_key(a["old"]) else "old"
+    elif _old_ok(a["dev"], code):
+        a["code"], a["ok"] = norm(code), True
+    elif norm(code) and _valid(a["dev"], code):
+        a["why"] = "nokey"
+    return a["ok"]
+
+
+WHY = {"used": "هذا الكود انتقل إلى هاتف آخر. الكود يعمل على هاتف واحد فقط.",
+       "old": "تغيّر رقم جهازك بعد تحديث الحماية. أرسل رقمك الجديد (تجده في «فعّل التطبيق») إلى الأستاذ مع رقمك القديم ليعطيك كوده الجديد.",
+       "other": "هذا الكود يخص هاتفًا آخر، والكود يعمل على هاتف واحد فقط.",
+       "nokey": "هذا المتصفح لا يسمح بحفظ مفتاح التفعيل. حدّث المتصفح (Chrome أو Safari) أو اخرج من وضع التصفح الخفي، ثم أعد فتح التطبيق."}
+
+
+def _receive(got):
+    """The answer of the phone: its number, its code, and the question signed with its key.
+    True when the phone has something new to keep (it was moved to its new number)."""
+    a = _state()
+    if a["dev"] or not isinstance(got, dict) or not got.get("dev"):
+        return False
+    a["play"], a["old"] = bool(got.get("play")), norm(got["dev"])[:8]
+    pub = str(got.get("pub") or "")
+    a["key"] = phonekey.signed(pub, str(got.get("sig") or ""), "graphical|" + a["nonce"])
+    a["dev"] = phonekey.number(pub) if a["key"] else a["old"]
+    if got.get("code"):
+        _open_with(a, got["code"])
+    return a["ok"] and (a["dev"], a["code"]) != (a["old"], norm(got["code"]))
 
 
 def sync():
@@ -117,17 +198,21 @@ def sync():
     a = _state()
     st.markdown(CSS, unsafe_allow_html=True)
     with st.container(key="act_gate"):
-        got = _gate(code=a["code"] if a["ok"] else "", key="gate", default=None)
-    if isinstance(got, dict) and got.get("dev") and not a["dev"]:
-        a["dev"] = norm(got["dev"])[:8]
-        a["play"] = bool(got.get("play"))
-        if _valid(a["dev"], got.get("code")):
-            a["code"], a["ok"] = norm(got["code"]), True
+        got = _gate(code=a["code"] if a["ok"] else "", dev=a["dev"] if a["ok"] else "", nonce=a["nonce"], key="gate", default=None)
+    if _receive(got):
+        st.rerun()          # the component was drawn before the answer: draw it again with the number and code to save
 
 
 def full():
     """the whole app is open (activated phone, or no activation set up)"""
     return not enabled() or _state()["ok"]
+
+
+def phone():
+    """who is asking (daily number of photos): the phone, or this visit when nothing is locked"""
+    if enabled() and _state()["dev"]:
+        return _state()["dev"]
+    return st.session_state.setdefault("visit", secrets.token_hex(8))
 
 
 def waiting():
@@ -195,11 +280,10 @@ def _page():
         typed = st.text_input("② أدخل كود التفعيل:" if only else "🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
         go = st.form_submit_button("تفعيل", type="primary", width="stretch")
     if go:
-        if _valid(a["dev"], typed):
-            a["code"], a["ok"] = norm(typed), True
+        if _open_with(a, typed):
             st.session_state.act_new, st.session_state.act_open = True, False
             st.rerun()
-        st.error("الكود غير صحيح. تأكد منه، وتأكد أن رقم الجهاز الذي أرسلته هو الرقم الظاهر هنا.")
+        st.error(WHY.get(a["why"]) or "الكود غير صحيح. تأكد منه، وتأكد أن رقم الجهاز الذي أرسلته هو الرقم الظاهر هنا.")
 
 
 def render():
@@ -211,6 +295,8 @@ def render():
             st.success("✅ تم تفعيل التطبيق على هذا الجهاز. كل شيء مفتوح لك الآن.")
         st.markdown("<div class='act-ok'>✅ النسخة الكاملة مفعّلة</div>", unsafe_allow_html=True)
         return
+    if _state()["why"] and not st.session_state.get("act_open"):
+        st.warning(WHY[_state()["why"]])
     if st.session_state.get("act_open"):
         _page()
         st.stop()

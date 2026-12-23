@@ -2,6 +2,12 @@
 # Keep a user's session alive while the phone has the app in the background (default 120 s):
 # coming back reconnects to the same session instead of restarting the app (teacher 2026-12-05).
 disconnectedSessionTTL = 21600
+# photo of a function: 10 MB are plenty (default 200 MB: a few uploads would fill the server's memory)
+maxUploadSize = 10
+
+[client]
+# an unexpected error shows a short message to the pupil, the details stay in the server's log
+showErrorDetails = "none"
 
 [browser]
 # no usage statistics sent from the pupils' browsers (privacy; also removes the failed metrics request)
@@ -11,3 +17,7 @@ gatherUsageStats = false
 # the app is designed dark (pro_theme.css), whatever the phone's setting; gold instead of Streamlit's red
 base = "dark"
 primaryColor = "#E8B56A"
+# the navy of pro_theme.css from the first instant (no black flash), and for the lists that open over the page (they were brown)
+backgroundColor = "#0B1622"
+secondaryBackgroundColor = "#152A40"
+textColor = "#E9F1F4"

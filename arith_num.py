@@ -114,7 +114,26 @@ def parse(text, var="n"):
     r = add()
     if i < len(tk):
         raise Bad("لم أفهم العبارة. راجع الأقواس والعمليات.")
+    _bound(r)
     return r
+
+
+def _bound(nd):
+    """bound of the number of digits of a tree (letter = one digit), computed with logarithms. The exponents are the only numbers really
+    computed (the rest is done modulo m): 9^9^9^9 in an exponent would freeze the server, so more than 20000 digits are refused"""
+    k = nd[0]
+    if k == "i":
+        return math.log10(nd[1] + 1)
+    if k == "v":
+        return 1.0
+    if k == "+":
+        return max(_bound(q) for _, q in nd[1]) + math.log10(len(nd[1]))
+    if k == "*":
+        return sum(map(_bound, nd[1]))
+    b, e = _bound(nd[1]), _bound(nd[2])
+    if e > 20000 or nd[1][0] != "i" and has(nd[1]) and nd[2][0] == "i" and nd[2][1] > 1000:
+        raise Bad("الأس كبير جدًّا.")
+    return b * 10 ** min(e, 300)
 
 
 def has(nd):

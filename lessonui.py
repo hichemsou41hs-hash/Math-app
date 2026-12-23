@@ -169,7 +169,7 @@ def pdf_button(ident, make, name):
     with st.container(key="ls_pdf"):
         if st.session_state.get("ls_pdf_id") != ident:
             first = st.empty()
-            if not first.button("📄 حضّر الملف: نص التمرين والحل (PDF · Word · LaTeX)", key="ls_pdf_go", width="stretch"):
+            if not first.button("📄 حضّر الملف (PDF أو Word أو LaTeX)", key="ls_pdf_go", width="stretch"):
                 return
             first.empty()
             st.session_state.ls_pdf_id = ident
@@ -191,7 +191,7 @@ def pdf_button(ident, make, name):
                 c.download_button(LABEL[fmt], data=files[fmt], file_name=f"{base}.{fmt}", mime=MIME[fmt], key=f"ls_dl_{fmt}",
                                   type="primary" if fmt == "pdf" else "secondary", width="stretch")
         if files["tex"]:
-            st.caption("Word: المعادلات قابلة للتعديل · LaTeX: يُترجَم بـ XeLaTeX")
+            st.caption("معادلات ملف Word قابلة للتعديل، وملف LaTeX يُترجَم بـ XeLaTeX.")
 
 
 def full():
