@@ -207,7 +207,8 @@ def page():
             st.radio("المجال", range(len(d["intervals"])), index=d["k"] if "in_at_" + a[0] not in st.session_state else None, horizontal=True, label_visibility="collapsed",
                      format_func=lambda i: f"${d['intervals'][i]}$", key="in_at_" + a[0])
     ui.result_title("③ الحل")
-    full = ui.full()
+    ex = ("integ", mode, tuple(a))
+    full = ui.open_for(*ex)
     go = st.session_state.pop("in_go", None)
     if go:
         ui.scroll_to("ls_res", go)
@@ -217,8 +218,9 @@ def page():
         ui.title("التمثيل البياني", k)
         plot(d["plot"], mode, full)
     if not full:
-        ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا")
+        ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا", d["full"], *ex)
         return
+    ui.opened(*ex)
     ui.sections(d["full"], k + 1, "s")
     if d.get("stmt"):
         ui.pdf_button(("integ", mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_takamul.pdf")

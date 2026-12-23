@@ -49,7 +49,7 @@ function ready(o) {
   id = o;
   clearTimeout(timer);
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { dev: o.dev, code: o.code || "", play: !!o.play, pub: o.pub || "", sig: o.sig || "", nonce } });
+    value: { dev: o.dev, code: o.code || "", free: o.free || "", play: !!o.play, pub: o.pub || "", sig: o.sig || "", nonce } });
 }
 async function alone() {
   if (id) return;
@@ -72,11 +72,15 @@ window.addEventListener("message", (e) => {
   const args = d.args || {};
   if (nonce === null) { nonce = String(args.nonce || ""); ask(); return; }
   if (!id) return;
-  const code = args.code || "", dev = args.dev || id.dev;
-  if (!code || code === saved || (code === id.code && dev === id.dev)) return;
-  saved = code;
-  if (shell) window.top.postMessage({ type: "graphical-save", code, dev }, "*");
-  else store({ dev, code });
+  const code = args.code || "", dev = args.dev || "", free = args.free || "";    // free: exercises opened without subscription (trial.py)
+  const now = JSON.stringify([code, dev, free]);
+  if (now === saved || ((!code || (code === id.code && dev === id.dev)) && (!free || free === id.free))) return;
+  saved = now;
+  if (shell) { window.top.postMessage({ type: "graphical-save", code, dev, free }, "*"); return; }
+  const o = local();
+  if (code) Object.assign(o, { code, dev: dev || o.dev });
+  if (free) o.free = free;
+  store(o);
 });
 send("streamlit:componentReady", { apiVersion: 1 });
 send("streamlit:setFrameHeight", { height: 0 });

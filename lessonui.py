@@ -12,6 +12,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import activation
+import trial
 from integ_tex import width
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
@@ -166,6 +167,9 @@ LABEL = {"pdf": "📥 PDF", "docx": "📥 Word", "tex": "📥 LaTeX"}
 def pdf_button(ident, make, name):
     """under the full solution: the exercise in words and its solution, made only when the pupil asks (ident = the data of the exercise),
     in three formats (teacher 2026-12-21: «تحميل الملف بثلاث صيغ وورد ولاتاك و pdf»): make(fmt) -> bytes, fmt = pdf | docx | tex"""
+    if not full():
+        st.markdown("<div class='ls-tag'>📄 ملف التمرين وحله (PDF وWord وLaTeX) للمشتركين</div>", unsafe_allow_html=True)
+        return
     with st.container(key="ls_pdf"):
         if st.session_state.get("ls_pdf_id") != ident:
             first = st.empty()
@@ -198,6 +202,21 @@ def full():
     return activation.full()
 
 
-def locked(title, free):
-    """under the free part: what the subscription opens"""
-    activation.card(title, free)
+def open_for(lesson, *data):
+    """the solution of this exercise is shown: subscriber, ready example or free solution (trial.py); data = the exercise itself"""
+    return activation.open_for(lesson, trial.ident(lesson, *data))
+
+
+def opened(lesson, *data):
+    activation.tag(lesson, trial.ident(lesson, *data))
+
+
+def locked(title, free, steps, lesson, *data):
+    """under the free part: the steps of the solution of this exercise, closed, then how to open it"""
+    if activation.waiting():
+        return
+    with st.container(key="ls_lock"):
+        for t, _ in steps:
+            st.markdown(f"<div class='ls-lock'><i>🔒</i><span>\n\n{t}\n\n</span></div>" if "$" in t else f"<div class='ls-lock'><i>🔒</i><span>{html.escape(t)}</span></div>",
+                        unsafe_allow_html=True)
+    activation.offer(lesson, trial.ident(lesson, *data), title, free)

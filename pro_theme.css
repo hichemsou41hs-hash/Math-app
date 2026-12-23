@@ -110,3 +110,14 @@ div[data-testid="stElementContainer"]:has(.vt-mark) + div[data-testid="stElement
 [role="listbox"] [role="option"] { direction: rtl; text-align: right; }
 .st-key-tan_lbl p { direction: rtl; text-align: right; }
 div[data-testid="stButton"] button p { direction: rtl; }
+/* ready examples of the function page, and what is closed without subscription (trial.py) */
+.st-key-fn_ex [data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; direction: rtl; gap: 8px !important; }
+.st-key-fn_ex [data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+.st-key-fn_ex button { min-height: 52px !important; border-radius: 12px !important; padding: 4px !important; }
+.st-key-fn_ex button p { font-size: 14px !important; line-height: 1.4 !important; }
+.file-lock { direction: rtl; text-align: center; font-family: Tajawal, sans-serif; font-size: 14.5px; line-height: 1.7; color: var(--mut); border: 1px dashed rgba(143,214,232,.35); border-radius: 12px; padding: 9px 12px; }
+.st-key-ls_lock { gap: 6px !important; } .st-key-ls_lock [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.ls-lock { direction: rtl; display: flex; align-items: center; gap: 10px; background: rgba(8,18,28,.45); border: 1px dashed rgba(143,214,232,.3); border-radius: 12px; padding: 8px 12px; color: #B6C7D6; font: 700 15.5px/1.6 Tajawal, sans-serif; }
+.ls-lock i { font-style: normal; font-size: 14px; } .ls-lock p { margin: 0 !important; }
+.stApp div.st-key-act_free button { min-height: 54px; border-radius: 14px !important; background: linear-gradient(135deg,#34D399,#16A34A) !important; border: 0 !important; }
+.stApp div.st-key-act_free button p { color: #fff !important; font-size: 19px !important; font-weight: 900 !important; }

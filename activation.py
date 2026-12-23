@@ -1,7 +1,7 @@
 """Free graph + activation code, one code per phone (teacher 2026-12-16: «يكتب عبارة الدالة فيظهر له الرسم فقط دون
 المناقشة البيانية والمشتقة والأسئلة الباقية ولا يستطيع تحميل ملف pdf»).
 
-Free: the curve of any function. With a code: limits, derivative, variations, questions, graphical discussion, photo, PDF.
+Free: the curve of any function, the ready examples and a few exercises of the pupil (trial.py). With a code: limits, derivative, variations, questions, graphical discussion, photo, PDF.
 The code comes with the files of one level (prices: library/catalog.json). The phone's number and its code are kept by
 the page around the app (../index.html), through the invisible component gate/index.html.
 The code = HMAC-SHA256(secret, phone number), checked here on the server. The secret is ONLY in the Streamlit secrets
@@ -22,6 +22,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import phonekey
+import trial
 
 OLD_UNTIL = datetime.date(2027, 3, 31)
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -116,6 +117,7 @@ def _state():
     a.setdefault("nonce", secrets.token_hex(16))      # the question this phone must sign: a new one each time the app is opened
     for k, v in (("old", ""), ("why", ""), ("key", False)):
         a.setdefault(k, v)
+    a.setdefault("free", {})
     return a
 
 
@@ -186,6 +188,7 @@ def _receive(got):
     pub = str(got.get("pub") or "")
     a["key"] = phonekey.signed(pub, str(got.get("sig") or ""), "graphical|" + a["nonce"])
     a["dev"] = phonekey.number(pub) if a["key"] else a["old"]
+    a["free"] = trial.merge(_memory().get(a["dev"]) if a["key"] else {}, trial.read(got.get("free")))
     if got.get("code"):
         _open_with(a, got["code"])
     return a["ok"] and (a["dev"], a["code"]) != (a["old"], norm(got["code"]))
@@ -198,7 +201,8 @@ def sync():
     a = _state()
     st.markdown(CSS, unsafe_allow_html=True)
     with st.container(key="act_gate"):
-        got = _gate(code=a["code"] if a["ok"] else "", dev=a["dev"] if a["ok"] else "", nonce=a["nonce"], key="gate", default=None)
+        got = _gate(code=a["code"] if a["ok"] else "", dev=a["dev"] if a["ok"] else "", nonce=a["nonce"],
+                    free=trial.write(a["free"]), key="gate", default=None)
     if _receive(got):
         st.rerun()          # the component was drawn before the answer: draw it again with the number and code to save
 
@@ -206,6 +210,52 @@ def sync():
 def full():
     """the whole app is open (activated phone, or no activation set up)"""
     return not enabled() or _state()["ok"]
+
+
+@st.cache_resource(show_spinner=False)
+def _memory():
+    return trial.Memory()
+
+
+def open_for(lesson, ex):
+    """this exercise is shown in full: subscriber, ready example, or one of the free solutions of the phone"""
+    return full() or bool(trial.why_open(_state()["free"], lesson, ex))
+
+
+def use(lesson, ex):
+    """the pupil opens the exercise with a free solution (callback of the button: before the page is drawn again)"""
+    a = _state()
+    if trial.left(a["free"], lesson) and not trial.why_open(a["free"], lesson, ex):
+        a["free"] = trial.merge(a["free"], {lesson: [ex]})
+        if a["key"]:
+            _memory().put(a["dev"], a["free"])
+
+
+def tag(lesson, ex):
+    """above a solution opened without subscription: why it is open"""
+    if full():
+        return
+    n = trial.left(_state()["free"], lesson)
+    more = " · " + LEFT[lesson][n] if n else ""
+    st.markdown("<div class='act-ok'>" + ("🔓 مثال مفتوح دائمًا" if trial.why_open(_state()["free"], lesson, ex) == "example" else "🎁 حل مجاني لك، يبقى مفتوحًا") + more + "</div>",
+                unsafe_allow_html=True)
+
+
+_LESSON = ("انتهى الحل المجاني لتمرينك في هذا الدرس", "لك حل كامل مجاني لتمرين من عندك في هذا الدرس")
+LEFT = {k: _LESSON for k in trial.LIMIT} | {"fn": ("انتهت الدراسات المجانية لدوالك", "بقيت لك دراسة كاملة مجانية لدالة من عندك",
+                                                   "بقيت لك دراستان كاملتان مجانًا لدالتين من عندك", "لك 3 دراسات كاملة مجانية لدوال من عندك")}
+
+
+def offer(lesson, ex, title, free):
+    """under the free part: the button of the free solution, or what the subscription opens"""
+    if waiting():
+        return
+    n = trial.left(_state()["free"], lesson)
+    if not n:
+        card(title, f"{LEFT[lesson][0]}، و{free}")
+        return
+    st.markdown(f"<div class='act-card'><h3>🎁 {title}</h3>{LEFT[lesson][n]}. اضغط الزر لتفتحه لهذا التمرين، والرجوع إليه لا يُحسب.</div>", unsafe_allow_html=True)
+    st.button("🎁 افتح الحل الكامل", key="act_free", type="primary", width="stretch", on_click=use, args=(lesson, ex))
 
 
 def phone():

@@ -58,6 +58,7 @@ import extras
 import hashlib
 import mathguard
 import quota
+import trial
 from sympy.parsing.sympy_parser import parse_expr as _raw_parse_expr, standard_transformations, implicit_multiplication_application
 
 # ---- طبقة أمان موسعة: تشمل الدوال المثلثية العكسية والجذر التكعيبي ----
@@ -1239,6 +1240,14 @@ if mi_val and mi_val.get("n") != st.session_state.get("mi_n"):
         st.session_state.f_val = f_new[:200]
         st.session_state.g_val = (ascii_to_app(mi_val.get("g", "")) or "m")[:200]
         apply_current_inputs(from_mathfield=True)
+
+def open_example(f, g):
+    st.session_state.f_val, st.session_state.g_val = f, g
+    apply_current_inputs()
+
+with st.container(key="fn_ex"):       # always open in full, for everybody (trial.py)
+    for c_e, (name_e, f_e, g_e) in zip(st.columns(len(trial.FUNCTIONS)), trial.FUNCTIONS):
+        c_e.button("مثال  \n" + name_e, key="fn_ex_" + name_e, width="stretch", on_click=open_example, args=(f_e, g_e))
 
 def read_photo(img, key):
     """the photo -> its function, within the daily number of photos (quota.py); the same photo again is not counted"""
@@ -3599,15 +3608,16 @@ else:
             pass
         return fig, ax
 
-    if not activation.full():   # free: the graph only
+    fn_ex = trial.function(current_f)
+    if not activation.open_for("fn", fn_ex):   # free: the graph only
         with study_box:
             st.image(fig_to_bytes(draw_plot(m_val_param_selected if is_param_mode else 0.0, curve_only=True)[0]), width='stretch')
-            if not activation.waiting():
-                activation.card()
+            activation.offer("fn", fn_ex, "الدراسة الكاملة لهذه الدالة", "الرسم مجاني دائمًا")
         library.footer()
         st.stop()
 
     with study_box:
+        activation.tag("fn", fn_ex)
         if is_param_mode:
             st.markdown("<h3 class='sec-band'>دراسة تغيرات الدالة الوسيطية f_m(x) حسب قيم المعلمة m</h3>", unsafe_allow_html=True)
             st.info("🔹 عبارة الدالة المشتقة بدلالة المعلمة الحقيقية $m$:")
@@ -4181,11 +4191,17 @@ else:
     if PDF_ENABLED and not st.session_state.auto_play:
         pdf_key = (current_f, current_g, m_val_param_selected, st.session_state.get("tan_x0"))
         shell.anchor("go-file")
-        if st.button("📄 حضّر الملف (PDF أو Word أو LaTeX)", width='stretch'):
+        sample = not activation.full()         # one sample for everybody: the PDF of the first example
+        if sample and fn_ex != trial.function(trial.FUNCTIONS[0][1]):
+            st.markdown("<div class='file-lock'>📄 ملف دراستك (PDF وWord وLaTeX) للمشتركين. نموذج PDF مجاني تحت «مثال أسية».</div>", unsafe_allow_html=True)
+            make_file = False
+        else:
+            make_file = st.button("📄 حضّر نموذج الملف (PDF)" if sample else "📄 حضّر الملف (PDF أو Word أو LaTeX)", width='stretch')
+        if make_file:
             with st.spinner("جاري إنشاء الملفات..."):
                 x0_p = st.session_state.get("tan_x0")
                 st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", x0_p))
-                st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in ("docx", "tex")})
+                st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in (() if sample else ("docx", "tex"))})
         _pd = st.session_state.get("pdf_data")
         pdf_bytes = _pd[1] if (_pd and _pd[0] == pdf_key) else None
         _sf = st.session_state.get("study_files")
@@ -4202,7 +4218,8 @@ else:
                                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document", width="stretch")
             if other_f.get("tex"):
                 c_t.download_button("📥 LaTeX", data=other_f["tex"], file_name="monaqasha_souaissia_latex.zip", mime="application/zip", width="stretch")
-            st.caption("معادلات ملف Word قابلة للتعديل. أما ملف LaTeX فمضغوط، يُرفع كما هو إلى موقع Overleaf ويُترجَم بـ XeLaTeX.")
+            if other_f:
+                st.caption("معادلات ملف Word قابلة للتعديل. أما ملف LaTeX فمضغوط، يُرفع كما هو إلى موقع Overleaf ويُترجَم بـ XeLaTeX.")
         elif _pd and _pd[0] == pdf_key:
             # فشل التجهيز (خط غير متوفر أو خطأ): رسالة واضحة، ولا نحتفظ بالفشل في الذاكرة كي تنجح المحاولة التالية
             get_cached_pdf_bytes.clear()

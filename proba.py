@@ -542,6 +542,15 @@ def _form_count():
         return ("b", c1.text_input("a", key=_d("a", "x")), c2.text_input("b", key=_d("b", "2")), c3.number_input("الأس n", 2, 8, step=1, key=_d("m", 5))), None
 
 
+def _same(mode, a):
+    """the exercise without its questions: another event, another X or the tree on the same urns is not another exercise"""
+    if mode == "urn":
+        return a[0], a[2], a[3], a[4]
+    if mode == "tree":
+        return a[0], a[1], a[7]
+    return a[:3] if mode == "cond" else a[:2] if mode == "law" else a
+
+
 def page():
     st.markdown(CSS, unsafe_allow_html=True)
     st.markdown(f"<div class='ls-hero'>{icons.img('proba', 84)}<b>الاحتمالات</b>سحب من كيس أو عدة أكياس، شجرة الاحتمالات، الاحتمال الشرطي، قانون المتغير العشوائي، والعدّ</div>"
@@ -574,15 +583,17 @@ def page():
         if go:
             ui.scroll_to("ls_err", st.session_state.pb_runs)
         return
-    full = ui.full()
+    ex = ("proba", mode, _same(mode, args))
+    full = ui.open_for(*ex)
     ui.result_title()
     if go:
         ui.scroll_to("ls_res", st.session_state.pb_runs)
     ui.sections(d["free"], 1, "f")
     if not full:
         ui.sections(d["lock"], len(d["free"]) + 1, "l")
-        ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا")
+        ui.locked("الحل الكامل خطوة بخطوة", "الرسم مجانًا", d["full"], *ex)
         return
+    ui.opened(*ex)
     ui.sections(d["full"], len(d["free"]) + 1, "s")
     if d["stmt"]:
         ui.pdf_button((mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_ihtimalat.pdf")
