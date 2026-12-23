@@ -84,6 +84,7 @@ div[data-testid="stSlider"] div[role="slider"] { background: var(--gold) !import
 /* footer */
 .footer-social { background: var(--glass) !important; border: 1px solid var(--line) !important; border-radius: 20px !important; }
 .footer-text { color: var(--goldB) !important; }
+.stApp a.privacy-link { flex: 1 0 100%; text-align: center; padding: 8px 0; color: #AFC2D2 !important; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 
 .stApp div.st-key-lib_open_btn button[kind="secondary"], .stApp div.st-key-lib_open_btn button[kind] { background: linear-gradient(135deg,#B8860B,#FFD700,#B8860B) !important; border: 0 !important; }
 div.st-key-lib_open_btn button p { color: #0F172A !important; }

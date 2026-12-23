@@ -66,3 +66,13 @@ def test_no_photo_is_asked_or_sent():
     root = os.path.dirname(APP)
     src = "".join(open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(root, "*.py")))
     assert not [w for w in ("generativelanguage", "GEMINI", "file_uploader", "camera_input", "قراءة الدالة من صورة") if w in src]
+
+
+@pytest.mark.parametrize("params", [{}, {"tab": "lessons"}, {"tab": "lessons", "les": "suites"}, {"tab": "lib"}, {"tab": "bac"}])
+def test_privacy_policy_is_linked_inside_the_app(params):
+    """Google Play asks for the link in the store and inside the app"""
+    at = AppTest.from_file(APP, default_timeout=240)
+    for k, v in params.items():
+        at.query_params[k] = v
+    at.run()
+    assert not at.exception and sum("Math-app/privacy.html" in m.value for m in at.markdown) == 1
