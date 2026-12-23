@@ -3975,7 +3975,7 @@ else:
                         st.markdown(f"<div dir='rtl' style='text-align:right; color:#38BDF8'>\n\n#### {i_s}. {title_s}\n\n</div>", unsafe_allow_html=True)
                         show_extra_items(items_s)
                         if "المماس" in title_s and any(k_t == "data" for k_t, _ in items_s):     # (T) is drawn on the graph of the discussion above
-                            st.markdown("📈 المماس $(T)$ مرسوم في معلم الدالة أعلاه، مع المنحنى والمقاربات.")
+                            st.markdown("<div dir='rtl' style='text-align:right; color:#F8FAFC'>\n\n📈 المماس $(T)$ مرسوم في معلم المناقشة البيانية أدناه، مع المنحنى والمقاربات.\n\n</div>", unsafe_allow_html=True)
             with st.expander("🪞 منحنيا الدالتين |f(x)| و f(|x|)", expanded=False):
                 for (case_k, colour_k), (_, text_k) in zip((("abs", "#F97316"), ("even", "#22C55E")), extras.ABS_EXPLAIN):
                     st.markdown(f"<div dir='rtl' style='text-align:right; color:#F8FAFC; font-weight:bold'>\n\n{colour_math(text_k, colour_k)}\n\n</div>", unsafe_allow_html=True)
