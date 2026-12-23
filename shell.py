@@ -109,6 +109,7 @@ def header():
 
 def _changed():
     st.session_state.ls_open = None      # a section chosen again opens on its first page
+    st.session_state.lib_mag = None
 
 
 def nav():
