@@ -192,8 +192,8 @@ def _lessons(level, stream):
                 f"<div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div>" for f in les["files"]) + "</div>",
                 unsafe_allow_html=True)
             mj = les.get("majalla")
-            if mj:      # the teacher's magazine of the lesson: in the full offer only (teacher 2026-12-21)
-                offer = "" if _play() else f" · ضمن عرض {catalog()['prices']['all']} دج"
+            if mj:      # the teacher's magazine of the lesson: in the offer of all the magazines and in the full offer
+                offer = "" if _play() else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
                 st.markdown(f"<div class='lib-chips'><div class='lib-maj'>{_ic(mj['type'])} {mj['type']}"
                             f"<span>{_pages(mj['pages'])}{offer}</span></div></div>", unsafe_allow_html=True)
             if les.get("preview") and st.toggle("👁️ معاينة مجانية", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
@@ -218,6 +218,11 @@ def magazines():
 MAG_NAMES = {"dawal": "الدوال العددية", "cplx": "الأعداد المركبة"}      # title on the cover when it is not the lesson's name
 
 
+def magazines_msg():
+    """order text of the offer «كل المجلات» (also used by activation.py)"""
+    return f"السلام عليكم أستاذ سوايسية هشام، أريد شراء عرض «كل المجلات» ({catalog()['prices']['maj']} دج). كيف أدفع وأستلم الملفات؟"
+
+
 def _open_mag(mid):
     if mid not in (None, "all"):
         st.session_state.lib_mag_ge = mid.endswith("_ge")      # back to the same tab after the preview
@@ -239,7 +244,7 @@ def _magazines():
     import shell
     mags = magazines()
     cur = next((m for m in mags if m[0] == st.session_state.lib_mag), None)
-    offer = "" if _play() else f" · ضمن عرض {catalog()['prices']['all']} دج"
+    offer = "" if _play() else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
     if cur:
         st.button("➡️ رجوع إلى كل المجلات", key="lib_mag_all", width="stretch", on_click=_open_mag, args=("all",))
         shell.hero("lib", f"مجلة {cur[1]}", ("تسيير واقتصاد · " if cur[0].endswith("_ge") else "") + _pages(cur[2]) + offer)
@@ -253,7 +258,10 @@ def _magazines():
             with tab:
                 _covers(group)
     if not _play():
-        msg = f"السلام عليكم أستاذ سوايسية هشام، أريد شراء مجلات الدروس (عرض {catalog()['prices']['all']} دج). كيف أدفع وأستلم الملفات؟"
+        p = catalog()["prices"]
+        st.markdown(f"<div class='lib-price'>كل المجلات ({len(mags)}): <b>{p['maj']} دج</b><br><span style='font-size:14px'>ملفات فقط، دون كود التطبيق. "
+                    f"المجلات + كل المستويات + كود التطبيق: {p['all']} دج</span></div>", unsafe_allow_html=True)
+        msg = magazines_msg()
         st.code(msg, language=None, wrap_lines=True)
         order_buttons(msg)
 

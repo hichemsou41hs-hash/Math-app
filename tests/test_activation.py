@@ -1,6 +1,7 @@
 """«الاشتراك»: the graph is free, the study needs the code of this phone; nothing is locked without the secret."""
 import os
 import sys
+import urllib.parse
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -62,6 +63,9 @@ def test_subscription_page_and_code():
         assert not at.exception, at.exception
         t = texts(at)
         assert f"{price} دج" in t and "wa.me" in t and activation.dash(DEV) in t
+    at.button(key="act_of_maj").click().run()      # all the magazines: files only, so the message asks for no code (teacher 2026-12-23)
+    t = texts(at)
+    assert not at.exception and "2000 دج" in t and urllib.parse.quote("«كل المجلات» (2000 دج)") in t and urllib.parse.quote("رقم جهازي") not in t
     at.text_input[0].set_value("AAAA-AAAA")
     next(b for b in at.button if b.label == "تفعيل").click().run()
     assert at.error and not at.session_state["act"]["ok"]

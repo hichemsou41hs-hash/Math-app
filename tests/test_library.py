@@ -47,7 +47,7 @@ def test_library_browse():
 
 
 def test_magazines():
-    """the teacher's magazines (2026-12-21): 3AS, every stream its own (تسيير واقتصاد 2026-12-23), inside their lesson, own 3-page preview, full offer only"""
+    """the teacher's magazines (2026-12-21): 3AS, every stream its own (تسيير واقتصاد 2026-12-23), inside their lesson, own 3-page preview, in the magazines offer and the full offer"""
     lib = os.path.join(os.path.dirname(APP), "library")
     seen = set()
     for lv in CAT["levels"]:
@@ -73,7 +73,7 @@ def test_magazines():
     tg[0].set_value(True).run()
     assert not at.exception, at.exception
     page = " ".join(m.value for m in at.markdown)
-    assert "مجلة الدرس" in page and f"ضمن عرض {CAT['prices']['all']} دج" in page
+    assert "مجلة الدرس" in page and f"كل المجلات بـ {CAT['prices']['maj']} دج" in page
 
 
 @pytest.mark.parametrize("play", [False, True])
@@ -90,6 +90,7 @@ def test_magazines_button(play):
     assert len(ids) == 16 and ids[0] == "lib_mag_dawal" and sum(k.endswith("_ge") for k in ids) == 7
     page = " ".join(m.value for m in at.markdown if "<style>" not in m.value)
     assert ("دج" in page) != play and bool(at.code) != play and ("wa.me" in page) != play
+    assert play or (CAT["prices"]["maj"] == 2000 and "كل المجلات (16): <b>2000 دج</b>" in page and "«كل المجلات» (2000 دج)" in at.code[0].value)
     for k in ids:
         at.button(key=k).click().run()
         assert not at.exception, at.exception

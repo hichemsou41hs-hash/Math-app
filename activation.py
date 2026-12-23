@@ -264,13 +264,15 @@ def waiting():
 
 
 def _offers():
-    """(id, title, what is inside, price): the app alone, one offer per level, and everything"""
+    """(id, title, what is inside, price): the app alone, one offer per level, all the magazines, and everything"""
     import library
     cat = library.catalog()
     if not cat:
         return []
     out = [("app", "التطبيق وحده", "كل ميزات التطبيق، دون الملفات", cat["prices"]["app"])]
     out += [(lv["id"], f"التطبيق + {lv['name']}", f"كل ميزات التطبيق مع كل ملفات {lv['name']}", lv["price"]) for lv in cat.get("levels", [])]
+    if cat["prices"].get("maj"):      # all the magazines, files only (teacher 2026-12-23: «اشتراك خاص بجميع المجلات بسعر 2000»)
+        out.append(("maj", "كل المجلات", f"{len(library.magazines())} مجلة لدروس الثالثة ثانوي، كل الشعب. ملفات فقط، دون كود التطبيق", cat["prices"]["maj"]))
     out.append(("all", "التطبيق + كل المستويات + المجلات", "كل ميزات التطبيق مع ملفات المستويات الثلاثة ومجلات البكالوريا",
                 cat["prices"]["all"]))
     return out
@@ -307,7 +309,9 @@ def _page():
                     st.session_state.act_offer = oid
                     st.rerun()
         pick = next((o for o in offers if o[0] == st.session_state.get("act_offer")), None)
-        if pick:
+        if pick and pick[0] == "maj":      # files only: no code to make, so no device number
+            msg = library.magazines_msg()
+        elif pick:
             msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد الاشتراك في عرض «{pick[1]}» ({pick[3]} دج). "
                    f"رقم جهازي: {dash(a['dev'])}")
     st.markdown(f"<div class='act-step'>{'① ' if only else '② '}رقم جهازك:</div>", unsafe_allow_html=True)
