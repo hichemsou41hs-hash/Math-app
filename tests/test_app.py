@@ -58,3 +58,11 @@ def test_answer_order_and_ln_m_discussion():
     disc = next(i for i, t in enumerate(texts) if "<em>3</em>المناقشة البيانية" in t)
     limits = next(i for i, t in enumerate(texts) if "حساب النهايات" in t)
     assert limits < disc
+
+
+def test_no_photo_is_asked_or_sent():
+    """Photo reading was stopped on 2026-12-23: the terms of the reading service exclude apps for pupils under 18."""
+    import glob
+    root = os.path.dirname(APP)
+    src = "".join(open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(root, "*.py")))
+    assert not [w for w in ("generativelanguage", "GEMINI", "file_uploader", "camera_input", "قراءة الدالة من صورة") if w in src]

@@ -1,9 +1,8 @@
-"""A number and a code copied to another phone do not open it; the daily number of photos holds."""
+"""A number and a code copied to another phone do not open it."""
 import datetime
 import hashlib
 import os
 import sys
-import threading
 
 import pytest
 
@@ -11,7 +10,6 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, ROOT)
 import activation  # noqa: E402
 import phonekey as pk  # noqa: E402
-import quota  # noqa: E402
 
 SECRET = "test-secret"
 # made by a browser engine (WebCrypto), message «graphical|test-question»
@@ -128,54 +126,3 @@ def test_the_two_pages_have_the_same_key_code():
         t = t[t.index("const hex ="):]
         return [ln.strip() for ln in t[:t.index("const late =")].splitlines() if ln.strip()]
     assert key("index.html") == key("gate/index.html")
-
-
-def test_photos_per_phone_and_per_day():
-    c = quota.Counter()
-    assert [c.take("a", 3, 100) for _ in range(4)] == [True, True, True, False] and c.take("b", 3, 100)
-    c.give_back("a")
-    assert c.left("a", 3, 100) == 1 and c.take("a", 3, 100)
-    assert not c.take("c", 3, 4)                             # the whole app
-    c.day = datetime.date(2020, 1, 1)
-    assert c.left("a", 3, 100) == 3                          # tomorrow
-
-
-def test_photos_taken_at_the_same_time():
-    c, got = quota.Counter(), []
-    ts = [threading.Thread(target=lambda: got.append(c.take("a", 10, 100))) for _ in range(50)]
-    [t.start() for t in ts], [t.join() for t in ts]
-    assert sum(got) == 10
-
-
-def test_reading_a_photo_is_counted(monkeypatch):
-    src = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
-    src = src[src.index("def read_photo("):src.index("api_key = None\n")]
-    c, calls, session = quota.Counter(), [], {}
-    answers = {b"good": ("x^2", None), b"down": (None, "down"), b"cat": (None, "")}
-
-    class St:
-        session_state = session
-
-    class Img:
-        def __init__(self, b): self.b = b
-        def getvalue(self): return self.b
-
-    class Q:
-        limits, counter = staticmethod(lambda: (2, 100)), staticmethod(lambda: c)
-
-    class Act:
-        phone = staticmethod(lambda: "P")
-
-    def read(img, key):
-        calls.append(img.b)
-        return answers[img.b]
-    ns = {"st": St, "quota": Q, "activation": Act, "hashlib": hashlib, "extract_math_from_image": read}
-    exec(src, ns)
-    go = lambda b: ns["read_photo"](Img(b), "k")
-    assert go(b"good") == ("x^2", None) and go(b"good") == ("x^2", None) and len(calls) == 1     # the same photo: once
-    assert go(b"down")[1] == "down" and c.left("P", 2, 100) == 1                                # service down: free
-    assert go(b"cat")[1] and c.left("P", 2, 100) == 0
-    answers[b"new"] = ("x", None)
-    n = len(calls)
-    text, err = go(b"new")
-    assert text is None and "2" in err and len(calls) == n

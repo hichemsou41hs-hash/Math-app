@@ -2,8 +2,8 @@
 # Keep a user's session alive while the phone has the app in the background (default 120 s):
 # coming back reconnects to the same session instead of restarting the app (teacher 2026-12-05).
 disconnectedSessionTTL = 21600
-# photo of a function: 10 MB are plenty (default 200 MB: a few uploads would fill the server's memory)
-maxUploadSize = 10
+# the app receives no file from the pupils (default 200 MB: a few uploads would fill the server's memory)
+maxUploadSize = 1
 
 [client]
 # an unexpected error shows a short message to the pupil, the details stay in the server's log

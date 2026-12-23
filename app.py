@@ -51,13 +51,10 @@ import warnings
 import re
 import os
 import urllib.request
-import urllib.error
 import tempfile
-from PIL import Image, ImageOps, ImageEnhance
+from PIL import Image
 import extras
-import hashlib
 import mathguard
-import quota
 import trial
 from sympy.parsing.sympy_parser import parse_expr as _raw_parse_expr, standard_transformations, implicit_multiplication_application
 
@@ -478,158 +475,6 @@ def fix_implicit_mult(expr_str):
     expr_str = re.sub(r'([xym\)])\s*([0-9])', r'\1*\2', expr_str)
     expr_str = re.sub(r'\b([xm])\s*([xm])\b', r'\1*\2', expr_str)
     return expr_str
-
-def validate_extracted_math(candidate_str):
-    try:
-        x_sym, m_sym = sp.symbols('x m', real=True)
-        local_dict = {
-            'x': x_sym, 'm': m_sym, 'e': sp.E, 'E': sp.E, 'pi': sp.pi,
-            'ln': sp.log, 'log': sp.log, 'exp': sp.exp, 'sqrt': sp.sqrt,
-            'cbrt': lambda arg: sp.Pow(arg, sp.Rational(1, 3)),
-            'abs': sp.Abs, 'Abs': sp.Abs, 'cos': sp.cos, 'sin': sp.sin, 'tan': sp.tan,
-            'asin': sp.asin, 'acos': sp.acos, 'atan': sp.atan
-        }
-        transformations = (standard_transformations + (implicit_multiplication_application,))
-        proc = fix_implicit_mult(candidate_str)
-        if not proc:
-            return None
-        parsed = parse_expr(proc, local_dict=local_dict, transformations=transformations)
-        if [s for s in parsed.free_symbols if s not in (x_sym, m_sym)]:
-            return None
-        return clean_ocr_math(candidate_str)
-    except Exception:
-        return None
-
-def extract_math_from_image(image_file, api_key):
-    try:
-        image_file.seek(0)
-    except Exception:
-        pass
-
-    try:
-        orig_img = ImageOps.exif_transpose(Image.open(image_file)).convert("RGB")   # صورة الهاتف قد تكون مقلوبة
-    except Exception:
-        return None, "تعذّر فتح الصورة. اختر صورة JPG أو PNG سليمة."
-    orig_img.thumbnail((2400, 2400))       # صورة كاميرا كاملة تملأ ذاكرة الخادم بلا فائدة
-    w, h = orig_img.size
-    if w < 800 or h < 250:
-        scale = max(2, int(900 / max(w, 1)))
-        proc_img = orig_img.resize((w * scale, h * scale), Image.Resampling.LANCZOS)
-    else:
-        proc_img = orig_img.copy()
-    proc_img = ImageOps.expand(proc_img, border=25, fill='white')
-    proc_img = ImageEnhance.Contrast(proc_img).enhance(1.4)
-    proc_img = ImageEnhance.Sharpness(proc_img).enhance(1.6)
-
-    buf = io.BytesIO()
-    proc_img.save(buf, format="PNG")
-    img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-
-    prompt = (
-        "You are a specialized mathematical OCR engine. Read the mathematical function from the image.\n"
-        "Output ONLY the right-hand side expression in plain mathematical notation.\n"
-        "Strict rules:\n"
-        "- Do NOT include 'f(x) =' or 'f_m(x) =' or 'y ='.\n"
-        "- For exponentials, write e^(...) instead of exp(...). Example: x*e^x - e*x - 2 + e.\n"
-        "- For fractions, wrap numerator and denominator in parentheses: (numerator)/(denominator).\n"
-        "- For natural log, write ln(...). For square root, write sqrt(...). For |x|, write abs(x).\n"
-        "- Output ONLY the single-line formula with no markdown, no backticks, and no extra words."
-    )
-
-    active_models = []
-    try:
-        list_url = "https://generativelanguage.googleapis.com/v1beta/models"
-        req_list = urllib.request.Request(list_url, headers={'User-Agent': 'Mozilla/5.0', 'x-goog-api-key': api_key})
-        with urllib.request.urlopen(req_list, timeout=10) as resp:
-            models_data = json.loads(resp.read().decode('utf-8'))
-            for m in models_data.get('models', []):
-                methods = m.get('supportedGenerationMethods', [])
-                m_name = m.get('name', '').replace('models/', '')
-                if 'generateContent' in methods and m_name.startswith('gemini'):
-                    if not any(bad in m_name for bad in ['1.0', '1.5', 'tts', 'image', 'embedding', 'aqa', 'thinking']):
-                        active_models.append(m_name)
-    except Exception:
-        pass
-
-    preferred_order = [
-        'gemini-2.5-flash',
-        'gemini-2.5-flash-lite',
-        'gemini-2.0-flash',
-        'gemini-2.0-flash-lite',
-        'gemini-flash-latest',
-        'gemini-2.5-pro',
-        'gemini-pro-latest'
-    ]
-
-    candidate_models = []
-    for pm in preferred_order:
-        if not active_models or pm in active_models:
-            candidate_models.append(pm)
-    for am in active_models:
-        if am not in candidate_models:
-            candidate_models.append(am)
-
-    payload_dict = {
-        "contents": [{
-            "parts": [
-                {"text": prompt},
-                {"inline_data": {"mime_type": "image/png", "data": img_b64}}
-            ]
-        }],
-        "generationConfig": {
-            "temperature": 0.0,
-            "maxOutputTokens": 2048
-        }
-    }
-    payload_bytes = json.dumps(payload_dict).encode('utf-8')
-
-    last_err = ""
-    for model_name in candidate_models[:4]:      # صورة واحدة لا تستهلك عشرات الطلبات
-        for api_ver in ["v1beta", "v1"]:
-            url = f"https://generativelanguage.googleapis.com/{api_ver}/models/{model_name}:generateContent"
-            req = urllib.request.Request(
-                url,
-                data=payload_bytes,
-                headers={'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0', 'x-goog-api-key': api_key},
-                method='POST'
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=20) as resp:
-                    res_json = json.loads(resp.read().decode('utf-8'))
-                    candidates = res_json.get('candidates', [])
-                    if candidates:
-                        parts = candidates[0].get('content', {}).get('parts', [])
-                        raw_text = "".join(p.get('text', '') for p in parts).strip()
-                        if raw_text:
-                            valid_expr = validate_extracted_math(raw_text)
-                            if valid_expr:
-                                return valid_expr, None
-                            cleaned = clean_ocr_math(raw_text)
-                            if cleaned:
-                                return cleaned, None
-            except urllib.error.HTTPError as he:
-                err_body = ""
-                try:
-                    err_body = he.read().decode('utf-8')
-                except Exception:
-                    pass
-                if he.code == 404:
-                    if not last_err:
-                        last_err = f"404 ({model_name})"
-                    continue
-                elif he.code == 429:
-                    last_err = "الخادم مشغول حالياً (تم تجاوز حد الطلبات في الدقيقة)، يرجى الانتظار ثواني والمحاولة مجدداً."
-                    break
-                else:
-                    print("image reading:", model_name, he.code, err_body[:300])      # سجل الخادم، لا شاشة التلميذ
-                    last_err = "خدمة قراءة الصور غير متاحة حالياً. اكتب الدالة بلوحة المفاتيح أو أعد المحاولة بعد قليل."
-                    break
-            except Exception as e:
-                print("image reading:", model_name, repr(e))
-                last_err = "تعذّر الاتصال بخدمة قراءة الصور. أعد المحاولة بعد قليل."
-                break
-
-    return None, last_err
 
 def fix_arabic_pdf(text):
     return get_display(arabic_reshaper.reshape(text)) if PDF_ENABLED else text
@@ -1208,7 +1053,7 @@ if 'active_g' not in st.session_state:
 def apply_current_inputs(from_mathfield=False):
     st.session_state.active_f = st.session_state.f_val.strip()
     st.session_state.active_g = st.session_state.g_val.strip() if st.session_state.g_val.strip() else "m"
-    if not from_mathfield:   # changed by the text box or the photo: refresh the maths display
+    if not from_mathfield:   # changed by the text box: refresh the maths display
         st.session_state.mi_sync = st.session_state.get("mi_sync", 0) + 1
 
 import streamlit.components.v1 as components
@@ -1249,57 +1094,8 @@ with st.container(key="fn_ex"):       # always open in full, for everybody (tria
     for c_e, (name_e, f_e, g_e) in zip(st.columns(len(trial.FUNCTIONS)), trial.FUNCTIONS):
         c_e.button("مثال  \n" + name_e, key="fn_ex_" + name_e, width="stretch", on_click=open_example, args=(f_e, g_e))
 
-def read_photo(img, key):
-    """the photo -> its function, within the daily number of photos (quota.py); the same photo again is not counted"""
-    who, seen = activation.phone(), st.session_state.setdefault("photos", {})
-    h = hashlib.sha256(img.getvalue()).hexdigest()
-    if h in seen:
-        return seen[h], None
-    per_phone, per_app = quota.limits()
-    if not quota.counter().take(who, per_phone, per_app):
-        if quota.counter().left(who, per_phone, per_phone + 10 ** 9) == 0:
-            return None, f"قرأتَ {per_phone} صور اليوم، وهو الحد اليومي. اكتب الدالة بلوحة المفاتيح، وتعود قراءة الصور غدًا."
-        return None, "بلغ التطبيق حدّه اليومي من قراءة الصور. اكتب الدالة بلوحة المفاتيح، وتعود الخدمة غدًا."
-    text, err = extract_math_from_image(img, key)
-    if text:
-        seen[h] = text
-        return text, None
-    if err:                                     # the service failed: not counted
-        quota.counter().give_back(who)
-    return None, err or "لم أجد عبارة دالة واضحة في الصورة."
-
-api_key = None
-try:
-    api_key = st.secrets["GEMINI_API_KEY"]
-except Exception:
-    pass
-
-shell.step("أو", "اقرأها من صورة، أو اكتبها نصًّا")
-col_text = st.container()
-with st.expander("📷 قراءة الدالة من صورة", expanded=False):
-    img_file = st.file_uploader("صورة الدالة", label_visibility="collapsed", type=['png', 'jpg', 'jpeg', 'webp'])
-    st.markdown("<div style='font-size:13.5px; color:#94A3B8; text-align:right; direction:rtl; margin-top:-6px;'>إن تعذّرت قراءة الصورة اكتب الدالة بلوحة المفاتيح.</div>", unsafe_allow_html=True)
-    if img_file:
-        if not api_key:
-            st.error("⚠ خاصية الذكاء الاصطناعي غير مفعلة (ينقص مفتاح API).")
-        else:
-            if not activation.full():
-                st.warning("🔒 قراءة الدالة من صورة تحتاج كود التفعيل. الكتابة في الشاشة مجانية.")
-            elif st.button("استخراج الدالة 🤖", width='stretch'):
-                with st.spinner("جاري قراءة الصورة واستخراج العبارة الرياضية..."):
-                    extracted_text, err_msg = read_photo(img_file, api_key)
-                    if extracted_text:
-                        st.session_state.f_val = extracted_text
-                        if not st.session_state.g_val.strip():
-                            st.session_state.g_val = "m"
-                        apply_current_inputs()
-                        st.success(f"✅ تم الاستخراج بنجاح: {extracted_text}")
-                        time.sleep(0.3)
-                        st.rerun()
-                    else:
-                        st.error(f"❌ تعذر استخراج الدالة حالياً: {err_msg}")
-
-with col_text, st.expander("⌨ الكتابة النصية", expanded=False):
+shell.step("أو", "اكتبها نصًّا")
+with st.expander("⌨ الكتابة النصية", expanded=False):
     st.text_input("أدخل عبارة الدالة f(x) أو الدالة الوسيطية f_m(x):", key="f_val", max_chars=200, placeholder="مثال: (x^2+m*x+1)/(x-1)", on_change=apply_current_inputs)
     st.text_input("أدخل معادلة المستقيم بدلالة m (تُترك m للمناقشة الأفقية):", key="g_val", max_chars=200, placeholder="m", on_change=apply_current_inputs)
     if st.button("✅ تأكيد ورسم الدالة", width='stretch'):

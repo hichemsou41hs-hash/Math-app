@@ -78,13 +78,6 @@ div[data-testid="stElementContainer"]:has(.app-bar) { margin-bottom: -6px; }
 .go-mark { height: 0; }
 div[data-testid="stElementContainer"]:has(.go-mark) { margin-bottom: -16px; }
 @media (prefers-reduced-motion: no-preference) { [data-testid="stMain"] { scroll-behavior: smooth; } }
-/* the file box in Arabic (Streamlit writes it in English) */
-.stApp [data-testid="stFileUploaderDropzone"] { direction: rtl; background: rgba(8,18,28,.6) !important; border: 1.5px dashed rgba(143,214,232,.45) !important; border-radius: 14px !important; padding: 12px !important; }
-.stApp [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; }
-.stApp [data-testid="stFileUploaderDropzone"]::before { content: 'صورة واضحة للدالة (PNG أو JPG)'; color: #AFC2D2; font-family: Tajawal, sans-serif; font-size: 14.5px; flex: 1 1 auto; text-align: right; }
-.stApp [data-testid="stFileUploaderDropzone"] button { font-size: 0 !important; min-height: 40px; padding: 0 14px !important; border-radius: 10px !important; }
-.stApp [data-testid="stFileUploaderDropzone"] button * { display: none !important; }
-.stApp [data-testid="stFileUploaderDropzone"] button::after { content: 'اختر صورة'; font-size: 15px; font-weight: 800; font-family: Tajawal, sans-serif; color: #E9F1F4; }
 /* a Markdown text that only carries a <style> block takes no room (no gap between the parts of the page) */
 div[data-testid="stElementContainer"]:has(> div [data-testid="stMarkdownContainer"] > style:only-child) { display: none !important; }
 .stApp h3.sec-band { direction: rtl; text-align: center; color: #F2C177 !important; font-size: 18px !important; font-weight: 900 !important; margin: 16px 0 6px 0; padding: 8px 10px;
