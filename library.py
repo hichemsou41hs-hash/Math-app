@@ -81,6 +81,16 @@ div.st-key-lib_open_btn button p { color: #0F172A !important; font-size: 16px !i
 /* the three levels stay side by side on phones, أولى on the right */
 div.st-key-lib_levels div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; direction: rtl; gap: 8px !important; }
 div.st-key-lib_levels div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+/* the magazines: a gold button at the top of the library, then the covers two by two */
+.stApp div.st-key-lib_mag_btn button[kind] { min-height: 60px !important; border-radius: 16px !important; border: 1px solid #F2C177 !important;
+  background: linear-gradient(135deg,#C98F2E,#F2C177) !important; box-shadow: 0 6px 18px rgba(232,181,106,.28) !important; }
+.stApp div.st-key-lib_mag_btn button[kind] p { color: #0F172A !important; font-size: 18px !important; font-weight: 900 !important; }
+.stApp div[class*="st-key-lib_mags_row"] div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; direction: rtl; gap: 12px !important; }
+.stApp div[class*="st-key-lib_mags_row"] div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
+.stApp div[class*="st-key-lib_mags_row"] img { border-radius: 12px; border: 1px solid #E8B56A; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+.stApp div[class*="st-key-lib_mags_row"] button p { font-size: 15px !important; }
+.lib-mag-t { font-family: Tajawal, sans-serif; direction: rtl; text-align: center; color: #F2C177; font-weight: 800; font-size: 15px; line-height: 1.5; min-height: 45px; }
+.lib-mag-t span { display: block; color: #8FD6E8; font-size: 13px; font-weight: 500; }
 .lib-note { direction: rtl; text-align: right; color: #94A3B8; font-size: 14px; }
 </style>"""
 
@@ -108,11 +118,26 @@ def _img(rel):
     st.image(os.path.join(DIR, rel), width="stretch")
 
 
+@st.cache_data
+def _cover(rel):
+    """cover of a magazine without its last lines (they carry the WhatsApp number: never in the Google Play version), light for a phone"""
+    from PIL import Image
+    with Image.open(os.path.join(DIR, rel)) as im:
+        im = im.convert("RGB")
+        im = im.crop((0, 0, im.width, round(im.height * .84)))
+        im.thumbnail((720, 900))
+        return im
+
+
 def _preview(pages, caption):
-    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة لصفحتين فقط" + ("" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
+    n = "لصفحتين" if len(pages) == 2 else f"لـ {len(pages)} صفحات"      # 3 for a magazine (teacher 2026-12-23), 2 elsewhere
+    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة {n} فقط" + ("" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
                 unsafe_allow_html=True)
     for p in pages:
-        _img(p)
+        if _play() and "majalla_" in p and p.endswith("-1.webp"):
+            st.image(_cover(p), width="stretch")
+        else:
+            _img(p)
 
 
 def order_buttons(msg):
@@ -177,6 +202,62 @@ def _lessons(level, stream):
                 _preview(mj["preview"], f"{mj['type']}: {les['name']}")
 
 
+def magazines():
+    """[(id, title, pages, preview)]: each magazine once, in the order of the lessons (two lessons share the one on functions); id «…_ge» = تسيير واقتصاد"""
+    out = {}
+    for lv in catalog().get("levels", []):
+        for s in lv["streams"]:
+            for les in s["lessons"]:
+                mj = les.get("majalla")
+                if mj:
+                    mid = mj["preview"][0].split("majalla_")[-1].split("_3as")[0]
+                    out.setdefault(mid, (mid, MAG_NAMES.get(mid.removesuffix("_ge"), les["name"]), mj["pages"], mj["preview"]))
+    return sorted(out.values(), key=lambda m: (m[0].endswith("_ge"), m[0] != "dawal", m[0] == "fadaa"))
+
+
+MAG_NAMES = {"dawal": "الدوال العددية", "cplx": "الأعداد المركبة"}      # title on the cover when it is not the lesson's name
+
+
+def _open_mag(mid):
+    if mid not in (None, "all"):
+        st.session_state.lib_mag_ge = mid.endswith("_ge")      # back to the same tab after the preview
+    st.session_state.lib_mag = mid
+
+
+def _covers(mags):
+    for i in range(0, len(mags), 2):
+        with st.container(key=f"lib_mags_row_{mags[i][0]}"):
+            for col, (mid, name, pages, prev) in zip(st.columns(2), mags[i:i + 2]):
+                with col:
+                    st.image(_cover(prev[0]), width="stretch")
+                    st.markdown(f"<div class='lib-mag-t'>{name}<span>{_pages(pages)}</span></div>", unsafe_allow_html=True)
+                    st.button("👁️ معاينة", key=f"lib_mag_{mid}", width="stretch", on_click=_open_mag, args=(mid,))
+
+
+def _magazines():
+    """page of the magazines: all the covers, then the free preview of the chosen one (teacher 2026-12-23: a button of their own)"""
+    import shell
+    mags = magazines()
+    cur = next((m for m in mags if m[0] == st.session_state.lib_mag), None)
+    offer = "" if _play() else f" · ضمن عرض {catalog()['prices']['all']} دج"
+    if cur:
+        st.button("➡️ رجوع إلى كل المجلات", key="lib_mag_all", width="stretch", on_click=_open_mag, args=("all",))
+        shell.hero("lib", f"مجلة {cur[1]}", ("تسيير واقتصاد · " if cur[0].endswith("_ge") else "") + _pages(cur[2]) + offer)
+        _preview(cur[3], f"مجلة {cur[1]}")
+        return
+    st.button("➡️ رجوع إلى المكتبة", key="lib_mag_back", width="stretch", on_click=_open_mag, args=(None,))
+    shell.hero("lib", "مجلات الدروس", f"ثالثة ثانوي، كل الشعب: ملخص وتمارين ومواضيع البكالوريا بالحلول{offer}")
+    groups = [("🔬 الشعب العلمية", [m for m in mags if not m[0].endswith("_ge")]), ("📊 تسيير واقتصاد", [m for m in mags if m[0].endswith("_ge")])]
+    with st.container(key="lib_body"):
+        for tab, (_, group) in zip(st.tabs([t for t, _ in groups], default=groups[bool(st.session_state.get("lib_mag_ge"))][0]), groups):
+            with tab:
+                _covers(group)
+    if not _play():
+        msg = f"السلام عليكم أستاذ سوايسية هشام، أريد شراء مجلات الدروس (عرض {catalog()['prices']['all']} دج). كيف أدفع وأستلم الملفات؟"
+        st.code(msg, language=None, wrap_lines=True)
+        order_buttons(msg)
+
+
 def _packs(level, stream):
     """furud and tests grouped by term, then the plans"""
     groups = [(t, [(k, p) for k, p in enumerate(stream["packs"]) if t in p["name"]])
@@ -202,6 +283,9 @@ def _library():
     cat = catalog()
     import shell
     shell.hero("lib", "مكتبة الأستاذ", "ملخصات، سلاسل، فروض، اختبارات ومذكرات حسب التوزيع الرسمي")
+    mags = magazines()
+    if mags:
+        st.button(f"📰 مجلات الدروس ({len(mags)})", key="lib_mag_btn", width="stretch", type="primary", on_click=_open_mag, args=("all",))
     levels = cat["levels"]
     shell.step(1, "اختر المستوى")
     with st.container(key="lib_levels"):
@@ -272,7 +356,10 @@ def render():
     _restore()
     _remember()
     st.markdown(CSS, unsafe_allow_html=True)
-    _library()
+    if st.session_state.get("lib_mag"):
+        _magazines()
+    else:
+        _library()
 
 
 PRIVACY = "https://hichemsou41hs-hash.github.io/Math-app/privacy.html"      # the same link as in the Play Console

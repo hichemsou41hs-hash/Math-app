@@ -2,6 +2,7 @@
 import json
 import os
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 APP = os.path.join(os.path.dirname(__file__), "..", "app.py")
@@ -46,7 +47,7 @@ def test_library_browse():
 
 
 def test_magazines():
-    """the teacher's magazines (2026-12-21): 3AS science streams only, inside their lesson, own 2-page preview, full offer only"""
+    """the teacher's magazines (2026-12-21): 3AS, every stream its own (تسيير واقتصاد 2026-12-23), inside their lesson, own 3-page preview, full offer only"""
     lib = os.path.join(os.path.dirname(APP), "library")
     seen = set()
     for lv in CAT["levels"]:
@@ -55,11 +56,13 @@ def test_magazines():
                 mj = les.get("majalla")
                 if not mj:
                     continue
-                assert lv["id"] == "3as" and s["id"] != "ge"
-                assert mj["type"] == "مجلة الدرس" and mj["pages"] > 20 and len(mj["preview"]) == 2
+                assert lv["id"] == "3as" and mj["preview"][0].endswith("_ge_3as-1.webp") == (s["id"] == "ge")
+                assert mj["type"] == "مجلة الدرس" and mj["pages"] > 20 and len(mj["preview"]) == 3
                 assert all(os.path.exists(os.path.join(lib, p)) for p in mj["preview"])
                 seen.add(les["name"])
-    assert {"الدالة الأسية", "الدالة اللوغاريتمية", "الاحتمالات"} <= seen
+    assert {"الدالة الأسية", "الدالة اللوغاريتمية", "الاحتمالات", "الإحصاء"} <= seen
+    ge = next(s for s in CAT["levels"][2]["streams"] if s["id"] == "ge")
+    assert all(les.get("majalla") for les in ge["lessons"])
     at = AppTest.from_file(APP, default_timeout=120)
     at.run()
     at.radio(key="nav").set_value("lib").run()
@@ -71,3 +74,33 @@ def test_magazines():
     assert not at.exception, at.exception
     page = " ".join(m.value for m in at.markdown)
     assert "مجلة الدرس" in page and f"ضمن عرض {CAT['prices']['all']} دج" in page
+
+
+@pytest.mark.parametrize("play", [False, True])
+def test_magazines_button(play):
+    """a button of their own at the top of the library (2026-12-23): all the covers, a 3-page preview, back; no price and no order in the Play version"""
+    at = AppTest.from_file(APP, default_timeout=120)
+    if play:
+        at.session_state["act"] = {"dev": "", "code": "", "ok": False, "play": True}
+    at.run()
+    at.radio(key="nav").set_value("lib").run()
+    at.button(key="lib_mag_btn").click().run()
+    assert not at.exception, at.exception
+    ids = [b.key for b in at.button if (b.key or "").startswith("lib_mag_") and b.key != "lib_mag_back"]
+    assert len(ids) == 16 and ids[0] == "lib_mag_dawal" and sum(k.endswith("_ge") for k in ids) == 7
+    page = " ".join(m.value for m in at.markdown if "<style>" not in m.value)
+    assert ("دج" in page) != play and bool(at.code) != play and ("wa.me" in page) != play
+    for k in ids:
+        at.button(key=k).click().run()
+        assert not at.exception, at.exception
+        page = " ".join(m.value for m in at.markdown if "<style>" not in m.value)
+        assert "معاينة لـ 3 صفحات فقط" in page and ("دج" in page) != play
+        assert at.session_state["lib_mag_ge"] == k.endswith("_ge")      # «رجوع» opens the tab of the same stream
+        at.button(key="lib_mag_all").click().run()
+    at.button(key="lib_mag_back").click().run()
+    assert at.button(key="lib_lv_3as")
+    at.button(key="lib_mag_btn").click().run()
+    at.radio(key="nav").set_value("study").run()
+    at.radio(key="nav").set_value("lib").run()
+    assert at.button(key="lib_mag_btn")          # the section opens again on its first page
+    assert not at.exception, at.exception
