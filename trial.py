@@ -5,7 +5,7 @@
 - the pupil's own exercises: 3 functions, and 1 exercise in each lesson, opened only when the pupil presses the button.
 No number of days: installing the app again gives little. The exercises opened are kept by the phone (gate/) and, while
 the server runs, by the server for the number of the phone. The same exercise again is not counted.
-Files and photos are for subscribers; one sample PDF: the study of the first example."""
+Files are for subscribers; one sample PDF: the study of the first example."""
 import hashlib
 import json
 import threading

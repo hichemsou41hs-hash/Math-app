@@ -273,7 +273,7 @@ window.addEventListener("message", (e) => {
   if (cplx) for (const b of ["sf", "sg", "sh", "sk"]) document.getElementById(b).classList.toggle("small", !!a.g_label);
   if (cplx) document.querySelector(".two").classList.toggle("both", !!a.k_label);
   else if (a.letters && a.k_label) { document.querySelector(".two").classList.add("both"); document.getElementById("sh").classList.add("small"); }
-  if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, photo)
+  if (a.sync !== lastSync) {               // set from Python only when the function changed elsewhere (text box, ready example)
     lastSync = a.sync;
     customElements.whenDefined("math-field").then(() => { f.value = a.f_latex || ""; g.value = a.g_latex || gDefault; h.value = a.h_latex || ""; k4.value = a.k_latex || ""; height(); });
   }

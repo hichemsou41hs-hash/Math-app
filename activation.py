@@ -1,7 +1,7 @@
 """Free graph + activation code, one code per phone (teacher 2026-12-16: «يكتب عبارة الدالة فيظهر له الرسم فقط دون
 المناقشة البيانية والمشتقة والأسئلة الباقية ولا يستطيع تحميل ملف pdf»).
 
-Free: the curve of any function, the ready examples and a few exercises of the pupil (trial.py). With a code: limits, derivative, variations, questions, graphical discussion, photo, PDF.
+Free: the curve of any function, the ready examples and a few exercises of the pupil (trial.py). With a code: limits, derivative, variations, questions, graphical discussion, PDF.
 The code comes with the files of one level (prices: library/catalog.json). The phone's number and its code are kept by
 the page around the app (../index.html), through the invisible component gate/index.html.
 The code = HMAC-SHA256(secret, phone number), checked here on the server. The secret is ONLY in the Streamlit secrets
@@ -80,7 +80,7 @@ div[class*="st-key-act_card_"] { margin-bottom: 4px; }
 .stApp div.st-key-act_box button[kind^="primary"] p { color: #fff !important; font-size: 18px !important; font-weight: 900 !important; }
 </style>"""
 WHAT = ("<ul><li>المناقشة البيانية حسب قيم m</li><li>النهايات والمشتقة خطوة خطوة</li><li>جدول التغيرات والمقاربات والوضع النسبي</li>"
-        "<li>أدوات الدروس: الحل الكامل للمتتاليات والدوال الأصلية والتكامل والمساحات والاحتمالات والأعداد والحساب والأعداد المركبة والهندسة في الفضاء</li><li>أسئلة البكالوريا (المماس، التناظر…)</li><li>قراءة الدالة من صورة، وتحميل الدراسة في ملف PDF</li></ul>")
+        "<li>أدوات الدروس: الحل الكامل للمتتاليات والدوال الأصلية والتكامل والمساحات والاحتمالات والأعداد والحساب والأعداد المركبة والهندسة في الفضاء</li><li>أسئلة البكالوريا (المماس، التناظر…)</li><li>تحميل الدراسة في ملف PDF</li></ul>")
 
 
 def norm(s):
@@ -256,13 +256,6 @@ def offer(lesson, ex, title, free):
         return
     st.markdown(f"<div class='act-card'><h3>🎁 {title}</h3>{LEFT[lesson][n]}. اضغط الزر لتفتحه لهذا التمرين، والرجوع إليه لا يُحسب.</div>", unsafe_allow_html=True)
     st.button("🎁 افتح الحل الكامل", key="act_free", type="primary", width="stretch", on_click=use, args=(lesson, ex))
-
-
-def phone():
-    """who is asking (daily number of photos): the phone, or this visit when nothing is locked"""
-    if enabled() and _state()["dev"]:
-        return _state()["dev"]
-    return st.session_state.setdefault("visit", secrets.token_hex(8))
 
 
 def waiting():
