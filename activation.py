@@ -302,7 +302,7 @@ def _offers():
     if not cat:
         return []
     out = [("app", "التطبيق وحده", "كل ميزات التطبيق، دون الملفات", cat["prices"]["app"])]
-    out += [(lv["id"], f"التطبيق + {lv['name']}", f"كل ميزات التطبيق مع كل ملفات {lv['name']}", lv["price"]) for lv in cat.get("levels", [])]
+    out += [(lv["id"], f"التطبيق + {lv['name']}", f"كل ميزات التطبيق مع كل ملفات {lv['name']}" + ("، تحمّلها من هنا مباشرة" if _files() else ""), lv["price"]) for lv in cat.get("levels", [])]
     if cat["prices"].get("maj"):      # all the magazines, files only (teacher 2026-12-23: «اشتراك خاص بجميع المجلات بسعر 2000»)
         how = "تحمّلها من هنا مباشرة" if _files() else "ملفات فقط"
         out.append(("maj", "كل المجلات", f"{len(library.magazines())} مجلة لدروس الثالثة ثانوي، كل الشعب. {how}، دون كود التطبيق", cat["prices"]["maj"]))
@@ -371,10 +371,11 @@ def _page():
         go = st.form_submit_button("تفعيل", type="primary", width="stretch")
     if go:
         right = _open_with(a, typed)
-        if right and files and not owns("maj"):
-            st.error("هذا الكود يفتح التطبيق، ولا يشمل المجلات. اطلب من الأستاذ كود الملفات." if a["key"] else WHY["nokey"])
+        if right and files and not (a["key"] and any(OFFERS[o] for o in _bought(a["dev"], typed).values())):
+            st.error("هذا الكود يفتح التطبيق، ولا يشمل الملفات. اطلب من الأستاذ كود الملفات." if a["key"] else WHY["nokey"])
             return
         if right:
+            st.session_state.lib_mine, st.session_state.lib_mag = files, None      # from the library: back to it, on «ملفاتي»
             st.session_state.act_new, st.session_state.act_open = True, False
             st.rerun()
         st.error(WHY.get(a["why"]) or "الكود غير صحيح. تأكد منه، وتأكد أن رقم الجهاز الذي أرسلته هو الرقم الظاهر هنا.")
@@ -387,8 +388,10 @@ def render():
     if st.session_state.get("act_open") == "files":      # also for a phone whose app is open: it bought files later
         _page()
         st.stop()
-    if st.session_state.get("act_new") and _files() and owns("maj"):
-        st.success("✅ المجلات مفتوحة لك الآن. تجد زر التحميل في المكتبة ← مجلات الدروس.")
+    import library
+    mine = library._mine() if st.session_state.get("act_new") else []
+    if mine:
+        st.success("✅ ملفاتك مفتوحة لك الآن: " + "، ".join(n for _, n in mine) + ". تجدها في المكتبة ← ملفاتي.")
         if not _state()["ok"]:
             st.session_state.act_new = False
     if _state()["ok"]:

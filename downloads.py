@@ -157,13 +157,13 @@ def prepare(part, path):
         return None, "تعذّر تحضير الملف الآن. تحقق من الإنترنت وأعد المحاولة بعد قليل."
 
 
-def button(part, path, file_name, key):
+def button(part, path, file_name, key, label="📥 تحميل PDF"):
     """«تحميل» then «حفظ»: the copy is made only when it is asked for. Nothing is drawn for a phone without the right."""
     if not enabled() or not activation.owns(part):
         return
     ready = st.session_state.get("dl_ready")
     if not ready or ready[0] != path:
-        if not st.button("📥 تحميل PDF", key=f"dl_{key}", width="stretch", type="primary"):
+        if not st.button(label, key=f"dl_{key}", width="stretch", type="primary"):
             return
         with st.spinner("نجهّز نسختك…"):
             data, why = prepare(part, path)
@@ -172,5 +172,7 @@ def button(part, path, file_name, key):
             return
         st.session_state.dl_ready = (path, data)      # one at a time: the server's memory is small
         st.rerun()
+    if label != "📥 تحميل PDF":      # in a list of files the name stays above «حفظ»
+        st.markdown(f"<div class='lib-got'>✅ {label.replace('📥 ', '')}</div>", unsafe_allow_html=True)
     st.download_button(f"💾 حفظ ({len(ready[1]) / 1e6:.1f} م.ب)", data=ready[1], file_name=file_name, mime="application/pdf",
                        key=f"dls_{key}", width="stretch", type="primary", on_click="ignore")

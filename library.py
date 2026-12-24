@@ -1,9 +1,9 @@
 """«مكتبة الأستاذ سوايسية هشام — اطلب من هنا» (teacher 2026-12-04/05).
 
 level -> stream -> lessons (official order) with their file types, and packs (furud, tests, mock Bacs, series, plans).
-Free preview = 2 page images with a burnt-in «معاينة» strip, NO download. Paid files are NOT in the app:
-the teacher sends them himself after the order (Messenger / Instagram DM, no WhatsApp, no automated replies).
-Catalogue + previews are generated in math-docs by documents/tools/app_library.py.
+Free preview = 2 page images, NO download. Paid files are NOT in this repository: who paid a level or the magazines
+downloads them here, from the private one (downloads.py, page «ملفاتي»); Word copies are sent by the teacher himself.
+Catalogue + previews are generated in math-docs by documents/tools/app_library.py, the places of the files by app_files.py.
 """
 import html
 import json
@@ -78,6 +78,16 @@ div.st-key-lib_open_btn button p { color: #0F172A !important; font-size: 16px !i
 .lib-chips span { color: #8FD6E8; white-space: nowrap; }
 .lib-chips div.lib-maj { background: linear-gradient(135deg,#3A2A0B,#1E293B); border: 1px solid #E8B56A; }
 .lib-chips div.lib-maj span { color: #E8B56A; }
+.lib-got { direction: rtl; text-align: right; color: #86EFAC; font-size: 15px; font-weight: 700; margin-top: 4px; }
+/* one file = one button with its name, on the right */
+.stApp div[class*="st-key-lib_fl_"] button[kind="primary"] { min-height: 48px !important; border-radius: 12px !important; background: #14263D !important; border: 1px solid #E8B56A !important; box-shadow: none !important; }
+.stApp div[class*="st-key-lib_fl_"] button[kind="primary"] > div { justify-content: flex-start; direction: rtl; width: 100%; }
+.stApp div[class*="st-key-lib_fl_"] button[kind="primary"] p { color: #F8E3BD !important; font-size: 15.5px !important; font-weight: 700 !important; white-space: normal !important; text-align: right; }
+.stApp div[class*="st-key-lib_fl_"] div[data-testid="stDownloadButton"] button { background: linear-gradient(135deg,#34D399,#16A34A) !important; border: 0 !important; }
+.stApp div[class*="st-key-lib_fl_"] div[data-testid="stDownloadButton"] button > div { justify-content: center; }
+.stApp div[class*="st-key-lib_fl_"] div[data-testid="stDownloadButton"] button p { color: #fff !important; }
+.stApp div.st-key-lib_mine_btn button[kind] { min-height: 56px !important; border-radius: 16px !important; background: linear-gradient(135deg,#34D399,#16A34A) !important; border: 0 !important; }
+.stApp div.st-key-lib_mine_btn button[kind] p { color: #fff !important; font-size: 18px !important; font-weight: 900 !important; }
 /* the three levels stay side by side on phones, أولى on the right */
 div.st-key-lib_levels div[data-testid="stHorizontalBlock"] { flex-wrap: nowrap !important; direction: rtl; gap: 8px !important; }
 div.st-key-lib_levels div[data-testid="stColumn"] { min-width: 0 !important; flex: 1 1 0 !important; }
@@ -142,12 +152,70 @@ def _download(mid, key):
     downloads.button("maj", f"maj/{mid}.pdf", f"majalla_{mid}_souaissia.pdf", key)
 
 
-def _files_code():
+def _files_code(part="maj", label="🔑 لديك كود الملفات؟ أدخله هنا"):
     """the way to the box for the code of the files (no price: also in the Google Play version)"""
     import downloads
-    if downloads.enabled() and not _files_open() and st.button("🔑 لديك كود المجلات؟ أدخله هنا", key="lib_files_code", width="stretch"):
+    if downloads.enabled() and not _files_open(part) and st.button(label, key="lib_files_code", width="stretch"):
         st.session_state.act_open = "files"
         st.rerun()
+
+
+def _files_list(level, files, key):
+    """the files of a lesson or a pack: their names, or one download button per file for a phone that paid the level"""
+    if not _files_open(level["id"]):
+        st.markdown("<div class='lib-chips'>" + "".join(
+            f"<div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div>" for f in files) + "</div>", unsafe_allow_html=True)
+        return
+    import downloads
+    with st.container(key=f"lib_fl_{key}"):
+        for j, f in enumerate(files):
+            downloads.button(level["id"], f["f"], os.path.basename(f["f"])[:-4] + "_souaissia.pdf", f"{key}_{j}", f"📥 {f['type']} · " + _pages(f["pages"]).replace(" ", "\u00a0"))
+
+
+def _mine():
+    """what this phone paid: [(part, name)], levels first"""
+    names = [(lv["id"], lv["name"]) for lv in catalog().get("levels", [])] + [("maj", "المجلات")]
+    return [(p, n) for p, n in names if _files_open(p)]
+
+
+def _open_mine(on):
+    st.session_state.lib_mine, st.session_state.lib_mag = on, None
+
+
+def _my_files():
+    """«ملفاتي»: every file of the offers of this phone, by level, stream and lesson (teacher 2026-12-24)"""
+    import shell
+    st.button("➡️ رجوع إلى المكتبة", key="lib_mine_back", width="stretch", on_click=_open_mine, args=(False,))
+    shell.hero("lib", "ملفاتي", "اضغط اسم الملف ليُجهَّز، ثم «حفظ». نسختك خاصة بك: رقم جهازك مكتوب أسفل كل صفحة")
+    mine = _mine()
+    with st.container(key="lib_streams"):
+        part = mine[0][0]
+        if len(mine) > 1:
+            part = st.radio("ملفاتي:", [p for p, _ in mine], horizontal=True, label_visibility="collapsed", format_func=dict(mine).get, key="lib_mine_part")
+        level = next((lv for lv in catalog()["levels"] if lv["id"] == part), None)
+        stream = level["streams"][0] if level else None
+        if level and len(level["streams"]) > 1:
+            shell.step(1, "اختر الشعبة")
+            sid = st.radio("الشعبة:", [s["id"] for s in level["streams"]], index=None, horizontal=True, label_visibility="collapsed",
+                           format_func={s["id"]: s["name"] for s in level["streams"]}.get, key=f"lib_mine_st_{part}")
+            stream = next((s for s in level["streams"] if s["id"] == sid), None)
+    if not level:
+        _mag_tabs(magazines())
+    elif stream:
+        with st.container(key="lib_body"):
+            t_les, t_packs = st.tabs(["📖 الدروس", "📝 الفروض والاختبارات"])
+            with t_les:
+                for i, les in enumerate(stream["lessons"], 1):
+                    with st.expander(f"{i}. {les['name']} · :small[:gray[{_num(len(les['files']), 'ملف واحد', 'ملفان', 'ملفات', 'ملفًا')}]]"):
+                        _files_list(level, les["files"], f"my_{part}_{stream['id']}_{i}")
+            with t_packs:
+                for k, pk in enumerate(stream["packs"]):
+                    with st.expander(f"{_ic(pk['name'])} {pk['name']} · :small[:gray[{_num(len(pk['files']), 'ملف واحد', 'ملفان', 'ملفات', 'ملفًا')}]]"):
+                        _files_list(level, pk["files"], f"myp_{part}_{stream['id']}_{k}")
+    if level and not _play():
+        st.markdown("<div class='lib-note'>تريد نسخة Word من ملف؟ اطلبها من الأستاذ.</div>", unsafe_allow_html=True)
+    if len(mine) < len(catalog()["levels"]) + 1:
+        _files_code(next(p for p in ("maj", "1as", "2as", "3as") if p not in dict(mine)), "🔑 لديك كود آخر؟ أدخله هنا")
 
 
 def _preview(pages, caption, mine=False):
@@ -175,6 +243,7 @@ def order_buttons(msg):
 
 
 def _order(level, stream, cat):
+    import downloads
     lv_txt = level["name"] + (" — " + stream["name"] if stream else "")
     msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد شراء ملفات {lv_txt} مع كود التطبيق "
            f"({level['price']} دج). كيف أدفع وأستلم الملفات؟")
@@ -182,7 +251,7 @@ def _order(level, stream, cat):
     if dev:
         msg += f" رقم جهازي: {dev[:4]}-{dev[4:]}"
     st.markdown("<div class='lib-card'>🛒 <b>طريقة الطلب:</b> انسخ الرسالة ثم أرسلها إلى الأستاذ في "
-                "<b>Messenger</b> أو <b>Instagram</b>" + (" أو <b>WhatsApp</b>" if WHATSAPP else "") + "، والأستاذ يرد عليك بنفسه ويرسل لك الملفات بعد الدفع.</div>",
+                "<b>Messenger</b> أو <b>Instagram</b>" + (" أو <b>WhatsApp</b>" if WHATSAPP else "") + "، والأستاذ يرد عليك بنفسه ويرسل لك بعد الدفع " + ("كودًا تحمّل به الملفات من التطبيق" if downloads.enabled() else "الملفات") + ".</div>",
                 unsafe_allow_html=True)
     st.code(msg, language=None, wrap_lines=True)
     order_buttons(msg)
@@ -206,20 +275,23 @@ def _ic(name):
     return next((i for k, i in ICONS if k in name), "📄")
 
 
+def _count_pages(les):
+    """pages of a lesson; a sheet «بدون حلول» repeats the exercises of the solved one, so it is not counted twice"""
+    return sum(f["pages"] for f in les["files"] if "بدون حلول" not in f["type"])
+
+
 def _lessons(level, stream):
     for i, les in enumerate(stream["lessons"], 1):
-        with st.expander(f"{i}. {les['name']} · :small[:gray[{_pages(sum(f['pages'] for f in les['files']))}]]"):
-            st.markdown("<div class='lib-chips'>" + "".join(
-                f"<div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div>" for f in les["files"]) + "</div>",
-                unsafe_allow_html=True)
+        with st.expander(f"{i}. {les['name']} · :small[:gray[{_pages(_count_pages(les))}]]"):
+            _files_list(level, les["files"], f"les_{level['id']}_{stream['id']}_{i}")
             mj = les.get("majalla")
             if mj:      # the teacher's magazine of the lesson: in the offer of all the magazines and in the full offer
                 offer = "" if _play() or _files_open() else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
                 st.markdown(f"<div class='lib-chips'><div class='lib-maj'>{_ic(mj['type'])} {mj['type']}"
                             f"<span>{_pages(mj['pages'])}{offer}</span></div></div>", unsafe_allow_html=True)
-                _download(_mag_id(mj), f"les_{level['id']}_{stream['id']}_{i}")
+                _download(_mag_id(mj), f"mj_{level['id']}_{stream['id']}_{i}")
             if les.get("preview") and st.toggle("👁️ معاينة مجانية", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
-                _preview(les["preview"], les["name"])
+                _preview(les["preview"], les["name"], _files_open(level["id"]))
             if mj and st.toggle("📰 معاينة المجلة", key=f"lib_mpv_{level['id']}_{stream['id']}_{i}"):
                 _preview(mj["preview"], f"{mj['type']}: {les['name']}", _files_open())
 
@@ -257,6 +329,8 @@ def _open_mag(mid):
     if mid not in (None, "all"):
         st.session_state.lib_mag_ge = mid.endswith("_ge")      # back to the same tab after the preview
     st.session_state.lib_mag = mid
+    if mid is None:
+        st.session_state.lib_mine = False
 
 
 def _covers(mags):
@@ -268,6 +342,14 @@ def _covers(mags):
                     st.markdown(f"<div class='lib-mag-t'>{name}<span>{_pages(pages)}</span></div>", unsafe_allow_html=True)
                     _download(mid, mid)
                     st.button("👁️ معاينة", key=f"lib_mag_{mid}", width="stretch", on_click=_open_mag, args=(mid,))
+
+
+def _mag_tabs(mags):
+    groups = [("🔬 الشعب العلمية", [m for m in mags if not m[0].endswith("_ge")]), ("📊 تسيير واقتصاد", [m for m in mags if m[0].endswith("_ge")])]
+    with st.container(key="lib_body"):
+        for tab, (_, group) in zip(st.tabs([t for t, _ in groups], default=groups[bool(st.session_state.get("lib_mag_ge"))][0]), groups):
+            with tab:
+                _covers(group)
 
 
 def _magazines():
@@ -285,12 +367,8 @@ def _magazines():
         return
     st.button("➡️ رجوع إلى المكتبة", key="lib_mag_back", width="stretch", on_click=_open_mag, args=(None,))
     shell.hero("lib", "مجلات الدروس", f"ثالثة ثانوي، كل الشعب: ملخص وتمارين ومواضيع البكالوريا بالحلول{offer}")
-    _files_code()
-    groups = [("🔬 الشعب العلمية", [m for m in mags if not m[0].endswith("_ge")]), ("📊 تسيير واقتصاد", [m for m in mags if m[0].endswith("_ge")])]
-    with st.container(key="lib_body"):
-        for tab, (_, group) in zip(st.tabs([t for t, _ in groups], default=groups[bool(st.session_state.get("lib_mag_ge"))][0]), groups):
-            with tab:
-                _covers(group)
+    _files_code(label="🔑 لديك كود المجلات؟ أدخله هنا")
+    _mag_tabs(mags)
     if mine:
         st.markdown(f"<div class='lib-price'>✅ كل المجلات ({len(mags)}) مفتوحة لك<br><span style='font-size:14px'>نسختك خاصة بك: رقم جهازك مكتوب أسفل كل صفحة.</span></div>",
                     unsafe_allow_html=True)
@@ -318,10 +396,12 @@ def _packs(level, stream):
             name, _, rest = pk["desc"].partition(" + ملف الحلول المفصلة")     # «15 فرضًا», «(PDF + Word)»
             name = f"{name} مع الحلول" if rest else f"{pk['name']} ({pk['desc']})" if pk["desc"] else pk["name"]
             with st.expander(f"{_ic(pk['name'])} {name}"):
-                if pk["desc"]:
+                if _files_open(level["id"]):
+                    _files_list(level, pk["files"], f"pk_{level['id']}_{stream['id']}_{k}")
+                elif pk["desc"]:
                     st.markdown(f"<div class='lib-chips'><div>{pk['name']}<span>PDF + Word</span></div></div>", unsafe_allow_html=True)
                 if st.toggle("👁️ معاينة مجانية", key=f"lib_pv_{level['id']}_{stream['id']}_{k}"):
-                    _preview(pk["preview"], pk["name"])
+                    _preview(pk["preview"], pk["name"], _files_open(level["id"]))
 
 
 def _library():
@@ -330,6 +410,8 @@ def _library():
     import shell
     shell.hero("lib", "مكتبة الأستاذ", "ملخصات، سلاسل، فروض، اختبارات ومذكرات حسب التوزيع الرسمي")
     mags = magazines()
+    if _mine():
+        st.button("📂 ملفاتي", key="lib_mine_btn", width="stretch", type="primary", on_click=_open_mine, args=(True,))
     if mags:
         st.button(f"📰 مجلات الدروس ({len(mags)})", key="lib_mag_btn", width="stretch", type="primary", on_click=_open_mag, args=("all",))
     levels = cat["levels"]
@@ -352,18 +434,21 @@ def _library():
         stream = next((s for s in level["streams"] if s["id"] == sid), None)
         if not stream:
             return
-    total = sum(f["pages"] for les in stream["lessons"] for f in les["files"])
+    mine = _files_open(level["id"])
+    total = sum(map(_count_pages, stream["lessons"]))
     st.markdown(f"<div class='lib-stats'><div><b>{len(stream['lessons'])}</b>{'دروس' if len(stream['lessons']) <= 10 else 'درسًا'}</div><div><b>{total}</b>صفحة دروس وتمارين</div>"
                 f"<div><b>{len(stream['packs'])}</b>ملفات فروض واختبارات ومذكرات</div></div>"
-                + ("" if _play() else f"<div class='lib-price'>كل ملفات {level['name']}: <b>{level['price']} دج</b><br>"
+                + (f"<div class='lib-price'>✅ كل ملفات {level['name']} مفتوحة لك</div>" if mine else
+                   "" if _play() else f"<div class='lib-price'>كل ملفات {level['name']}: <b>{level['price']} دج</b><br>"
                    "<span style='font-size:14px'>🎁 السعر يشمل كود تفعيل تطبيق المناقشة البيانية</span></div>"), unsafe_allow_html=True)
+    _files_code(level["id"])
     with st.container(key="lib_body"):
         t_les, t_packs = st.tabs(["📖 الدروس", "📝 الفروض والاختبارات"])
         with t_les:
             _lessons(level, stream)
         with t_packs:
             _packs(level, stream)
-    if not _play():          # Google Play: a catalogue with free previews, never a price or a way to pay outside Play (teacher 2026-12-21)
+    if not _play() and not mine:          # Google Play: a catalogue with free previews, never a price or a way to pay outside Play (teacher 2026-12-21)
         _order(level, stream if len(level["streams"]) > 1 else None, cat)
 
 
@@ -404,6 +489,8 @@ def render():
     st.markdown(CSS, unsafe_allow_html=True)
     if st.session_state.get("lib_mag"):
         _magazines()
+    elif st.session_state.get("lib_mine") and _mine():
+        _my_files()
     else:
         _library()
 
