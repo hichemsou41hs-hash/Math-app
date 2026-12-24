@@ -1,6 +1,8 @@
 """«تحميل»: one code per offer, the files only for the phone that paid them, each copy signed and locked."""
 import io
+import json
 import os
+import re
 import sys
 
 import pytest
@@ -186,13 +188,14 @@ def test_buy_enter_the_code_and_download(monkeypatch, play):
     assert not at.exception and "كود الملفات" in t and "AB12-CD34" in t and "دج" not in t and "wa.me" not in t
     send = lambda c: (at.text_input[0].set_value(c), next(b for b in at.button if b.label == "تفعيل").click().run())
     send(code("app"))
-    assert "لا يشمل المجلات" in at.error[0].value
+    assert "لا يشمل الملفات" in at.error[0].value
     send("AAAA-AAAA")
     assert "غير صحيح" in at.error[0].value
     send(activation.dash(code("maj")))
     assert not at.exception, at.exception
-    assert "المجلات مفتوحة لك" in texts(at)
+    assert "ملفاتك مفتوحة لك الآن: المجلات" in texts(at)
     at.radio(key="nav").set_value("lib").run()
+    assert at.session_state["lib_mine"]                     # straight to «ملفاتي»
     assert len(dl(at)) == 16 and "دج" not in texts(at)
     at.button(key="dl_exp").click().run()
     assert not at.exception and not at.error and asked == ["maj/exp.pdf"]
@@ -215,4 +218,94 @@ def test_download_inside_the_lesson():
     at.run()
     at.button(key="lib_lv_3as").click().run()
     at.radio(key="lib_st_3as").set_value("ge").run()
-    assert not at.exception and len(dl(at)) == 7
+    assert not at.exception and len([k for k in dl(at) if k.startswith("dl_mj_")]) == 7
+    assert len(dl(at)) == 7 + n_files("3as", "ge") and "الرسالة" not in texts(at)
+
+
+# ---------------- the files of the levels ----------------
+CAT = json.load(open(os.path.join(ROOT, "library", "catalog.json"), encoding="utf-8"))
+
+
+def stream(lv, st):
+    return next(s for x in CAT["levels"] if x["id"] == lv for s in x["streams"] if s["id"] == st)
+
+
+def n_files(lv, st):
+    return sum(len(g["files"]) for g in stream(lv, st)["lessons"] + stream(lv, st)["packs"])
+
+
+def test_every_file_of_the_catalogue_has_its_place():
+    all_ = {}
+    for lv in CAT["levels"]:
+        for s in lv["streams"]:
+            for g in s["lessons"] + s["packs"]:
+                assert g["files"], g["name"]
+                for f in g["files"]:
+                    assert re.fullmatch(lv["id"] + r"/[a-z0-9_]+\.pdf", f["f"]) and f["pages"] > 0 and f["type"]
+                    assert all_.setdefault(f["f"], f["pages"]) == f["pages"]
+    assert len(all_) == 241
+
+
+def level_page(lv, st=None, **k):
+    at = app(**k)
+    at.session_state["lib_mag"] = None
+    at.run()
+    at.button(key=f"lib_lv_{lv}").click().run()
+    if st:
+        at.radio(key=f"lib_st_{lv}").set_value(st).run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_a_level_opens_its_own_files_only():
+    at = level_page("1as", codes=code("1as"), ok=True)
+    assert len(dl(at)) == n_files("1as", "tc") and "مفتوحة لك" in texts(at) and not at.code      # nothing left to order
+    at = level_page("2as", "m", codes=code("1as"), ok=True)
+    assert not dl(at) and "3500" in texts(at) and any(b.key == "lib_files_code" for b in at.button)
+    assert not dl(level_page("1as", codes=code("maj"))) and not dl(level_page("1as", codes=code("1as"), key=False))
+
+
+@pytest.mark.parametrize("play", [False, True])
+def test_my_files(monkeypatch, play):
+    asked = []
+    monkeypatch.setattr(downloads, "_original", lambda p: asked.append(p) or pdf())
+    at = app(code("app") + code("1as") + code("3as"), ok=True, play=play)
+    at.session_state["lib_mag"] = None
+    at.run()
+    at.button(key="lib_mine_btn").click().run()
+    assert not at.exception and "ملفاتي" in texts(at) and "دج" not in texts(at)
+    assert at.radio(key="lib_mine_part").options == ["أولى ثانوي", "ثالثة ثانوي"] and len(dl(at)) == n_files("1as", "tc")
+    first = stream("1as", "tc")["lessons"][0]["files"][0]["f"]
+    at.button(key="dl_my_1as_tc_1_0").click().run()
+    assert not at.exception and not at.error and asked == [first] and len(at.get("download_button")) == 1
+    at.radio(key="lib_mine_part").set_value("3as").run()
+    assert not dl(at)                                       # the stream first
+    at.radio(key="lib_mine_st_3as").set_value("m").run()
+    assert not at.exception and len(dl(at)) == n_files("3as", "m")
+    at.button(key="lib_mine_back").click().run()
+    assert any(b.key == "lib_mine_btn" for b in at.button)
+
+
+def test_my_files_with_everything_and_with_nothing():
+    at = app(code("all"), ok=True)
+    at.session_state["lib_mag"], at.session_state["lib_mine"] = None, True
+    at.run()
+    assert len(at.radio(key="lib_mine_part").options) == 4 and not any(b.key == "lib_files_code" for b in at.button)
+    at.radio(key="lib_mine_part").set_value("maj").run()
+    assert not at.exception and len(dl(at)) == 16
+    at = app(code("app"), ok=True)
+    at.session_state["lib_mag"], at.session_state["lib_mine"] = None, True      # nothing bought: the library as usual
+    at.run()
+    assert not at.exception and not any(b.key in ("lib_mine_btn", "lib_mine_back") for b in at.button)
+
+
+def test_sheets_without_solutions_are_files_but_not_counted_twice():
+    import library
+    les = next(x for x in stream("3as", "se")["lessons"] if len(x["files"]) == 5)
+    bila = [f for f in les["files"] if "بدون حلول" in f["type"]]
+    assert len(bila) == 2 and all(f["f"].endswith("_bila_hulul.pdf") for f in bila)
+    assert library._count_pages(les) == sum(f["pages"] for f in les["files"]) - sum(f["pages"] for f in bila)
+    for lv in ("1as", "2as", "3as"):      # no file twice in a lesson, and none without the teacher's footer
+        for st in next(x for x in library.catalog()["levels"] if x["id"] == lv)["streams"]:
+            for g in st["lessons"]:
+                assert len({f["type"] for f in g["files"]}) == len(g["files"]) and not any("tawasul" in f["f"] for f in g["files"])
