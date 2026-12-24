@@ -72,13 +72,13 @@ window.addEventListener("message", (e) => {
   const args = d.args || {};
   if (nonce === null) { nonce = String(args.nonce || ""); ask(); return; }
   if (!id) return;
-  const code = args.code || "", dev = args.dev || "", free = args.free || "";    // free: exercises opened without subscription (trial.py)
+  const code = args.code || "", dev = args.dev || "", free = args.free || "", filesOnly = args.app === false;    // free: exercises opened without subscription (trial.py)
   const now = JSON.stringify([code, dev, free]);
   if (now === saved || ((!code || (code === id.code && dev === id.dev)) && (!free || free === id.free))) return;
   saved = now;
-  if (shell) { window.top.postMessage({ type: "graphical-save", code, dev, free }, "*"); return; }
+  if (shell) { window.top.postMessage({ type: "graphical-save", code, dev, free, filesOnly }, "*"); return; }
   const o = local();
-  if (code) Object.assign(o, { code, dev: dev || o.dev });
+  if (code) Object.assign(o, { code, dev: dev || o.dev, filesOnly });
   if (free) o.free = free;
   store(o);
 });

@@ -129,9 +129,30 @@ def _cover(rel):
         return im
 
 
-def _preview(pages, caption):
+def _files_open(part="maj"):
+    """this phone paid for these files and downloads them here (downloads.py)"""
+    import activation
+    import downloads
+    return downloads.enabled() and activation.owns(part)
+
+
+def _download(mid, key):
+    """«تحميل» of one magazine; nothing for a phone that did not pay it"""
+    import downloads
+    downloads.button("maj", f"maj/{mid}.pdf", f"majalla_{mid}_souaissia.pdf", key)
+
+
+def _files_code():
+    """the way to the box for the code of the files (no price: also in the Google Play version)"""
+    import downloads
+    if downloads.enabled() and not _files_open() and st.button("🔑 لديك كود المجلات؟ أدخله هنا", key="lib_files_code", width="stretch"):
+        st.session_state.act_open = "files"
+        st.rerun()
+
+
+def _preview(pages, caption, mine=False):
     n = "لصفحتين" if len(pages) == 2 else f"لـ {len(pages)} صفحات"      # 3 for a magazine (teacher 2026-12-23), 2 elsewhere
-    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة {n} فقط" + ("" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
+    st.markdown(f"<div class='lib-note'>👁️ {caption} — معاينة {n} فقط" + ("، والملف الكامل بزر التحميل" if mine else "" if _play() else "، الملف الكامل يصلك بعد الطلب") + ".</div>",
                 unsafe_allow_html=True)
     for p in pages:
         if _play() and "majalla_" in p and p.endswith("-1.webp"):
@@ -193,13 +214,18 @@ def _lessons(level, stream):
                 unsafe_allow_html=True)
             mj = les.get("majalla")
             if mj:      # the teacher's magazine of the lesson: in the offer of all the magazines and in the full offer
-                offer = "" if _play() else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
+                offer = "" if _play() or _files_open() else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
                 st.markdown(f"<div class='lib-chips'><div class='lib-maj'>{_ic(mj['type'])} {mj['type']}"
                             f"<span>{_pages(mj['pages'])}{offer}</span></div></div>", unsafe_allow_html=True)
+                _download(_mag_id(mj), f"les_{level['id']}_{stream['id']}_{i}")
             if les.get("preview") and st.toggle("👁️ معاينة مجانية", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
                 _preview(les["preview"], les["name"])
             if mj and st.toggle("📰 معاينة المجلة", key=f"lib_mpv_{level['id']}_{stream['id']}_{i}"):
-                _preview(mj["preview"], f"{mj['type']}: {les['name']}")
+                _preview(mj["preview"], f"{mj['type']}: {les['name']}", _files_open())
+
+
+def _mag_id(mj):
+    return mj["preview"][0].split("majalla_")[-1].split("_3as")[0]
 
 
 def magazines():
@@ -210,7 +236,7 @@ def magazines():
             for les in s["lessons"]:
                 mj = les.get("majalla")
                 if mj:
-                    mid = mj["preview"][0].split("majalla_")[-1].split("_3as")[0]
+                    mid = _mag_id(mj)
                     out.setdefault(mid, (mid, MAG_NAMES.get(mid.removesuffix("_ge"), les["name"]), mj["pages"], mj["preview"]))
     return sorted(out.values(), key=lambda m: (m[0].endswith("_ge"), m[0] != "dawal", m[0] == "fadaa"))
 
@@ -220,7 +246,11 @@ MAG_NAMES = {"dawal": "الدوال العددية", "cplx": "الأعداد ا�
 
 def magazines_msg():
     """order text of the offer «كل المجلات» (also used by activation.py)"""
-    return f"السلام عليكم أستاذ سوايسية هشام، أريد شراء عرض «كل المجلات» ({catalog()['prices']['maj']} دج). كيف أدفع وأستلم الملفات؟"
+    import activation
+    import downloads
+    dev = activation.device() if downloads.enabled() else ""      # the code of the files is made for this number
+    return (f"السلام عليكم أستاذ سوايسية هشام، أريد شراء عرض «كل المجلات» ({catalog()['prices']['maj']} دج). كيف أدفع وأستلم الملفات؟"
+            + (f" رقم جهازي: {activation.dash(dev)}" if dev else ""))
 
 
 def _open_mag(mid):
@@ -236,6 +266,7 @@ def _covers(mags):
                 with col:
                     st.image(_cover(prev[0]), width="stretch")
                     st.markdown(f"<div class='lib-mag-t'>{name}<span>{_pages(pages)}</span></div>", unsafe_allow_html=True)
+                    _download(mid, mid)
                     st.button("👁️ معاينة", key=f"lib_mag_{mid}", width="stretch", on_click=_open_mag, args=(mid,))
 
 
@@ -244,22 +275,29 @@ def _magazines():
     import shell
     mags = magazines()
     cur = next((m for m in mags if m[0] == st.session_state.lib_mag), None)
-    offer = "" if _play() else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
+    mine = _files_open()
+    offer = "" if _play() or mine else f" · كل المجلات بـ {catalog()['prices']['maj']} دج"
     if cur:
         st.button("➡️ رجوع إلى كل المجلات", key="lib_mag_all", width="stretch", on_click=_open_mag, args=("all",))
         shell.hero("lib", f"مجلة {cur[1]}", ("تسيير واقتصاد · " if cur[0].endswith("_ge") else "") + _pages(cur[2]) + offer)
-        _preview(cur[3], f"مجلة {cur[1]}")
+        _download(cur[0], cur[0])
+        _preview(cur[3], f"مجلة {cur[1]}", mine)
         return
     st.button("➡️ رجوع إلى المكتبة", key="lib_mag_back", width="stretch", on_click=_open_mag, args=(None,))
     shell.hero("lib", "مجلات الدروس", f"ثالثة ثانوي، كل الشعب: ملخص وتمارين ومواضيع البكالوريا بالحلول{offer}")
+    _files_code()
     groups = [("🔬 الشعب العلمية", [m for m in mags if not m[0].endswith("_ge")]), ("📊 تسيير واقتصاد", [m for m in mags if m[0].endswith("_ge")])]
     with st.container(key="lib_body"):
         for tab, (_, group) in zip(st.tabs([t for t, _ in groups], default=groups[bool(st.session_state.get("lib_mag_ge"))][0]), groups):
             with tab:
                 _covers(group)
-    if not _play():
-        p = catalog()["prices"]
-        st.markdown(f"<div class='lib-price'>كل المجلات ({len(mags)}): <b>{p['maj']} دج</b><br><span style='font-size:14px'>ملفات فقط، دون كود التطبيق. "
+    if mine:
+        st.markdown(f"<div class='lib-price'>✅ كل المجلات ({len(mags)}) مفتوحة لك<br><span style='font-size:14px'>نسختك خاصة بك: رقم جهازك مكتوب أسفل كل صفحة.</span></div>",
+                    unsafe_allow_html=True)
+    elif not _play():
+        import downloads
+        p, how = catalog()["prices"], "تحمّلها من التطبيق بكود خاص بجهازك" if downloads.enabled() else "ملفات فقط"
+        st.markdown(f"<div class='lib-price'>كل المجلات ({len(mags)}): <b>{p['maj']} دج</b><br><span style='font-size:14px'>{how}، دون كود التطبيق. "
                     f"المجلات + كل المستويات + كود التطبيق: {p['all']} دج</span></div>", unsafe_allow_html=True)
         msg = magazines_msg()
         st.code(msg, language=None, wrap_lines=True)

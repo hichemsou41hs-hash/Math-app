@@ -7,6 +7,8 @@ the page around the app (../index.html), through the invisible component gate/in
 The code = HMAC-SHA256(secret, phone number), checked here on the server. The secret is ONLY in the Streamlit secrets
 (ACTIVATION_SECRET) and in the teacher's private key folder, never in this public repository.
 No secret = no activation: the whole app stays open.
+The code also says which offer was paid (2026-12-24): HMAC(secret, number|offer), one code per offer; the code of the app
+alone is the one of before. A phone keeps all its codes, one after the other; the files it may download: owns().
 A number and a code copied to another phone do not open it: the number comes from a key that never leaves the phone, and
 the phone signs a new question at each opening (phonekey.py). Phones activated before that change have an old random
 number: until OLD_UNTIL they are moved to their new number, with its code, without the pupil doing anything.
@@ -26,6 +28,8 @@ import trial
 
 OLD_UNTIL = datetime.date(2027, 3, 31)
 ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+# offer -> the files it holds; every offer but «maj» also opens the app
+OFFERS = {"app": (), "1as": ("1as",), "2as": ("2as",), "3as": ("3as",), "maj": ("maj",), "all": ("1as", "2as", "3as", "maj")}
 _gate = components.declare_component("gate", path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "gate"))
 
 CSS = """<style>
@@ -88,8 +92,8 @@ def norm(s):
     return s.replace("I", "1").replace("L", "1").replace("O", "0").replace("U", "V")
 
 
-def make_code(secret, dev):
-    h = hmac.new(secret.encode(), ("graphical|" + norm(dev)).encode(), hashlib.sha256).digest()
+def make_code(secret, dev, offer="app"):
+    h = hmac.new(secret.encode(), ("graphical|" + norm(dev) + ("" if offer == "app" else "|" + offer)).encode(), hashlib.sha256).digest()
     v = int.from_bytes(h[:5], "big")
     return "".join(ALPHA[(v >> (35 - 5 * i)) & 31] for i in range(8))
 
@@ -121,8 +125,17 @@ def _state():
     return a
 
 
-def _valid(dev, code):
-    return len(norm(dev)) == 8 and hmac.compare_digest(make_code(_secret(), dev), norm(code))
+def _bought(dev, codes):
+    """{code: offer}: the codes that were made for this number, among those the phone keeps (8 signs each, one after the other)"""
+    if len(norm(dev)) != 8 or not norm(codes):
+        return {}
+    s, good = norm(codes), {o: make_code(_secret(), dev, o) for o in OFFERS}
+    return {c: o for c in (s[i:i + 8] for i in range(0, min(len(s), 80) - 7, 8)) for o, g in good.items() if hmac.compare_digest(g, c)}
+
+
+def _opens(dev, codes):
+    """one of these codes opens the app on this number («maj» = files only)"""
+    return any(o != "maj" for o in _bought(dev, codes).values())
 
 
 class _Moved:
@@ -142,7 +155,7 @@ def _moved():
 
 def _old_ok(old, code):
     """An old random number with its code, while the phones are being moved to their keys."""
-    if not old or not _valid(old, code):
+    if not old or not _opens(old, code):
         return False
     try:
         if st.secrets["ACTIVATION_OLD_NUMBERS"] == "always":      # trial site only (tools/build_trial.py)
@@ -153,23 +166,42 @@ def _old_ok(old, code):
 
 
 def _open_with(a, code):
-    """Opens the app if this code belongs to this phone; the reason is in a["why"] otherwise."""
+    """Keeps this code if it belongs to this phone, with those it had, and opens the app if one of them does;
+    True = the code was right; the reason is in a["why"] otherwise."""
     a["why"] = ""
+    new = _bought(a["dev"], code) if a["key"] else {}
     if a["key"]:
-        if _valid(a["dev"], code):
-            a["code"], a["ok"] = norm(code), True
+        if new:
+            a["code"] = "".join(dict.fromkeys(list(_bought(a["dev"], a["code"])) + list(new)))
+            a["ok"] = _opens(a["dev"], a["code"])
+            return True
         elif _old_ok(a["old"], code):
-            if _moved().move(norm(a["old"]), a["dev"]):
+            if _moved().move(norm(a["old"]), a["dev"]):      # the app only: files need a code made for the new number
                 a["code"], a["ok"] = make_code(_secret(), a["dev"]), True
+                return True
             else:
                 a["why"] = "used"
-        elif norm(code) and _valid(a["old"], code):
+        elif _bought(a["old"], code):
             a["why"] = "other" if phonekey.from_key(a["old"]) else "old"
     elif _old_ok(a["dev"], code):
         a["code"], a["ok"] = norm(code), True
-    elif norm(code) and _valid(a["dev"], code):
+        return True
+    elif _bought(a["dev"], code):
         a["why"] = "nokey"
-    return a["ok"]
+    return False
+
+
+def device():
+    return _state()["dev"]
+
+
+def owns(part):
+    """this phone paid an offer that holds these files («1as», «2as», «3as», «maj»). Only a phone that proved its key:
+    an old number can be copied, its files would go to everybody."""
+    if not enabled():
+        return False
+    a = _state()
+    return bool(a["key"]) and any(part in OFFERS[o] for o in _bought(a["dev"], a["code"]).values())
 
 
 WHY = {"used": "هذا الكود انتقل إلى هاتف آخر. الكود يعمل على هاتف واحد فقط.",
@@ -191,7 +223,7 @@ def _receive(got):
     a["free"] = trial.merge(_memory().get(a["dev"]) if a["key"] else {}, trial.read(got.get("free")))
     if got.get("code"):
         _open_with(a, got["code"])
-    return a["ok"] and (a["dev"], a["code"]) != (a["old"], norm(got["code"]))
+    return bool(a["code"]) and (a["dev"], a["code"]) != (a["old"], norm(got["code"]))
 
 
 def sync():
@@ -201,7 +233,7 @@ def sync():
     a = _state()
     st.markdown(CSS, unsafe_allow_html=True)
     with st.container(key="act_gate"):
-        got = _gate(code=a["code"] if a["ok"] else "", dev=a["dev"] if a["ok"] else "", nonce=a["nonce"],
+        got = _gate(code=a["code"], dev=a["dev"] if a["code"] else "", app=a["ok"], nonce=a["nonce"],
                     free=trial.write(a["free"]), key="gate", default=None)
     if _receive(got):
         st.rerun()          # the component was drawn before the answer: draw it again with the number and code to save
@@ -272,22 +304,33 @@ def _offers():
     out = [("app", "التطبيق وحده", "كل ميزات التطبيق، دون الملفات", cat["prices"]["app"])]
     out += [(lv["id"], f"التطبيق + {lv['name']}", f"كل ميزات التطبيق مع كل ملفات {lv['name']}", lv["price"]) for lv in cat.get("levels", [])]
     if cat["prices"].get("maj"):      # all the magazines, files only (teacher 2026-12-23: «اشتراك خاص بجميع المجلات بسعر 2000»)
-        out.append(("maj", "كل المجلات", f"{len(library.magazines())} مجلة لدروس الثالثة ثانوي، كل الشعب. ملفات فقط، دون كود التطبيق", cat["prices"]["maj"]))
+        how = "تحمّلها من هنا مباشرة" if _files() else "ملفات فقط"
+        out.append(("maj", "كل المجلات", f"{len(library.magazines())} مجلة لدروس الثالثة ثانوي، كل الشعب. {how}، دون كود التطبيق", cat["prices"]["maj"]))
     out.append(("all", "التطبيق + كل المستويات + المجلات", "كل ميزات التطبيق مع ملفات المستويات الثلاثة ومجلات البكالوريا",
                 cat["prices"]["all"]))
     return out
+
+
+def _files():
+    """the files can be downloaded in the app (downloads.py)"""
+    import downloads
+    return downloads.enabled()
 
 
 def _page():
     """The offers, how to order, and the box for the code; «تفعيل التطبيق» = the device number and the code box only."""
     import library
     a = _state()
-    only = a["play"] or st.session_state.get("act_open") == "code"
+    files = st.session_state.get("act_open") == "files"      # from the library: the code of the files
+    only = a["play"] or files or st.session_state.get("act_open") == "code"
     st.markdown(library.PAGE_CSS, unsafe_allow_html=True)
     if st.button("➡️ رجوع إلى التطبيق", key="act_close", width="stretch"):
         st.session_state.act_open = False
         st.rerun()
-    if only:
+    if files:
+        st.markdown("<div class='act-card'><h3>🔑 كود الملفات</h3>كود يفتح تحميل ملفاتك على هذا الجهاز: يرسله لك الأستاذ بعد أن ترسل له رقم جهازك."
+                    "</div>", unsafe_allow_html=True)
+    elif only:
         st.markdown("<div class='act-card'><h3>🔑 تفعيل التطبيق</h3>الكود خاص بهذا الجهاز: يرسله لك الأستاذ بعد أن ترسل له رقم جهازك الظاهر هنا.</div>",
                     unsafe_allow_html=True)
     else:
@@ -309,7 +352,7 @@ def _page():
                     st.session_state.act_offer = oid
                     st.rerun()
         pick = next((o for o in offers if o[0] == st.session_state.get("act_offer")), None)
-        if pick and pick[0] == "maj":      # files only: no code to make, so no device number
+        if pick and pick[0] == "maj" and not _files():      # sent by hand: no code to make, so no device number
             msg = library.magazines_msg()
         elif pick:
             msg = (f"السلام عليكم أستاذ سوايسية هشام، أريد الاشتراك في عرض «{pick[1]}» ({pick[3]} دج). "
@@ -324,10 +367,14 @@ def _page():
         else:
             st.info("اختر عرضًا أولًا، ثم تظهر هنا أزرار الإرسال والرسالة جاهزة.")
     with st.container(key="act_box"), st.form("act_form", border=False):
-        typed = st.text_input("② أدخل كود التفعيل:" if only else "🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
+        typed = st.text_input("② أدخل الكود:" if files else "② أدخل كود التفعيل:" if only else "🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
         go = st.form_submit_button("تفعيل", type="primary", width="stretch")
     if go:
-        if _open_with(a, typed):
+        right = _open_with(a, typed)
+        if right and files and not owns("maj"):
+            st.error("هذا الكود يفتح التطبيق، ولا يشمل المجلات. اطلب من الأستاذ كود الملفات." if a["key"] else WHY["nokey"])
+            return
+        if right:
             st.session_state.act_new, st.session_state.act_open = True, False
             st.rerun()
         st.error(WHY.get(a["why"]) or "الكود غير صحيح. تأكد منه، وتأكد أن رقم الجهاز الذي أرسلته هو الرقم الظاهر هنا.")
@@ -337,6 +384,13 @@ def render():
     """Moving «الاشتراك» button at the top of the app, and its page (call before library.render)."""
     if not enabled() or waiting():
         return
+    if st.session_state.get("act_open") == "files":      # also for a phone whose app is open: it bought files later
+        _page()
+        st.stop()
+    if st.session_state.get("act_new") and _files() and owns("maj"):
+        st.success("✅ المجلات مفتوحة لك الآن. تجد زر التحميل في المكتبة ← مجلات الدروس.")
+        if not _state()["ok"]:
+            st.session_state.act_new = False
     if _state()["ok"]:
         if st.session_state.pop("act_new", False):
             st.success("✅ تم تفعيل التطبيق على هذا الجهاز. كل شيء مفتوح لك الآن.")
