@@ -11,7 +11,7 @@
 <script type="module">
 // this version runs in the browser and cannot check a code: it opens only on a phone already activated in the online app
 let activated = false;
-try { activated = !!JSON.parse(localStorage.getItem("graphical.act") || "{}").code; } catch (e) {}
+try { const o = JSON.parse(localStorage.getItem("graphical.act") || "{}"); activated = !!o.code && !o.filesOnly; } catch (e) {}
 if (!activated) {
   document.getElementById("root").innerHTML = '<div style="color:#E9F1F4;font:18px/2 Tahoma,sans-serif;text-align:center;padding:60px 22px">' +
     '<h2 style="color:#FFD700">🔒 النسخة دون إنترنت</h2>هذه النسخة للأجهزة المفعّلة. فعّل التطبيق أولًا بالكود، ثم ارجع إلى هذه الصفحة.<br><br>' +

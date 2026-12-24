@@ -110,6 +110,7 @@ def header():
 def _changed():
     st.session_state.ls_open = None      # a section chosen again opens on its first page
     st.session_state.lib_mag = None
+    st.session_state.nav_keep = False
 
 
 def nav():
@@ -124,8 +125,11 @@ def nav():
         elif not t and q.get("les"):
             t = "lessons"
         st.session_state.nav = t if t in ids else "study"
+        st.session_state.nav_keep = True
     if st.session_state.nav not in ids:
         st.session_state.nav = "study"
+    if st.session_state.get("nav_keep"):      # back from the code page the bar is drawn twice in a row, and the browser missed the first: say it again until it is touched
+        st.session_state.nav = st.session_state.nav
     with st.container(key="nav_bar"):
         cur = st.radio("القسم", ids, key="nav", horizontal=True, label_visibility="collapsed", format_func=dict(tabs).get, on_change=_changed)
     try:

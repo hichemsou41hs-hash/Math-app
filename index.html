@@ -107,7 +107,7 @@
                 if (e.data.type === "graphical-save" && (e.data.code || e.data.free)) {
                     var o = act();
                     if (e.data.free) o.free = String(e.data.free).slice(0, 4000);      // exercises opened without subscription (trial.py)
-                    if (e.data.code) o.code = String(e.data.code).slice(0, 20);
+                    if (e.data.code) { o.code = String(e.data.code).slice(0, 80); o.filesOnly = !!e.data.filesOnly; }     // one code per offer; filesOnly: magazines without the app (offline/index.html)
                     if (e.data.code && /^[0-9A-Z]{8}$/.test(e.data.dev || "")) o.dev = e.data.dev;
                     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});   // the browser must not clean the key away
                     try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (err) {}
