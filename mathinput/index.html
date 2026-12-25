@@ -3,10 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- MathLive: maths editor with real fractions/roots and a virtual maths keyboard (MIT licence) -->
-<script src="https://cdn.jsdelivr.net/npm/mathlive@0.103.0/dist/mathlive.min.js" integrity="sha384-mVhrhGPJMkDuAaH2uTAksDyhxMdnM4x/GuBdG6VPMqrl7cliamMDF3ak52uvO0be" crossorigin="anonymous"></script>
-<!-- the same file from a second address when the first one does not answer -->
-<script>window.MathLive || document.write('<script src="https://unpkg.com/mathlive@0.103.0/dist/mathlive.min.js" integrity="sha384-mVhrhGPJMkDuAaH2uTAksDyhxMdnM4x/GuBdG6VPMqrl7cliamMDF3ak52uvO0be" crossorigin="anonymous"><\/script>')</script>
+<!-- MathLive: maths editor with real fractions/roots and a virtual maths keyboard (MIT licence).
+     Its file comes from jsdelivr (kept by the phone); if that address refuses or gives nothing in 4 s, the copy beside this page is taken:
+     a phone that opened the app can always reach it (a subscriber had a keyboard without keys, 2026-12-25). -->
+<script>
+(() => {
+  const SRI = "sha384-mVhrhGPJMkDuAaH2uTAksDyhxMdnM4x/GuBdG6VPMqrl7cliamMDF3ak52uvO0be";
+  const add = (src, sri) => { const s = document.createElement("script"); s.src = src; if (sri) { s.integrity = sri; s.crossOrigin = "anonymous"; } document.head.appendChild(s); return s; };
+  let asked = false;
+  const own = () => { if (asked || window.MathLive) return; asked = true; const s = add("mathlive.min.js"); s.onerror = () => { s.remove(); setTimeout(() => { asked = false; own(); }, 3000); }; };   // tries again until the network is back
+  add("https://cdn.jsdelivr.net/npm/mathlive@0.103.0/dist/mathlive.min.js", SRI).onerror = own;
+  setTimeout(own, 4000);
+})();
+</script>
 <style>
   /* dark HUD keyboard (teacher 2026-12-07), same palette as pro_theme.css */
   html, body { margin: 0; background: transparent; font-family: "Tajawal", "Segoe UI", Roboto, sans-serif; }
@@ -63,7 +72,7 @@
   <div class="two"><div class="screen" id="sh" style="display:none"><span class="lbl" id="lh">v =</span><math-field id="h"></math-field></div>
   <div class="screen small" id="sk" style="display:none"><span class="lbl" id="lk">b =</span><math-field id="k"></math-field></div></div>
   <div class="bar"><button id="go">⏎ رسم الدالة</button><button id="clr">مسح</button></div>
-  <div id="kb"><div class="tabs" id="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"></div></div>
+  <div id="kb"><div class="tabs" id="tabs"><button class="tab on" data-t="0">123</button><button class="tab" data-t="1">f(x)</button></div><div id="keys"><p dir="rtl" style="margin:26px 8px;text-align:center;color:#9FB3C4;font-size:16px">⏳ لوحة المفاتيح في الطريق…</p></div></div>
 <script>
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
 const f = document.getElementById("f"), g = document.getElementById("g"), h = document.getElementById("h"), k4 = document.getElementById("k");
