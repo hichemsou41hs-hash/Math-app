@@ -126,3 +126,12 @@ def test_the_two_pages_have_the_same_key_code():
         t = t[t.index("const hex ="):]
         return [ln.strip() for ln in t[:t.index("const late =")].splitlines() if ln.strip()]
     assert key("index.html") == key("gate/index.html")
+
+
+def test_the_number_without_openssl(monkeypatch):
+    """the Python of the browser (Pyodide) has no hashlib.pbkdf2_hmac: same number, written out"""
+    import offline, phonekey  # noqa: E401
+    pub = offline.public("a phone")
+    want = phonekey.number(pub)
+    monkeypatch.delattr(phonekey.hashlib, "pbkdf2_hmac")
+    assert phonekey.number(pub) == want

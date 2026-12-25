@@ -12,6 +12,8 @@ import urllib.parse
 
 import streamlit as st
 
+import offline
+
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "library")
 # Messenger: m.me/<page username>; until the username is set, the Facebook page opens instead.
 MESSENGER = "https://m.me/102572536213973"   # page id given by the teacher (2026-12-05)
@@ -188,6 +190,8 @@ def _my_files():
     st.button("➡️ رجوع إلى المكتبة", key="lib_mine_back", width="stretch", on_click=_open_mine, args=(False,))
     shell.hero("lib", "ملفاتي", "اضغط اسم الملف ليُجهَّز، ثم «حفظ». نسختك خاصة بك: رقم جهازك مكتوب أسفل كل صفحة")
     mine = _mine()
+    if offline.ON:
+        st.info("📶 تحميل الملفات يحتاج الإنترنت: اضغط أي ملف لتفتح صفحة ملفاتك. الملف الذي تحمّله يبقى في هاتفك وتقرؤه دون إنترنت.")
     with st.container(key="lib_streams"):
         part = mine[0][0]
         if len(mine) > 1:

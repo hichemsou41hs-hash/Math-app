@@ -10,7 +10,7 @@ from functools import partial
 
 import numpy as np
 import sympy as sp
-from scipy.optimize import brentq
+from numerics import brentq
 
 LATEX = partial(sp.latex, ln_notation=True)   # Algerian notation: ln, not log
 

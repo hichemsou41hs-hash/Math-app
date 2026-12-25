@@ -30,7 +30,7 @@ if ("serviceWorker" in navigator) {
 const { mount } = await import("__CDN__stlite.js");
 window.__t0 = performance.now();
 mount({
-  requirements: ["numpy", "matplotlib", "sympy", "scipy", "Pillow", "fpdf2", "arabic-reshaper", "python-bidi==0.4.2"],
+  requirements: ["numpy", "matplotlib", "sympy", "Pillow", "fpdf2", "arabic-reshaper", "python-bidi==0.4.2"],
   entrypoint: "app.py",
   files: __FILES__,
   streamlitConfig: { "theme.base": "dark", "theme.primaryColor": "#E8B56A", "theme.backgroundColor": "#0B1622", "theme.secondaryBackgroundColor": "#152A40", "theme.textColor": "#E9F1F4", "client.toolbarMode": "viewer" },
