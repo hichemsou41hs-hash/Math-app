@@ -87,3 +87,21 @@ def test_word_keeps_the_order_of_two_formulas():
     p = X._para(d)
     X._rich(p, "**1.** Word $x$")                         # digits and Latin words stay left to right, the point after the number does not
     assert [(r.text.strip(), r.find(qn("w:rPr")).find(qn("w:rtl")) is not None) for r in p._p.findall(qn("w:r"))] == [("1", False), (".", True), ("Word", False)]
+
+
+def test_word_has_no_page_break_of_its_own():
+    """a break in its own paragraph after a full first page gave an empty second page (probability exercise, 2026-12-26)"""
+    from docx.oxml.ns import qn
+    import docx
+    b = X.to_docx("الاحتمالات", *next(get for t, get in _jobs() if t == "الاحتمالات")())
+    d = docx.Document(io.BytesIO(b))
+    assert not [e for e in d.element.body.iter(qn("w:br")) if e.get(qn("w:type")) == "page"]
+    assert [p.text for p in d.paragraphs if p.paragraph_format.page_break_before] == ["الإجابة النموذجية"]
+
+
+def test_a_ball_is_round_in_the_picture():
+    import matplotlib.image as mi
+    a = mi.imread(io.BytesIO(X._png([("r", 10, 10, 40, 40, 20, (200, 0, 0), None, 0)], 60, 60, 1)))
+    k, q = a.shape[0] / 60, 2 ** -.5
+    at = lambda f: a[int((30 + 20 * f * q) * k), int((30 + 20 * f * q) * k), 1]
+    assert at(.96) < .1 and at(1.04) > .9
