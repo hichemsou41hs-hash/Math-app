@@ -293,10 +293,11 @@ def _para(d, align="right", rtl=True, shade=None, border=None, space=4, keep=Fal
     return p
 
 
-def _run(p, s, size=13, bold=False, color=None, font="Amiri"):
+def _run(p, s, size=13, bold=False, color=None, font="Amiri", rtl=False):
     r = _el("w:r")
     rpr = _el("w:rPr")
-    _fonts(rpr, font, size, bold, color, rtl=bool(AR.search(s)))
+    # signs alone («: » between two formulas) are part of the Arabic sentence: without this Word joins the two formulas and swaps them
+    _fonts(rpr, font, size, bold, color, rtl=bool(AR.search(s)) or (rtl and not re.search(r"[^\W_]", s)))
     r.append(rpr)
     t = _el("w:t"); t.text = s
     t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
@@ -321,7 +322,9 @@ def _rich(p, t, size=13, color=None, bold=False):
         elif piece.startswith("$") and len(piece) > 1:
             _math(p, piece[1:-1])
         else:
-            _run(p, piece, size, b, color)
+            num = re.fullmatch(r"(\s*\d+)([.)]\s*)", piece)              # «1.»: the point goes to the left of the number
+            for s in num.groups() if num else (piece,):
+                _run(p, s, size, b, color, rtl=True)
 
 
 def _png(els, w, h, k):
