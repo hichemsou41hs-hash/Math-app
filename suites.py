@@ -104,8 +104,10 @@ def _solve(mode, args):
         f = S.parse(args[0], ("x", "n"))
         u0 = S.parse(args[1], ())
         s = args[2]
-        r = S.analyse_rec(f, u0, s, how=args[3] if len(args) > 3 else "u") if mode == "rec" else P.analyse_pair(f, u0, S.parse(args[3], ("x", "n", "w")), s)
+        r = S.analyse_rec(f, u0, s, how=args[3] if len(args) > 3 else "u") if mode == "rec" else \
+            P.analyse_pair(f, u0, S.parse(args[3], ("x", "n", "w")), s, args[4] if len(args) > 4 else "u")
         d = _pack(r, "rec")
+        d["build"] = (r.get("study") or {}).get("build")      # None: no proof by induction; False: only with the variations of f
         if mode == "pair" and r["v_nature"] and r["v_nature"][0] != "c":
             k, q = r["v_nature"]
             d["tiles"].insert(0, ("text", f"$(v_n)$ **{'هندسية' if k == 'g' else 'حسابية'}** أساسها ${'q' if k == 'g' else 'r'}={S.L(q)}$"))
@@ -206,6 +208,22 @@ def _first(mode):
         return st.radio("الحد الأول", [0, 1], horizontal=True, label_visibility="collapsed", format_func={0: "الحد الأول $u_0$", 1: "الحد الأول $u_1$"}.get, key=f"su_first_{mode}")
 
 
+def _how():
+    """the way of the proof by induction chosen by the pupil: "u" = building u_{n+1} step by step, "f" = with the variations of f"""
+    return st.session_state.get("su_how", st.session_state.get("su_how_kept", "u"))
+
+
+def _ask_how(d):
+    """just above the proof (teacher 2026-12-26: «إما يستعمل البناء أو يستعين باتجاه تغير الدالة f»)"""
+    if not d.get("build"):
+        st.markdown("<div class='ls-tag'>بناء الحد الموالي خطوة خطوة غير ممكن مع هذه العبارة، لذلك نستعين باتجاه تغير الدالة</div>", unsafe_allow_html=True)
+        return
+    st.markdown("<div class='ls-step'>اختر طريقة البرهان بالتراجع:</div>", unsafe_allow_html=True)
+    with st.container(key="ls_mode_k_how"):
+        st.session_state.su_how_kept = st.radio("طريقة البرهان بالتراجع", ["u", "f"], index=int(_how() == "f"), horizontal=True, label_visibility="collapsed", key="su_how",
+                                                format_func={"u": "البناء انطلاقًا من $u_n$", "f": "اتجاه تغير الدالة $f$"}.get)
+
+
 def _keyboard_mode(mode):
     if f"su_{mode}" not in st.session_state:
         _example(mode, *EX[mode][0][1:])
@@ -223,12 +241,7 @@ def _keyboard_mode(mode):
         st.session_state[f"su_{mode}"] = (ascii_to_app(v.get("f") or ""), ascii_to_app(v.get("g") or ""))
         st.session_state.su_go = st.session_state.get("su_go", 0) + 1
     f, u0 = st.session_state[f"su_{mode}"]
-    if mode == "rec":                                     # teacher 2026-12-21: both ways of the heredity
-        with st.container(key="ls_mode_k_how"):
-            how = st.radio("طريقة الوراثة", ["u", "f"], horizontal=True, label_visibility="collapsed", key="su_how",
-                           format_func={"u": "الوراثة: انطلاقًا من $u_n$", "f": "الوراثة: باتجاه تغير $f$"}.get)
-        return (f, u0, s, how)
-    return (f, u0, s) if mode == "rec" else (f,)
+    return (f, u0, s, _how()) if mode == "rec" else (f,)
 
 
 def _known_mode():
@@ -285,7 +298,7 @@ def _pair_mode():
     v = ui.keyboard("su_kbd_pair", t[0], t[1], letters="uv", f_label="u_{n+1} =", g_label=f"u_{{{s}}} =", h_latex=t[2], h_label="v_{n} =", go="حل التمرين",
                     sync=st.session_state.su_sync_pair)
     f, u0, h = _typed("pair", v, "fgh")
-    return (f, u0, s, h)
+    return (f, u0, s, h, _how())
 
 
 COND = {"": "بدون شرط", "pos": "حدودها موجبة", "inc": "متزايدة تمامًا", "dec": "متناقصة تمامًا"}
@@ -336,11 +349,15 @@ def page():
         with st.container(key="ls_sec_plot"):
             ui.title("التمثيل البياني", len(d["free"]) + 1)
             plot(d)
-    ex = ("suites", mode, args[:3] if mode == "rec" else args)      # the way of writing the heredity is not another exercise
+    ex = ("suites", mode, args[:-1] if mode in ("rec", "pair") else args)      # the way of the proof is not another exercise
     if not ui.open_for(*ex):
         ui.locked("الحل الكامل لهذه المتتالية", "الحدود الأولى والرسم مجانًا", d["full"], *ex)
         return
     ui.opened(*ex)
-    ui.sections(d["full"], len(d["free"]) + 2, "s")
+    k = next((i for i, (t, _) in enumerate(d["full"]) if t.startswith("البرهان بالتراجع")), 0)
+    ui.sections(d["full"][:k], len(d["free"]) + 2, "s")
+    if k:
+        _ask_how(d)
+    ui.sections(d["full"][k:], len(d["free"]) + 2 + k, "s")
     if d.get("stmt"):
         ui.pdf_button(("suites", mode, args), lambda fmt: pdf(mode, args, fmt), "tamrin_mutataliyat.pdf")

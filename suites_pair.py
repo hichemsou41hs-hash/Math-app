@@ -391,12 +391,12 @@ def _more_sums(hv, g, kind, k, v0, ix, ts, vs):
     return out
 
 
-def analyse_pair(f, u0, h, s=0):
-    """u_{n+1} = f(u_n, n), first term u_s, and v_n = h(u_n, u_{n+1}, n)"""
+def analyse_pair(f, u0, h, s=0, how="u"):
+    """u_{n+1} = f(u_n, n), first term u_s, and v_n = h(u_n, u_{n+1}, n); how: the way of the proof by induction"""
     if not (h.has(x) or h.has(W)):
         raise Bad("اكتب عبارة $v_n$ بدلالة $u_n$.")
     ix = Ix(s)
-    res = E.analyse_rec(f, u0, s, aux=False)
+    res = E.analyse_rec(f, u0, s, aux=False, how=how)
     ts = res["terms"]
     if len(ts) < 4:
         raise Bad("حدود المتتالية كبيرة جدًا: غيّر المعطيات.")

@@ -1,4 +1,5 @@
 """Sequences: every statement of the solution against the terms computed one by one."""
+import re
 import os
 import random
 import sys
@@ -197,3 +198,38 @@ def test_heredity_from_un():
                     assert all(a <= b + 1e-9 for a, b in zip(vals, vals[1:])), (f, line, vals)
         assert "حل المعادلة $f(x)=x$" in text(r) or not r["fixes"]
     assert seen >= 6
+
+
+@pytest.mark.parametrize("f, u0", [("4x/(x+2)", "1"), ("4x/(x+2)", "4"), ("1/(x+1)", "1"), ("sqrt(2x+3)", "1"), ("3/4x+1", "1"), ("6/(x+1)", "1")])
+def test_the_two_ways_of_the_induction(f, u0):
+    """teacher 2026-12-26: the pupil builds u_{n+1} from u_n, or uses the variations of f; the same property is proved, each line is true"""
+    g = S.parse(f, ("x", "n"))
+    proofs = {}
+    for how in "uf":
+        r = S.analyse_rec(g, S.parse(u0, ()), how=how)
+        assert r["study"]["build"] and r["study"]["way"] == how
+        proofs[how] = next(its for t, its in r["full"] if t.startswith("البرهان بالتراجع"))
+    ts = [float(t) for t in r["terms"][:12]]
+    p, up = r["study"]["p"], r["study"]["kind"] == "inc"
+    assert proofs["u"][1] == proofs["f"][1] and proofs["u"][-1][1] == proofs["f"][-1][1]
+    w = "\n".join(c for _, c in proofs["f"])
+    assert ("متزايدة تمامًا على $I$" if up else "متناقصة تمامًا على $I$") in w and "ننطلق من" not in w and "f(u_{n})" in w
+    assert "ننطلق من" in "\n".join(c for _, c in proofs["u"])
+
+    def val(t):
+        return S.parse(re.sub(r"\\sqrt\{(\w+)\}", r"sqrt(\1)", re.sub(r"\\frac\{(\d+)\}\{(\d+)\}", r"(\1/\2)", t)), ())
+
+    def num(t, k):
+        """one side of a displayed line, for the rank k"""
+        if "u_{n}" in t and "f" not in t:
+            return ts[k]
+        if "u_{" in t:
+            return ts[k + 1]
+        im = re.fullmatch(r"f\\left\((.*)\\right\)", t)
+        return float(sp.N(g.subs(S.x, val(im[1])) if im else val(t)))
+    lines = [c for k, c in proofs["f"] if k == "math"]
+    assert len(lines) == 5
+    for c in lines:
+        for k in range(p, len(ts) - 1):
+            v = [num(t.strip(), k) for t in c.split(r"\leqslant")]
+            assert all(a <= b + 1e-9 for a, b in zip(v, v[1:])), (f, c, v)
