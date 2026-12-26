@@ -486,15 +486,18 @@ def _sec_inc(f, ts, st, s0=0, how="u"):
         reason = reason.replace(rf"u_{{{p + 1}}}={u1}", rf"u_{{{p + 1}}}\approx {u1}")
     fu = {sp.simplify(f.subs(x, U)): "u_{n+1}", sp.simplify(f.subs(x, W)): "u_{n+2}"}
     direct = None
-    if how == "u" and not (lim and lim.name):
+    if not (lim and lim.name):
         ends = ([up, U, lim.e] if s > 0 else [lim.e, U, up]) if lim else ([up, U] if s > 0 else [U, up])
         direct = _chain.heredity(f, ends, (st["lo"], st["hi"]), fu, [(lim.e, tl)] if lim else [])
+    st["build"] = bool(direct)      # both ways are possible: the pupil chooses (teacher 2026-12-26)
+    direct = direct if how == "u" else None
+    st["way"] = "u" if direct else "f"
     out.append(("البرهان بالتراجع: " + ("حصر حدود المتتالية" if lim else "المتتالية محدودة من جهة واحدة"), [
         ("text", f"نبرهن بالتراجع أنه {rk}: الخاصية $P(n)$:"), ("math", prop),
         ("text", rf"**التحقق:** من أجل $n={p}$: $u_{{{p}}}{eq(up)}$، والخاصية $P({p})$ محققة."),
         *([("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. ننطلق من:"), ("math", prop), *direct] if direct else
-          [("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. "
-                    "الدالة $f$ متزايدة تمامًا على $I$، ومنه:"), ("math", img),
+          [("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. لدينا فرضًا:"), ("math", prop),
+           ("text", "والدالة $f$ متزايدة تمامًا على $I$ (السؤال السابق)، فهي تحافظ على الترتيب، ومنه:"), ("math", img),
            ("text", f"أي ({reason}):"), ("math", mid)]),
         ("text", rf"وبما أن ${cmp_}$ فإن:"), ("math", nxt),
         ("ok", f"إذن $P(n+1)$ صحيحة، وحسب مبدأ الاستدلال بالتراجع: {rk}، ${prop}$.")]))
@@ -548,7 +551,10 @@ def _sec_dec(f, ts, st, s0=0, how="u"):
     img = rf"f\left({b}\right)\leqslant f(u_{{n}})\leqslant f\left({a}\right)"
     mid = rf"{u2}\leqslant u_{{n+1}}\leqslant {b}" if first else rf"{a}\leqslant u_{{n+1}}\leqslant {u2}"
     prop = rf"{a}\leqslant u_{{n}}\leqslant {b}"
-    direct = _chain.heredity(f, [lo, U, hi], (st["lo"], st["hi"]), {sp.simplify(f.subs(x, U)): "u_{n+1}"}) if how == "u" else None
+    direct = _chain.heredity(f, [lo, U, hi], (st["lo"], st["hi"]), {sp.simplify(f.subs(x, U)): "u_{n+1}"})
+    st["build"] = bool(direct)
+    direct = direct if how == "u" else None
+    st["way"] = "u" if direct else "f"
     if direct:
         direct = direct[:-1] + [direct[-1], ("text", rf"ومنه ${a}\leqslant u_{{n+1}}\leqslant {b}$" + (rf" لأن ${a}\leqslant {u2}$." if first else rf" لأن ${u2}\leqslant {b}$."))]
     return [("اتجاه تغير الدالة $f$", _derivative(f, I, -1)),
@@ -556,7 +562,10 @@ def _sec_dec(f, ts, st, s0=0, how="u"):
                 ("text", f"نبرهن بالتراجع أنه {_rank(p)}: الخاصية $P(n)$:"), ("math", prop),
                 ("text", rf"**التحقق:** $u_{{{p}}}{eq(ts[i])}$، والخاصية $P({p})$ محققة."),
                 *([("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة. ننطلق من:"), ("math", prop), *direct] if direct else
-                  [("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة. الدالة $f$ متناقصة تمامًا على $I$، ومنه:"), ("math", img), ("text", "أي:"), ("math", mid)]),
+                  [("text", "**الوراثة:** نفرض أن $P(n)$ صحيحة، ونبرهن أن $P(n+1)$ صحيحة. لدينا فرضًا:"), ("math", prop),
+                   ("text", "والدالة $f$ متناقصة تمامًا على $I$ (السؤال السابق)، فهي تعكس الترتيب، ومنه:"), ("math", img),
+                   ("text", rf"أي (لأن $f\left({b}\right)={u2 if first else a}$ و $f\left({a}\right)={b if first else u2}$):"), ("math", mid),
+                   ("text", rf"وبما أن ${a}\leqslant {u2}$ فإن:" if first else rf"وبما أن ${u2}\leqslant {b}$ فإن:"), ("math", prop.replace("u_{n}", "u_{n+1}"))]),
                 ("ok", f"ومنه $P(n+1)$ صحيحة، وحسب مبدأ الاستدلال بالتراجع: {_rank(p)}، ${prop}$.")]),
             ("اتجاه تغير المتتالية", [
                 ("text", rf"$u_{{{p}}}{eq(ts[i])}$ ، $u_{{{p + 1}}}{eq(ts[i + 1])}$ ، $u_{{{p + 2}}}{eq(ts[i + 2])}$."),
