@@ -293,10 +293,11 @@ def _para(d, align="right", rtl=True, shade=None, border=None, space=4, keep=Fal
     return p
 
 
-def _run(p, s, size=13, bold=False, color=None, font="Amiri"):
+def _run(p, s, size=13, bold=False, color=None, font="Amiri", rtl=False):
     r = _el("w:r")
     rpr = _el("w:rPr")
-    _fonts(rpr, font, size, bold, color, rtl=bool(AR.search(s)))
+    # signs alone («: » between two formulas) are part of the Arabic sentence: without this Word joins the two formulas and swaps them
+    _fonts(rpr, font, size, bold, color, rtl=bool(AR.search(s)) or (rtl and not re.search(r"[^\W_]", s)))
     r.append(rpr)
     t = _el("w:t"); t.text = s
     t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
@@ -321,7 +322,19 @@ def _rich(p, t, size=13, color=None, bold=False):
         elif piece.startswith("$") and len(piece) > 1:
             _math(p, piece[1:-1])
         else:
-            _run(p, piece, size, b, color)
+            num = re.fullmatch(r"(\s*\d+)([.)]\s*)", piece)              # «1.»: the point goes to the left of the number
+            for s in num.groups() if num else (piece,):
+                _run(p, s, size, b, color, rtl=True)
+
+
+def _round_box(x, y, w, h, r):
+    """a box with true quarter circles (the rounded box of matplotlib is flatter: the balls of a bag looked square)"""
+    if not r:
+        return [(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)], [1, 2, 2, 2, 79]
+    c, X, Y = r * 0.44772, x + w, y + h
+    V = [(x + r, y), (X - r, y), (X - c, y), (X, y + c), (X, y + r), (X, Y - r), (X, Y - c), (X - c, Y), (X - r, Y),
+         (x + r, Y), (x + c, Y), (x, Y - c), (x, Y - r), (x, y + r), (x, y + c), (x + c, y), (x + r, y), (x + r, y)]
+    return V, [1] + [2, 4, 4, 4] * 4 + [79]
 
 
 def _png(els, w, h, k):
@@ -331,7 +344,7 @@ def _png(els, w, h, k):
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         from matplotlib.path import Path
-        from matplotlib.patches import PathPatch, FancyBboxPatch
+        from matplotlib.patches import PathPatch
     except Exception:
         return None
     try:
@@ -354,8 +367,8 @@ def _png(els, w, h, k):
             ax.text(x, y, txt, fontsize=size * k * 2.835, color=col(c), ha={"middle": "center", "end": "right"}.get(a, "left"), va="baseline")
         elif e[0] == "r":
             _, x, y, ww, hh, r, f, l, lw = e
-            ax.add_patch(FancyBboxPatch((x, y), ww, hh, boxstyle=f"round,pad=0,rounding_size={min(r, ww / 2, hh / 2)}" if r else "square,pad=0",
-                                        fc=col(f), ec=col(l), lw=lw * k * 2.835 if l else 0))
+            ax.add_patch(PathPatch(Path(*_round_box(x, y, ww, hh, min(r or 0, ww / 2, hh / 2))),
+                                   fc=col(f), ec=col(l), lw=lw * k * 2.835 if l else 0))
         else:
             _, P, f, l, lw, *da = e
             V, C = [], []
@@ -452,8 +465,10 @@ def _footer(d):
     p._p.append(f)
 
 
-def _banner(d, t, sub=""):
+def _banner(d, t, sub="", new_page=False):
     p = _para(d, "center", shade=(227, 236, 248), border=BLUE, space=6)
+    if new_page:            # not a break of its own: after a full page it left an empty one
+        p.paragraph_format.page_break_before = True
     _run(p, t, 20, True, DARK)
     if sub:
         p = _para(d, "center", space=2)
@@ -482,9 +497,7 @@ def to_docx(title, stmt, sections=None, sub="تمرين وحلّه المفصّ�
             p = _para(d, space=2)
             p._p.get_or_add_pPr().append(_el("w:ind", right=400))
             _rich(p, s)
-    from docx.enum.text import WD_BREAK
-    d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
-    _banner(d, "الإجابة النموذجية")
+    _banner(d, "الإجابة النموذجية", new_page=True)
     for g, t, its in blocks:
         _head(d, g, t)
         _docx_items(d, its)
