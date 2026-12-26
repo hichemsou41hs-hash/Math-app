@@ -3,14 +3,14 @@ import streamlit as st
 import sys as _sys
 if _sys.platform == "emscripten":   # offline build: if the first download was cut, install the maths libraries again
     try:
-        import numpy, sympy, scipy, matplotlib   # noqa: F401
+        import numpy, sympy, matplotlib   # noqa: F401
     except ImportError:
         _box = st.empty()
         _box.info("⏳ جاري تنزيل مكتبات الرياضيات (مرة واحدة فقط)… أبقِ الإنترنت مفتوحًا.")
         try:
             import micropip
             from pyodide.ffi import run_sync
-            run_sync(micropip.install(["numpy", "matplotlib", "sympy", "scipy", "Pillow", "fpdf2", "arabic-reshaper", "python-bidi==0.4.2"]))
+            run_sync(micropip.install(["numpy", "matplotlib", "sympy", "Pillow", "fpdf2", "arabic-reshaper", "python-bidi==0.4.2"]))
             _box.empty()
         except Exception:
             _box.error("تعذّر تنزيل المكتبات. تأكّد من الإنترنت ثم أعد فتح الصفحة.")
@@ -45,7 +45,7 @@ def new_fig(figsize=None):
 
 import matplotlib.ticker as ticker
 import sympy as sp
-from scipy.signal import find_peaks
+from numerics import find_peaks
 import time
 import warnings
 import re

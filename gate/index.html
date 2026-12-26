@@ -6,16 +6,20 @@
 const send = (type, data) => window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type }, data || {}), "*");
 const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const newDev = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => A[b & 31]).join("");
-const framed = window.top !== window.parent;
-let shell = false, id = null, saved = "", nonce = null, timer = 0;
+const app = window.GraphicalApp;      // the Android app without internet (offline.py): it keeps the number, the code and the key itself
+const inside = !!app && location.hostname === "localhost";      // its own pages; elsewhere: the page of the site opened by it
+const framed = window.top !== window.parent && !app;
+let shell = false, id = null, saved = "", passed = "", asked = "", nonce = null, timer = 0;
 
 function local() {
   let o = {};
-  try { o = JSON.parse(localStorage.getItem("graphical.act") || "{}"); } catch (e) {}
+  try { o = JSON.parse((app ? app.load() : localStorage.getItem("graphical.act")) || "{}"); } catch (e) {}
+  if (app && !inside) o = { dev: o.dev, code: (app.code() || "") + (o.code || ""), app: true, page: app.page() };
+  if (app) o.play = app.play();
   if (!o.dev) { o = { dev: newDev(), code: "" }; store(o); }
   return o;
 }
-function store(o) { try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (e) {} }
+function store(o) { if (app) { if (inside) app.save(JSON.stringify(o)); return; } try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (e) {} }
 
 /* phone key: same lines in ../index.html */
 const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
@@ -43,18 +47,19 @@ async function prove(n) {
 }
 const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("late")), ms))]);
 /* end of the phone key */
+const proof = async (n) => app ? JSON.parse(app.prove("graphical|" + n)) : prove(n);
 
 function ready(o) {
   if (id) return;
   id = o;
   clearTimeout(timer);
   send("streamlit:setComponentValue", { dataType: "json",
-    value: { dev: o.dev, code: o.code || "", free: o.free || "", play: !!o.play, pub: o.pub || "", sig: o.sig || "", nonce } });
+    value: { dev: o.dev, code: o.code || "", free: o.free || "", play: !!o.play, pub: o.pub || "", sig: o.sig || "", nonce, app: !!o.app, page: o.page || "", to: o.to || "" } });
 }
 async function alone() {
   if (id) return;
   let p = {};
-  try { p = await late(prove(nonce), 4000); } catch (e) {}
+  try { p = await late(proof(nonce), 6000); } catch (e) {}
   if (!shell) ready(Object.assign(local(), p));
 }
 function ask() {
@@ -68,10 +73,21 @@ window.addEventListener("message", (e) => {
     if (d.type === "graphical-wait" && !id) { clearTimeout(timer); timer = setTimeout(alone, 8000); return; }   // the page is signing
     if (d.type === "graphical-id" && d.dev) { if (!id) { shell = true; ready(d); } return; }
   }
+  if (d.type === "graphical-server" && inside && id) {      // what the site answered: the pass, or no internet
+    send("streamlit:setComponentValue", { dataType: "json", value: { dev: id.dev, n: Date.now(), pass: String(d.pass || ""), net: !!d.net } });
+    return;
+  }
   if (d.type !== "streamlit:render") return;
   const args = d.args || {};
   if (nonce === null) { nonce = String(args.nonce || ""); ask(); return; }
   if (!id) return;
+  if (args.pas && args.pas !== passed) {
+    passed = args.pas;
+    if (app && !inside) app.pass(passed === "-" ? "" : passed);
+    else if (shell) window.top.postMessage({ type: "graphical-pass", pass: passed === "-" ? "" : passed }, "*");
+  }
+  if (args.ask && args.ask !== asked) { asked = args.ask; if (inside) app.ask(...asked.split("|")); }
+  if (app && !inside) return;
   const code = args.code || "", dev = args.dev || "", free = args.free || "", filesOnly = args.app === false;    // free: exercises opened without subscription (trial.py)
   const now = JSON.stringify([code, dev, free]);
   if (now === saved || ((!code || (code === id.code && dev === id.dev)) && (!free || free === id.free))) return;

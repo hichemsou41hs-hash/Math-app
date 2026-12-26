@@ -76,10 +76,32 @@ def _check(seven):
     return ALPHA[hashlib.sha256(("graphical-number|" + seven).encode()).digest()[0] & 31]
 
 
+def _slow(key, salt, n):
+    """PBKDF2-HMAC-SHA256, first block; written out for the Python of the browser, which has no OpenSSL"""
+    if hasattr(hashlib, "pbkdf2_hmac"):
+        return hashlib.pbkdf2_hmac("sha256", key, salt, n)
+    if len(key) > 64:
+        key = hashlib.sha256(key).digest()
+    key = key.ljust(64, b"\0")
+    inner, outer = hashlib.sha256(bytes(b ^ 0x36 for b in key)), hashlib.sha256(bytes(b ^ 0x5C for b in key))
+
+    def mac(m):
+        i, o = inner.copy(), outer.copy()
+        i.update(m)
+        o.update(i.digest())
+        return o.digest()
+    u = mac(salt + b"\0\0\0\1")
+    t = int.from_bytes(u, "big")
+    for _ in range(n - 1):
+        u = mac(u)
+        t ^= int.from_bytes(u, "big")
+    return t.to_bytes(32, "big")
+
+
 def number(pub):
     """The 8 characters shown to the pupil: 7 from the key (slow hash: looking for a key with a given number is too long),
     the last one tells such a number from the old random ones."""
-    h = int.from_bytes(hashlib.pbkdf2_hmac("sha256", bytes.fromhex(pub), b"graphical-number", 60000)[:5], "big")
+    h = int.from_bytes(_slow(bytes.fromhex(pub), b"graphical-number", 60000)[:5], "big")
     seven = "".join(ALPHA[(h >> (5 * i)) & 31] for i in range(7))
     return seven + _check(seven)
 

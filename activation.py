@@ -14,6 +14,7 @@ the phone signs a new question at each opening (phonekey.py). Phones activated b
 number: until OLD_UNTIL they are moved to their new number, with its code, without the pupil doing anything.
 """
 import datetime
+import functools
 import hashlib
 import hmac
 import os
@@ -23,6 +24,7 @@ import threading
 import streamlit as st
 import streamlit.components.v1 as components
 
+import offline
 import phonekey
 import trial
 
@@ -79,6 +81,7 @@ div[class*="st-key-act_card_"] { margin-bottom: 4px; }
 .stApp div.st-key-act_dev [data-testid="stCode"] pre { background: #0B1826 !important; border: 1px dashed #E8B56A; border-radius: 14px; }
 .stApp div.st-key-act_dev [data-testid="stCode"] code { display: block; direction: ltr; text-align: center; font-size: 25px !important; font-weight: 700; letter-spacing: 4px; color: #FFD27A !important; }
 .stApp div.st-key-act_box { background: rgba(17,35,54,.78); border: 1px solid rgba(143,214,232,.3); border-radius: 18px; padding: 14px 16px 16px; margin-top: 8px; }
+.act-net { direction: rtl; text-align: center; color: #B6C7D6; font-size: 14px; margin-top: 8px; }
 .stApp div.st-key-act_box input { text-align: center; direction: ltr; letter-spacing: 3px; }
 .stApp div.st-key-act_box button[kind^="primary"] { background: linear-gradient(135deg,#34D399,#16A34A) !important; border: 0 !important; border-radius: 14px !important; min-height: 50px; }
 .stApp div.st-key-act_box button[kind^="primary"] p { color: #fff !important; font-size: 18px !important; font-weight: 900 !important; }
@@ -111,7 +114,7 @@ def _secret():
 
 
 def enabled():
-    return bool(_secret())
+    return offline.ON or bool(_secret())
 
 
 def _state():
@@ -119,18 +122,34 @@ def _state():
         st.session_state.act = {"dev": "", "code": "", "ok": False, "play": False}
     a = st.session_state.act
     a.setdefault("nonce", secrets.token_hex(16))      # the question this phone must sign: a new one each time the app is opened
-    for k, v in (("old", ""), ("why", ""), ("key", False)):
+    for k, v in (("old", ""), ("why", ""), ("key", False), ("pass", ""), ("ask", ""), ("seen", 0), ("to", "")):
         a.setdefault(k, v)
     a.setdefault("free", {})
     return a
 
 
 def _bought(dev, codes):
-    """{code: offer}: the codes that were made for this number, among those the phone keeps (8 signs each, one after the other)"""
-    if len(norm(dev)) != 8 or not norm(codes):
-        return {}
-    s, good = norm(codes), {o: make_code(_secret(), dev, o) for o in OFFERS}
-    return {c: o for c in (s[i:i + 8] for i in range(0, min(len(s), 80) - 7, 8)) for o, g in good.items() if hmac.compare_digest(g, c)}
+    """{code: offer}: the codes that were made for this number, among those the phone keeps, one after the other: codes of
+    8 signs, and passes (offline.py) for the app without internet, which has no secret and reads the passes only"""
+    s, dev, i, out = norm(codes)[:2000], norm(dev), 0, {}
+    if len(dev) != 8 or not s:
+        return out
+    good = {} if offline.ON else {o: make_code(_secret(), dev, o) for o in OFFERS}
+    key = offline.PUBLIC if offline.ON else _public(_secret()) if len(s) >= offline.SIZE else ""
+    while i + 8 <= len(s):
+        one, c = s[i:i + offline.SIZE], s[i:i + 8]
+        if len(one) == offline.SIZE and (o := offline.offer_of(dev, one, key)):
+            out[one] = o
+            i += offline.SIZE
+            continue
+        out |= {c: o for o, g in good.items() if hmac.compare_digest(g, c)}
+        i += 8
+    return out
+
+
+@functools.lru_cache(maxsize=2)
+def _public(secret):
+    return offline.public(secret)
 
 
 def _opens(dev, codes):
@@ -155,7 +174,7 @@ def _moved():
 
 def _old_ok(old, code):
     """An old random number with its code, while the phones are being moved to their keys."""
-    if not old or not _opens(old, code):
+    if offline.ON or not old or not _opens(old, code):
         return False
     try:
         if st.secrets["ACTIVATION_OLD_NUMBERS"] == "always":      # trial site only (tools/build_trial.py)
@@ -175,6 +194,8 @@ def _open_with(a, code):
             a["code"] = "".join(dict.fromkeys(list(_bought(a["dev"], a["code"])) + list(new)))
             a["ok"] = _opens(a["dev"], a["code"])
             return True
+        elif offline.ON:
+            pass
         elif _old_ok(a["old"], code):
             if _moved().move(norm(a["old"]), a["dev"]):      # the app only: files need a code made for the new number
                 a["code"], a["ok"] = make_code(_secret(), a["dev"]), True
@@ -207,13 +228,53 @@ def owns(part):
 WHY = {"used": "هذا الكود انتقل إلى هاتف آخر. الكود يعمل على هاتف واحد فقط.",
        "old": "تغيّر رقم جهازك بعد تحديث الحماية. أرسل رقمك الجديد (تجده في «فعّل التطبيق») إلى الأستاذ مع رقمك القديم ليعطيك كوده الجديد.",
        "other": "هذا الكود يخص هاتفًا آخر، والكود يعمل على هاتف واحد فقط.",
+       "wrong": "الكود غير صحيح. تأكد منه، وتأكد أن رقم الجهاز الذي أرسلته هو الرقم الظاهر هنا.",
+       "net": "لم نصل إلى الإنترنت. يُفحص الكود مرة واحدة فقط: شغّل الإنترنت دقيقة، ثم اضغط «تفعيل» من جديد. بعدها يعمل التطبيق دون إنترنت.",
        "nokey": "هذا المتصفح لا يسمح بحفظ مفتاح التفعيل. حدّث المتصفح (Chrome أو Safari) أو اخرج من وضع التصفح الخفي، ثم أعد فتح التطبيق."}
+
+
+def _passes(a):
+    """for the app without internet: the passes of what this phone paid, for its own number, or for the number («to») of the
+    new app on the same phone (a subscriber of before does not write his code again; until OLD_UNTIL, one new number)"""
+    if offline.ON or not a["key"]:
+        return ""
+    paid = dict.fromkeys(_bought(a["dev"], a["code"]).values())
+    if a["to"] and paid and (datetime.date.today() > OLD_UNTIL or not _moved().move("to|" + a["dev"], a["to"])):
+        return ""
+    return "".join(offline.make(_secret(), a["to"] or a["dev"], o) for o in paid)
+
+
+def _any_files(a):
+    return a["key"] and any(OFFERS[o] for o in _bought(a["dev"], a["code"]).values())
+
+
+def _from_server(a, got):
+    """inside the app without internet: what the server said about the code (True = draw the page again)"""
+    if not offline.ON or not isinstance(got, dict) or not got.get("n") or got["n"] == a["seen"]:
+        return False
+    a["seen"], a["ask"] = got["n"], ""
+    if got.get("pass"):
+        st.session_state.act_new = _open_with(a, str(got["pass"])[:2000])
+        if st.session_state.act_new:
+            st.session_state.lib_mine, st.session_state.lib_mag = st.session_state.get("act_open") == "files" and _any_files(a), None
+            st.session_state.act_open = False
+            return True
+    a["why"] = "net" if got.get("net") else "wrong"
+    return True
+
+
+def ask_server(what, code=""):
+    """the app without internet opens the page of the site: «code» to check it, «files» to download them, «move» for a
+    subscriber of the app of before on this phone (gate/index.html and the Android program do it)"""
+    _state()["ask"] = f"{what}|{norm(code)}|{secrets.token_hex(4)}"
 
 
 def _receive(got):
     """The answer of the phone: its number, its code, and the question signed with its key.
     True when the phone has something new to keep (it was moved to its new number)."""
     a = _state()
+    if a["dev"] and _from_server(a, got):
+        return True
     if a["dev"] or not isinstance(got, dict) or not got.get("dev"):
         return False
     a["play"], a["old"] = bool(got.get("play")), norm(got["dev"])[:8]
@@ -223,6 +284,13 @@ def _receive(got):
     a["free"] = trial.merge(_memory().get(a["dev"]) if a["key"] else {}, trial.read(got.get("free")))
     if got.get("code"):
         _open_with(a, got["code"])
+    if got.get("app") or got.get("to"):      # opened by the app without internet, or for it
+        to = norm(got.get("to"))
+        a["to"] = to if phonekey.from_key(to) else ""
+        a["pass"] = _passes(a) or "-"
+        if got.get("page") == "files" and _any_files(a):
+            st.session_state.nav, st.session_state.lib_mine, st.session_state.lib_mag = "lib", True, None
+        return True
     return bool(a["code"]) and (a["dev"], a["code"]) != (a["old"], norm(got["code"]))
 
 
@@ -231,10 +299,12 @@ def sync():
     if not enabled():
         return
     a = _state()
+    if a["pass"]:      # asked by the app without internet: again after a code entered on this page
+        a["pass"] = _passes(a) or "-"
     st.markdown(CSS, unsafe_allow_html=True)
     with st.container(key="act_gate"):
         got = _gate(code=a["code"], dev=a["dev"] if a["code"] else "", app=a["ok"], nonce=a["nonce"],
-                    free=trial.write(a["free"]), key="gate", default=None)
+                    free=trial.write(a["free"]), pas=a["pass"], ask=a["ask"], key="gate", default=None)
     if _receive(got):
         st.rerun()          # the component was drawn before the answer: draw it again with the number and code to save
 
@@ -367,9 +437,19 @@ def _page():
         else:
             st.info("اختر عرضًا أولًا، ثم تظهر هنا أزرار الإرسال والرسالة جاهزة.")
     with st.container(key="act_box"), st.form("act_form", border=False):
-        typed = st.text_input("② أدخل الكود:" if files else "② أدخل كود التفعيل:" if only else "🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=20)
+        typed = st.text_input("② أدخل الكود:" if files else "② أدخل كود التفعيل:" if only else "🔑 وصلك الكود؟ أدخله هنا:", placeholder="XXXX-XXXX", max_chars=2000 if offline.ON else 20)
         go = st.form_submit_button("تفعيل", type="primary", width="stretch")
+        if offline.ON:
+            st.markdown("<div class='act-net'>📶 شغّل الإنترنت لحظة عند إدخال الكود (مرة واحدة فقط)، ثم يعمل التطبيق دائمًا دون إنترنت.</div>", unsafe_allow_html=True)
+    if a["why"] in ("net", "wrong") and not go:
+        st.error(WHY[a["why"]])
+    if offline.ON and not files and datetime.date.today() <= OLD_UNTIL:
+        st.button("♻️ كنت مشتركًا في هذا الهاتف؟ انقل اشتراكك", key="act_move", width="stretch", on_click=ask_server, args=("move",))
     if go:
+        a["why"] = ""
+        if offline.ON and len(norm(typed)) == 8:      # the short code: checked by the server, in _from_server
+            ask_server("code", typed)
+            st.rerun()
         right = _open_with(a, typed)
         if right and files and not (a["key"] and any(OFFERS[o] for o in _bought(a["dev"], typed).values())):
             st.error("هذا الكود يفتح التطبيق، ولا يشمل الملفات. اطلب من الأستاذ كود الملفات." if a["key"] else WHY["nokey"])
@@ -399,7 +479,7 @@ def render():
             st.success("✅ تم تفعيل التطبيق على هذا الجهاز. كل شيء مفتوح لك الآن.")
         st.markdown("<div class='act-ok'>✅ النسخة الكاملة مفعّلة</div>", unsafe_allow_html=True)
         return
-    if _state()["why"] and not st.session_state.get("act_open"):
+    if _state()["why"] and _state()["why"] not in ("net", "wrong") and not st.session_state.get("act_open"):
         st.warning(WHY[_state()["why"]])
     if st.session_state.get("act_open"):
         _page()

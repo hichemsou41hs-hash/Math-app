@@ -56,6 +56,9 @@
             position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; border: 0; border-radius: 50%;
             background: #334155; color: #f8fafc; font-size: 18px; line-height: 30px; cursor: pointer;
         }
+        #move { display: none; position: fixed; inset: 0; z-index: 60; background: #0B1622; color: #E9F1F4; direction: rtl; padding: 24px;
+            flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; font-size: 19px; line-height: 1.7; }
+        #move a { background: #E8B56A; color: #0B1622; font-weight: 800; border-radius: 14px; padding: 14px 26px; text-decoration: none; }
         #offline { top: calc(12px + env(safe-area-inset-top)); bottom: auto; border-color: #ef4444; padding-left: 16px; text-align: center; }
     </style>
 </head>
@@ -79,6 +82,7 @@
 
     <div id="offline" class="banner" role="alert">📡 لا يوجد اتصال بالإنترنت — التطبيق يعود تلقائيًا عند رجوع الاتصال.</div>
 
+    <div id="move" role="dialog" aria-label="نقل الاشتراك"><p></p><a href="#"></a></div>
     <div id="ios-hint" class="banner" role="dialog" aria-label="تثبيت التطبيق">
         <button type="button" aria-label="إغلاق" onclick="closeHint()">×</button>
         📲 <b>لتثبيت التطبيق على iPhone:</b><br>
@@ -97,13 +101,14 @@
                 // trial and activation (gate/index.html in the app): this page keeps the phone's number and its code
                 if (e.data.type === "graphical-id?") {
                     var from = e.source, org = e.origin;
-                    var answer = function (p) { from.postMessage(Object.assign({ type: "graphical-id", play: inPlay }, act(), p), org); };
+                    var answer = function (p) { from.postMessage(Object.assign({ type: "graphical-id", play: inPlay, to: to }, act(), p), org); };
                     if (!e.data.nonce) answer({});
                     else {
                         from.postMessage({ type: "graphical-wait" }, org);
                         late(prove(String(e.data.nonce)), 6000).then(answer, function () { answer({}); });
                     }
                 }
+                if (e.data.type === "graphical-pass") moved(String(e.data.pass || ""));
                 if (e.data.type === "graphical-save" && (e.data.code || e.data.free)) {
                     var o = act();
                     if (e.data.free) o.free = String(e.data.free).slice(0, 4000);      // exercises opened without subscription (trial.py)
@@ -113,6 +118,18 @@
                     try { localStorage.setItem("graphical.act", JSON.stringify(o)); } catch (err) {}
                 }
             });
+            // «انقل اشتراكك» of the Android app without internet: it opens this page with its number (?to=), the server makes the
+            // pass of that number for a phone that is already activated here, and the button gives it to the app
+            var to = (/[?&]to=([0-9A-Z]{8})(&|$)/.exec(location.search) || [])[1] || "";
+            function moved(pass) {
+                if (!to) return;
+                var box = document.getElementById("move");
+                box.querySelector("p").textContent = pass ? "✅ اشتراكك جاهز للنقل إلى التطبيق الجديد." : "لا يوجد اشتراك محفوظ في هذا المتصفح. أرسل رقم جهازك الجديد إلى الأستاذ ليعطيك كودك.";
+                var go = box.querySelector("a");
+                go.textContent = pass ? "انقل اشتراكي الآن" : "رجوع إلى التطبيق";
+                go.href = "graphical://pass/" + pass;
+                box.style.display = "flex";
+            }
             // phone key (same lines in gate/index.html): made in the phone, cannot be read or copied; it signs the server's question
             const hex = (b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
             function keyStore(mode, work) {

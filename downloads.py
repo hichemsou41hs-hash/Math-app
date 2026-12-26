@@ -20,6 +20,7 @@ import urllib.request
 import streamlit as st
 
 import activation
+import offline
 
 REPO = "hichemsou41hs-hash/Math-files"
 KEEP = 6 * 3600        # the server asks again for a file after 6 h: a corrected file reaches the pupils the same day
@@ -35,6 +36,8 @@ def _secret(name, default=""):
 
 
 def enabled():
+    if offline.ON:      # the files are too heavy for the app: they are downloaded once from the site, inside the app
+        return True
     return activation.enabled() and bool(_secret("FILES_TOKEN"))
 
 
@@ -160,6 +163,9 @@ def prepare(part, path):
 def button(part, path, file_name, key, label="📥 تحميل PDF"):
     """«تحميل» then «حفظ»: the copy is made only when it is asked for. Nothing is drawn for a phone without the right."""
     if not enabled() or not activation.owns(part):
+        return
+    if offline.ON:
+        st.button(label, key=f"dl_{key}", width="stretch", on_click=activation.ask_server, args=("files",))
         return
     ready = st.session_state.get("dl_ready")
     if not ready or ready[0] != path:
