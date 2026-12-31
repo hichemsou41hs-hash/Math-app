@@ -163,15 +163,18 @@ def _files_code(part="maj", label="🔑 لديك كود الملفات؟ أدخ�
 
 
 def _files_list(level, files, key):
-    """the files of a lesson or a pack: their names, or one download button per file for a phone that paid the level"""
-    if not _files_open(level["id"]):
-        st.markdown("<div class='lib-chips'>" + "".join(
-            f"<div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div>" for f in files) + "</div>", unsafe_allow_html=True)
-        return
+    """the files of a lesson or a pack: their names, or one download button per file for a phone that paid the level;
+    under each one its own free preview of two pages (teacher 2026-12-31)"""
+    mine = _files_open(level["id"])
     import downloads
     with st.container(key=f"lib_fl_{key}"):
         for j, f in enumerate(files):
-            downloads.button(level["id"], f["f"], os.path.basename(f["f"])[:-4] + "_souaissia.pdf", f"{key}_{j}", f"📥 {f['type']} · " + _pages(f["pages"]).replace(" ", "\u00a0"))
+            if not mine:
+                st.markdown(f"<div class='lib-chips'><div>{_ic(f['type'])} {f['type']}<span>{_pages(f['pages'])}</span></div></div>", unsafe_allow_html=True)
+            else:
+                downloads.button(level["id"], f["f"], os.path.basename(f["f"])[:-4] + "_souaissia.pdf", f"{key}_{j}", f"📥 {f['type']} · " + _pages(f["pages"]).replace(" ", "\u00a0"))
+            if f.get("preview") and st.toggle("👁️ معاينة صفحتين", key=f"lib_pv_{key}_{j}"):
+                _preview(f["preview"], f["type"], mine)
 
 
 def _mine():
@@ -294,8 +297,6 @@ def _lessons(level, stream):
                 st.markdown(f"<div class='lib-chips'><div class='lib-maj'>{_ic(mj['type'])} {mj['type']}"
                             f"<span>{_pages(mj['pages'])}{offer}</span></div></div>", unsafe_allow_html=True)
                 _download(_mag_id(mj), f"mj_{level['id']}_{stream['id']}_{i}")
-            if les.get("preview") and st.toggle("👁️ معاينة مجانية", key=f"lib_lpv_{level['id']}_{stream['id']}_{i}"):
-                _preview(les["preview"], les["name"], _files_open(level["id"]))
             if mj and st.toggle("📰 معاينة المجلة", key=f"lib_mpv_{level['id']}_{stream['id']}_{i}"):
                 _preview(mj["preview"], f"{mj['type']}: {les['name']}", _files_open())
 
@@ -400,12 +401,9 @@ def _packs(level, stream):
             name, _, rest = pk["desc"].partition(" + ملف الحلول المفصلة")     # «15 فرضًا», «(PDF + Word)»
             name = f"{name} مع الحلول" if rest else f"{pk['name']} ({pk['desc']})" if pk["desc"] else pk["name"]
             with st.expander(f"{_ic(pk['name'])} {name}"):
-                if _files_open(level["id"]):
-                    _files_list(level, pk["files"], f"pk_{level['id']}_{stream['id']}_{k}")
-                elif pk["desc"]:
-                    st.markdown(f"<div class='lib-chips'><div>{pk['name']}<span>PDF + Word</span></div></div>", unsafe_allow_html=True)
-                if st.toggle("👁️ معاينة مجانية", key=f"lib_pv_{level['id']}_{stream['id']}_{k}"):
-                    _preview(pk["preview"], pk["name"], _files_open(level["id"]))
+                _files_list(level, pk["files"], f"pk_{level['id']}_{stream['id']}_{k}")
+                if not _files_open(level["id"]):
+                    st.markdown("<div class='lib-note'>كل ملف بصيغتين: PDF + Word</div>", unsafe_allow_html=True)
 
 
 def _library():

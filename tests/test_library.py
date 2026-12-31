@@ -23,6 +23,10 @@ def test_catalog_previews_exist():
             for pk in s["packs"]:
                 assert len(pk["preview"]) == 2
                 assert all(os.path.exists(os.path.join(lib, p)) for p in pk["preview"])
+            for f in [f for g in s["lessons"] + s["packs"] for f in g["files"]]:      # and every file its own two pages (teacher 2026-12-31)
+                name = os.path.basename(f["f"])[:-4].lower()
+                assert f["preview"] == [f"previews/{name}-1.webp", f"previews/{name}-2.webp"]
+                assert all(os.path.exists(os.path.join(lib, p)) for p in f["preview"])
 
 
 def test_library_browse():
@@ -36,9 +40,14 @@ def test_library_browse():
             for s in lv["streams"]:
                 at.radio(key=f"lib_st_{lv['id']}").set_value(s["id"]).run()
                 assert not at.exception, at.exception
-        tg = [t for t in at.toggle if t.key.startswith(f"lib_pv_{lv['id']}")]
-        tg[0].set_value(True).run()
-        assert not at.exception, at.exception
+        tg = [t.key for t in at.toggle if t.key.startswith("lib_pv_")]
+        s = lv["streams"][-1]
+        assert len(tg) == sum(len(g["files"]) for g in s["lessons"] + s["packs"])      # a preview under every file
+        for k in (next(k for k in tg if "_les_" in k and k.endswith("_1")), next(k for k in tg if "_pk_" in k and k.endswith("_1"))):
+            at.toggle(key=k).set_value(True).run()
+            assert not at.exception, at.exception
+            assert "معاينة لصفحتين فقط" in " ".join(m.value for m in at.markdown)
+            at.toggle(key=k).set_value(False).run()
         assert "أريد شراء ملفات " + lv["name"] in at.code[0].value
         assert not at.get("download_button")      # previews only, never a download
     at.radio(key="nav").set_value("study").run()
