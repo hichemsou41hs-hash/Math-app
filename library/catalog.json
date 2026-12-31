@@ -345,42 +345,42 @@
        "files": [
         {
          "type": "مذكرة: الأعداد والحساب",
-         "pages": 22,
+         "pages": 34,
          "f": "1as/modhakira_wahda1_1as.pdf"
         },
         {
          "type": "مذكرة: عموميات على الدوال",
-         "pages": 20,
+         "pages": 21,
          "f": "1as/modhakira_wahda2_1as.pdf"
         },
         {
          "type": "مذكرة: الحساب الشعاعي والمعلم",
-         "pages": 13,
+         "pages": 20,
          "f": "1as/modhakira_wahda3_1as.pdf"
         },
         {
          "type": "مذكرة: الدوال المرجعية",
-         "pages": 12,
+         "pages": 20,
          "f": "1as/modhakira_wahda4_1as.pdf"
         },
         {
          "type": "مذكرة: العبارات الجبرية",
-         "pages": 13,
+         "pages": 22,
          "f": "1as/modhakira_wahda5_1as.pdf"
         },
         {
          "type": "مذكرة: الهندسة المستوية",
-         "pages": 14,
+         "pages": 25,
          "f": "1as/modhakira_wahda6_1as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 10,
+         "pages": 21,
          "f": "1as/modhakira_wahda7_1as.pdf"
         },
         {
          "type": "مذكرة: الإحصاء",
-         "pages": 10,
+         "pages": 21,
          "f": "1as/modhakira_wahda8_1as.pdf"
         }
        ]
@@ -749,53 +749,53 @@
        ],
        "files": [
         {
-         "type": "مذكرة: الدوال",
-         "pages": 19,
+         "type": "مذكرة: عموميات على الدوال",
+         "pages": 29,
          "f": "2as/modhakira_wahda1_2as.pdf"
         },
         {
          "type": "مذكرة: الاشتقاقية",
-         "pages": 16,
+         "pages": 25,
          "f": "2as/modhakira_wahda2_2as.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 12,
+         "pages": 22,
          "f": "2as/modhakira_wahda3_2as.pdf"
         },
         {
          "type": "مذكرة: المرجح في المستوي",
-         "pages": 9,
+         "pages": 19,
          "f": "2as/modhakira_wahda4_2as.pdf"
         },
         {
          "type": "مذكرة: النهايات",
-         "pages": 15,
+         "pages": 23,
          "f": "2as/modhakira_wahda5_2as.pdf"
         },
         {
          "type": "مذكرة: الزوايا الموجهة وحساب المثلثات",
-         "pages": 10,
+         "pages": 19,
          "f": "2as/modhakira_wahda6_2as.pdf"
         },
         {
-         "type": "مذكرة: التحويلات النقطية (التحاكي)",
-         "pages": 8,
+         "type": "مذكرة: التحويلات النقطية: التحاكي",
+         "pages": 16,
          "f": "2as/modhakira_wahda7_2as.pdf"
         },
         {
          "type": "مذكرة: الجداء السلمي في المستوي",
-         "pages": 10,
+         "pages": 25,
          "f": "2as/modhakira_wahda8_2as.pdf"
         },
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 10,
+         "pages": 25,
          "f": "2as/modhakira_wahda9_2as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 11,
+         "pages": 25,
          "f": "2as/modhakira_wahda10_2as.pdf"
         }
        ]
@@ -1153,53 +1153,53 @@
        ],
        "files": [
         {
-         "type": "مذكرة: الدوال",
-         "pages": 19,
+         "type": "مذكرة: عموميات على الدوال",
+         "pages": 29,
          "f": "2as/modhakira_wahda1_2as.pdf"
         },
         {
          "type": "مذكرة: الاشتقاقية",
-         "pages": 16,
+         "pages": 25,
          "f": "2as/modhakira_wahda2_2as.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 12,
+         "pages": 22,
          "f": "2as/modhakira_wahda3_2as.pdf"
         },
         {
          "type": "مذكرة: المرجح في المستوي",
-         "pages": 9,
+         "pages": 19,
          "f": "2as/modhakira_wahda4_2as.pdf"
         },
         {
          "type": "مذكرة: النهايات",
-         "pages": 15,
+         "pages": 23,
          "f": "2as/modhakira_wahda5_2as.pdf"
         },
         {
          "type": "مذكرة: الزوايا الموجهة وحساب المثلثات",
-         "pages": 10,
+         "pages": 19,
          "f": "2as/modhakira_wahda6_2as.pdf"
         },
         {
-         "type": "مذكرة: التحويلات النقطية (التحاكي)",
-         "pages": 8,
+         "type": "مذكرة: التحويلات النقطية: التحاكي",
+         "pages": 16,
          "f": "2as/modhakira_wahda7_2as.pdf"
         },
         {
          "type": "مذكرة: الجداء السلمي في المستوي",
-         "pages": 10,
+         "pages": 25,
          "f": "2as/modhakira_wahda8_2as.pdf"
         },
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 10,
+         "pages": 25,
          "f": "2as/modhakira_wahda9_2as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 11,
+         "pages": 25,
          "f": "2as/modhakira_wahda10_2as.pdf"
         }
        ]
@@ -1557,53 +1557,53 @@
        ],
        "files": [
         {
-         "type": "مذكرة: الدوال",
-         "pages": 19,
+         "type": "مذكرة: عموميات على الدوال",
+         "pages": 29,
          "f": "2as/modhakira_wahda1_2as.pdf"
         },
         {
          "type": "مذكرة: الاشتقاقية",
-         "pages": 16,
+         "pages": 25,
          "f": "2as/modhakira_wahda2_2as.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 12,
+         "pages": 22,
          "f": "2as/modhakira_wahda3_2as.pdf"
         },
         {
          "type": "مذكرة: المرجح في المستوي",
-         "pages": 9,
+         "pages": 19,
          "f": "2as/modhakira_wahda4_2as.pdf"
         },
         {
          "type": "مذكرة: النهايات",
-         "pages": 15,
+         "pages": 23,
          "f": "2as/modhakira_wahda5_2as.pdf"
         },
         {
          "type": "مذكرة: الزوايا الموجهة وحساب المثلثات",
-         "pages": 10,
+         "pages": 19,
          "f": "2as/modhakira_wahda6_2as.pdf"
         },
         {
-         "type": "مذكرة: التحويلات النقطية (التحاكي)",
-         "pages": 8,
+         "type": "مذكرة: التحويلات النقطية: التحاكي",
+         "pages": 16,
          "f": "2as/modhakira_wahda7_2as.pdf"
         },
         {
          "type": "مذكرة: الجداء السلمي في المستوي",
-         "pages": 10,
+         "pages": 25,
          "f": "2as/modhakira_wahda8_2as.pdf"
         },
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 10,
+         "pages": 25,
          "f": "2as/modhakira_wahda9_2as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 11,
+         "pages": 25,
          "f": "2as/modhakira_wahda10_2as.pdf"
         }
        ]
@@ -2153,52 +2153,52 @@
        "files": [
         {
          "type": "مذكرة: الاشتقاقية والاستمرارية",
-         "pages": 46,
+         "pages": 35,
          "f": "3as/modhakira_wahda1_3as.pdf"
         },
         {
          "type": "مذكرة: الدالة الأسية",
-         "pages": 12,
+         "pages": 13,
          "f": "3as/modhakira_wahda2a_3as.pdf"
         },
         {
-         "type": "مذكرة: الدالة اللوغاريتمية النيبيرية",
-         "pages": 11,
+         "type": "مذكرة: الدالة اللوغاريتمية",
+         "pages": 13,
          "f": "3as/modhakira_wahda2b_3as.pdf"
         },
         {
          "type": "مذكرة: النهايات",
-         "pages": 30,
+         "pages": 14,
          "f": "3as/modhakira_wahda3_3as.pdf"
         },
         {
          "type": "مذكرة: التزايد المقارن ودراسة الدوال",
-         "pages": 14,
+         "pages": 18,
          "f": "3as/modhakira_wahda4_3as.pdf"
         },
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 16,
+         "pages": 22,
          "f": "3as/modhakira_wahda5_3as.pdf"
         },
         {
          "type": "مذكرة: الدوال الأصلية والحساب التكاملي",
-         "pages": 25,
+         "pages": 31,
          "f": "3as/modhakira_wahda6_3as.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 24,
+         "pages": 32,
          "f": "3as/modhakira_wahda7_3as.pdf"
         },
         {
          "type": "مذكرة: الأعداد المركبة والتحويلات النقطية",
-         "pages": 30,
+         "pages": 36,
          "f": "3as/modhakira_wahda9_3as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 21,
+         "pages": 31,
          "f": "3as/modhakira_wahda10_3as.pdf"
         }
        ]
@@ -2780,57 +2780,57 @@
        "files": [
         {
          "type": "مذكرة: الاشتقاقية والاستمرارية",
-         "pages": 46,
+         "pages": 35,
          "f": "3as/modhakira_wahda1_3as.pdf"
         },
         {
          "type": "مذكرة: الدالة الأسية",
-         "pages": 12,
+         "pages": 13,
          "f": "3as/modhakira_wahda2a_3as.pdf"
         },
         {
-         "type": "مذكرة: الدالة اللوغاريتمية النيبيرية",
-         "pages": 11,
+         "type": "مذكرة: الدالة اللوغاريتمية",
+         "pages": 13,
          "f": "3as/modhakira_wahda2b_3as.pdf"
         },
         {
          "type": "مذكرة: النهايات",
-         "pages": 30,
+         "pages": 14,
          "f": "3as/modhakira_wahda3_3as.pdf"
         },
         {
          "type": "مذكرة: التزايد المقارن ودراسة الدوال",
-         "pages": 14,
+         "pages": 18,
          "f": "3as/modhakira_wahda4_3as.pdf"
         },
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 16,
+         "pages": 22,
          "f": "3as/modhakira_wahda5_3as.pdf"
         },
         {
          "type": "مذكرة: الدوال الأصلية والحساب التكاملي",
-         "pages": 25,
+         "pages": 31,
          "f": "3as/modhakira_wahda6_3as.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 24,
+         "pages": 32,
          "f": "3as/modhakira_wahda7_3as.pdf"
         },
         {
          "type": "مذكرة: الأعداد والحساب",
-         "pages": 21,
+         "pages": 27,
          "f": "3as/modhakira_wahda8_3as_riyadiyat.pdf"
         },
         {
          "type": "مذكرة: الأعداد المركبة والتحويلات النقطية",
-         "pages": 30,
+         "pages": 36,
          "f": "3as/modhakira_wahda9_3as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 21,
+         "pages": 31,
          "f": "3as/modhakira_wahda10_3as.pdf"
         }
        ]
@@ -3452,57 +3452,57 @@
        "files": [
         {
          "type": "مذكرة: الاشتقاقية والاستمرارية",
-         "pages": 46,
+         "pages": 35,
          "f": "3as/modhakira_wahda1_3as.pdf"
         },
         {
          "type": "مذكرة: الدالة الأسية",
-         "pages": 12,
+         "pages": 13,
          "f": "3as/modhakira_wahda2a_3as.pdf"
         },
         {
-         "type": "مذكرة: الدالة اللوغاريتمية النيبيرية",
-         "pages": 11,
+         "type": "مذكرة: الدالة اللوغاريتمية",
+         "pages": 13,
          "f": "3as/modhakira_wahda2b_3as.pdf"
         },
         {
          "type": "مذكرة: النهايات",
-         "pages": 30,
+         "pages": 14,
          "f": "3as/modhakira_wahda3_3as.pdf"
         },
         {
          "type": "مذكرة: التزايد المقارن ودراسة الدوال",
-         "pages": 14,
+         "pages": 18,
          "f": "3as/modhakira_wahda4_3as.pdf"
         },
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 16,
+         "pages": 22,
          "f": "3as/modhakira_wahda5_3as.pdf"
         },
         {
          "type": "مذكرة: الدوال الأصلية والحساب التكاملي",
-         "pages": 25,
+         "pages": 31,
          "f": "3as/modhakira_wahda6_3as.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 24,
+         "pages": 32,
          "f": "3as/modhakira_wahda7_3as.pdf"
         },
         {
          "type": "مذكرة: الأعداد والحساب",
-         "pages": 21,
+         "pages": 27,
          "f": "3as/modhakira_wahda8_3as_riyadiyat.pdf"
         },
         {
          "type": "مذكرة: الأعداد المركبة والتحويلات النقطية",
-         "pages": 30,
+         "pages": 36,
          "f": "3as/modhakira_wahda9_3as.pdf"
         },
         {
          "type": "مذكرة: الهندسة في الفضاء",
-         "pages": 21,
+         "pages": 31,
          "f": "3as/modhakira_wahda10_3as.pdf"
         }
        ]
@@ -3886,42 +3886,42 @@
        "files": [
         {
          "type": "مذكرة: المتتاليات العددية",
-         "pages": 17,
+         "pages": 22,
          "f": "3as/modhakira_wahda1_3as_ge.pdf"
         },
         {
          "type": "مذكرة: الاشتقاقية والاستمرارية",
-         "pages": 13,
+         "pages": 17,
          "f": "3as/modhakira_wahda2_3as_ge.pdf"
         },
         {
          "type": "مذكرة: النهايات ودراسة الدوال",
-         "pages": 15,
+         "pages": 21,
          "f": "3as/modhakira_wahda3_3as_ge.pdf"
         },
         {
          "type": "مذكرة: الدوال الأصلية والتكاملات",
-         "pages": 15,
+         "pages": 19,
          "f": "3as/modhakira_wahda4_3as_ge.pdf"
         },
         {
-         "type": "مذكرة: الدالة اللوغاريتمية",
-         "pages": 23,
+         "type": "مذكرة: الدالة اللوغاريتمية النيبيرية",
+         "pages": 19,
          "f": "3as/modhakira_wahda5_3as_ge.pdf"
         },
         {
-         "type": "مذكرة: الدالة الأسية",
-         "pages": 13,
+         "type": "مذكرة: الدالة الأسية النيبيرية",
+         "pages": 19,
          "f": "3as/modhakira_wahda6_3as_ge.pdf"
         },
         {
-         "type": "مذكرة: الإحصاء",
-         "pages": 9,
+         "type": "مذكرة: الإحصاء لمتغيرين",
+         "pages": 13,
          "f": "3as/modhakira_wahda7_3as_ge.pdf"
         },
         {
          "type": "مذكرة: الاحتمالات",
-         "pages": 17,
+         "pages": 22,
          "f": "3as/modhakira_wahda8_3as_ge.pdf"
         }
        ]
