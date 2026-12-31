@@ -14,6 +14,7 @@ import re
 import sympy as sp
 
 import mathguard
+import typed
 import suites_chain as _chain
 from sympy.printing.latex import LatexPrinter
 from sympy.parsing.sympy_parser import implicit_multiplication_application, parse_expr, rationalize, standard_transformations
@@ -37,10 +38,12 @@ _FUN = {"ln": sp.log, "log": sp.log, "exp": sp.exp, "sqrt": sp.sqrt, "abs": sp.A
 def parse(text, names=("x",), extra=None):
     """pupil's text -> SymPy expression; only numbers, the given letters, e, pi and the usual functions
     extra: {letters: symbol} (terms u_0, u_1... of a system)"""
-    s = str(text or "")
+    s = typed.chars(text)
     if "w" in names:
         s = re.sub(r"u_?\s*[({]\s*n\s*\+\s*1\s*[)}]", " w ", s)
     s = re.sub(r"u_?\s*(?:\(\s*n\s*\)|\{\s*n\s*\}|n(?![a-z]))", " x ", s.replace("−", "-").replace("×", "*").replace("÷", "/"))
+    if not extra:
+        s = typed.tidy(typed.power_e(s), names)
     s = re.sub(r"(?<=\d),(?=\d)", ".", s).replace("^", "**").strip()
     if not s:
         raise Bad("اكتب العبارة أولًا.")
@@ -739,10 +742,10 @@ def _aux_power(f, ts, ix):
 def _with_n(f, ts, ix):
     """u_{n+1} = a u_n + b n + c"""
     if not f.is_polynomial(x, n):
-        raise Bad("عندما تحتوي العبارة على $n$، اكتبها على الشكل: $a\\,u_n+b\\,n+c$.")
+        raise Bad("عندما تحتوي العبارة على $n$، اكتبها على الشكل: $a\\,u_n+b\\,n+c$. وإذا أعطاك التمرين متتالية مساعدة $v_n$ فاختر «متتاليتان».")
     P = sp.Poly(sp.expand(f), x, n)
     if any(m not in ((1, 0), (0, 1), (0, 0)) for m in P.monoms()):
-        raise Bad("عندما تحتوي العبارة على $n$، اكتبها على الشكل: $a\\,u_n+b\\,n+c$.")
+        raise Bad("عندما تحتوي العبارة على $n$، اكتبها على الشكل: $a\\,u_n+b\\,n+c$. وإذا أعطاك التمرين متتالية مساعدة $v_n$ فاختر «متتاليتان».")
     a, b, c = P.coeff_monomial(x), P.coeff_monomial(n), P.coeff_monomial(1)
     u0 = ts[0]
     if a == 1:

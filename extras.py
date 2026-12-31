@@ -6,13 +6,20 @@ tangent at a point, inflection points, and the curves of
 of ('text' | 'math' | 'result' | 'ok', content); 'ok' = conclusion sentence in Arabic (green text) items that the app shows on screen and in the PDF."""
 import io
 import math
-from functools import partial
 
 import numpy as np
 import sympy as sp
+import realcalc
+import typed
 from numerics import brentq
 
-LATEX = partial(sp.latex, ln_notation=True)   # Algerian notation: ln, not log
+
+
+def LATEX(e, **k):
+    """Algerian notation: ln, not log, and (ln x)^2, not ln(x)^2"""
+    return typed.ln_power(sp.latex(e, ln_notation=True, **k))
+
+
 
 X_RANGE = 12.0      # numeric scan window [-X_RANGE, X_RANGE]
 N_SCAN = 4001
@@ -51,8 +58,8 @@ def _fmt(v, nd=2):
 def _ln_int(s):
     """ln of a whole number written as in class: \\ln 2, and its powers in brackets (\\ln 2)^{2}, never \\ln 2^{2} (= ln 4)"""
     import re
-    s = re.sub(r"\\ln\{\\left\((\d+) \\right\)\}\^\{([^{}]+)\}", r"\\left(\\ln \1\\right)^{\2}", s)
-    return re.sub(r"\\ln\{\\left\((\d+) \\right\)\}", r"\\ln \1", s)
+    s = re.sub(r"\\ln\{\\left\((\d+) ?\\right\)\}\^\{([^{}]+)\}", r"\\left(\\ln \1\\right)^{\2}", s)
+    return re.sub(r"\\ln\{\\left\((\d+) ?\\right\)\}", r"\\ln \1", s)
 
 
 def _lat(e):
@@ -216,11 +223,11 @@ def axes_intersections(f, x, fn):
     return items, approx
 
 
-def ivt(f, x, fn, dfn, approx_roots):
+def ivt(f, x, fn, dfn, approx_roots, none=False):
     """Each non-explicit root: f continuous and strictly monotone on [a;b] (width 0.1), f(a)f(b)<0."""
     items = []
     if not approx_roots:
-        return [("text", "كل حلول المعادلة $f(x)=0$ صريحة، فلا حاجة إلى الحصر.")]
+        return [("text", "المعادلة $f(x)=0$ لا تقبل حلولاً، فلا حاجة إلى الحصر." if none else "كل حلول المعادلة $f(x)=0$ صريحة، فلا حاجة إلى الحصر.")]
     for k, r in enumerate(approx_roots, 1):
         name = r"\alpha" if len(approx_roots) == 1 else r"\alpha_{%d}" % k
         a = math.floor(r * 10) / 10
@@ -295,7 +302,7 @@ def default_x0(f, x, x0=None, fn=None, dfn=None):
     if x0 is not None:
         return x0
     fn = fn or _num(f, x)
-    dfn = dfn or _num(sp.diff(f, x), x)
+    dfn = dfn or _num(realcalc.diff(f, x), x)
     with np.errstate(all="ignore"):
         return next((c for c in (0, 1, -1, 2, 3) if np.isfinite(fn(float(c))) and np.isfinite(dfn(float(c)))), 1)
 
@@ -341,11 +348,11 @@ def tangent(f, x, x0):
     x0 = x0 if isinstance(x0, sp.Basic) and x0.is_number else sp.nsimplify(x0)
     try:
         y0 = sp.simplify(f.subs(x, x0))
-        d = sp.diff(f, x)
+        d = realcalc.diff(f, x)
         s0 = sp.simplify(d.subs(x, x0))
-        if not (y0.is_real and s0.is_real) or y0.has(sp.zoo, sp.oo, sp.nan) or s0.has(sp.zoo, sp.oo, sp.nan):
+        side = _one_sided(f, x, x0, y0) if y0.is_real else None      # a corner point (|u|...): f'(x0) from the formula is not the derivative
+        if side is None and (not (y0.is_real and s0.is_real) or y0.has(sp.zoo, sp.oo, sp.nan) or s0.has(sp.zoo, sp.oo, sp.nan)):
             return [("text", "الدالة $f$ غير قابلة للاشتقاق عند $x_0=%s$ (أو غير معرّفة)." % _lat(x0))]
-        side = _one_sided(f, x, x0, y0)       # a corner point (|u|, piecewise...): f'(x0) from the formula is not the derivative
         if side is not None:
             return [("text", "الدالة $f$ غير قابلة للاشتقاق عند $x_0=%s$ :" % _lat(x0)),
                     ("math", r"\lim_{\substack{x \to %s \\ x < %s}} \frac{f(x)-f(%s)}{%s} = %s"
@@ -367,7 +374,7 @@ def tangent(f, x, x0):
 
 def inflection(f, x):
     try:
-        d2 = sp.simplify(sp.diff(f, x, 2))
+        d2 = sp.simplify(realcalc.diff(realcalc.diff(f, x), x))
     except Exception:
         return [("text", "تعذّر حساب المشتقة الثانية.")], []
     fn2 = _num(d2, x)
@@ -387,7 +394,8 @@ def inflection(f, x):
         yq = _exact(f.subs(x, q)) if q is not None else None
         yv = _lat(yq) if yq is not None else _fmt(fn(r), 3)
         pts.append(r"I\left(%s\,;\,%s\right)" % (xv, yv))
-    items.append(("text", "$f''$ تنعدم عند الفواصل التالية مغيّرة إشارتها، إذن $(C_f)$ يقبل نقطة انعطاف:"))
+    items.append(("text", "$f''$ تنعدم مغيّرة إشارتها عند " + ("فاصلة واحدة، إذن $(C_f)$ يقبل نقطة انعطاف:" if len(pts) == 1 else "فاصلتين، إذن $(C_f)$ يقبل نقطتي انعطاف:" if len(pts) == 2 else
+                  "الفواصل التالية، إذن $(C_f)$ يقبل نقط انعطاف:")))
     items.append(("result", r" \quad ; \quad ".join(pts)))
     items.append(("data", {"inflection": roots}))
     return items, roots
@@ -396,11 +404,11 @@ def inflection(f, x):
 def complete_study(f, x, x0=None, vertical_asymptotes=()):
     """All sections for f (SymPy expr in real x).  x0: tangent abscissa (default: first point of D_f among 0,1,-1,2)."""
     fn = _num(f, x)
-    dfn = _num(sp.diff(f, x), x)
+    dfn = _num(realcalc.diff(f, x), x)
     sections = []
     ax_items, approx = axes_intersections(f, x, fn)
     sections.append(("تقاطع المنحنى $(C_f)$ مع حاملي محوري الإحداثيات", ax_items))
-    sections.append(("مبرهنة القيم المتوسطة: حصر حلول المعادلة $f(x)=0$", ivt(f, x, fn, dfn, approx)))
+    sections.append(("مبرهنة القيم المتوسطة: حصر حلول المعادلة $f(x)=0$", ivt(f, x, fn, dfn, approx, any("لا تقبل حلولاً" in str(c) for _, c in ax_items))))
     sections.append(("معادلة المماس $(T)$", tangent(f, x, default_x0(f, x, x0, fn, dfn))))
     infl_items, _infl_roots = inflection(f, x)
     sections.append(("نقطة الانعطاف", infl_items))   # (symmetry centre/axis removed at the teacher's request)
@@ -418,6 +426,8 @@ def abs_curves_png(f, x, x_bound=6.0, y_lim=None, dark=True, which="both"):
     y_even = fn(np.abs(xs))
     bg, fg, grid = ("#0F172A", "#E2E8F0", "#334155") if dark else ("white", "#1F3A5F", "#CBD5E1")
     cases = {"abs": [(y_abs, "|f(x)|", "#F97316")], "even": [(y_even, "f(|x|)", "#22C55E")]}
+    if not dark:                 # paper: one blue for the curve asked, grey for (Cf)
+        cases = {k: [(v[0][0], v[0][1], "#1F4E9C")] for k, v in cases.items()}
     panels = cases.get(which) or (cases["abs"] + cases["even"])
     fig = Figure(figsize=(7.5, 5.4 * len(panels)))     # one under the other: each curve uses the full phone width
     fig.patch.set_facecolor(bg)
@@ -430,13 +440,20 @@ def abs_curves_png(f, x, x_bound=6.0, y_lim=None, dark=True, which="both"):
         h = min(max(4.0, 1.6 * q), 30.0)
         y_lim = (-h, h)
     y_lim = (min(y_lim[0], -1.0), max(y_lim[1], -y_lim[0], 1.0))   # room for |f(x)| above the axis
+    def cut(v):
+        """no line across a forbidden value: a jump from one side of the window to the other is not a piece of the curve"""
+        v = np.where(np.abs(v) < 1e3, v, np.nan)
+        with np.errstate(invalid="ignore"):
+            j = np.nonzero((v[1:] * v[:-1] < 0) & (np.abs(np.diff(v)) > y_lim[1] - y_lim[0]))[0]
+        v[j] = np.nan
+        return v
     for ax, (yt, title, col) in zip(axs, panels):
         ax.set_facecolor(bg)
         ax.axhline(0, color=fg, lw=0.8)
         ax.axvline(0, color=fg, lw=0.8)
         ax.grid(color=grid, lw=0.5)
-        ax.plot(xs, np.where(np.abs(y) < 1e3, y, np.nan), "--", color="#60A5FA", lw=1.3, label="(Cf)")
-        ax.plot(xs, np.where(np.abs(yt) < 1e3, yt, np.nan), color=col, lw=2.4, label="y = " + title)
+        ax.plot(xs, cut(y), "--", color="#60A5FA" if dark else "#6B7280", lw=1.3, label="(Cf)")
+        ax.plot(xs, cut(yt), color=col, lw=2.4, label="y = " + title)
         ax.set_xlim(-x_bound, x_bound)
         ax.set_ylim(*y_lim)
         ax.tick_params(colors=fg, labelsize=8)

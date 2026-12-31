@@ -12,7 +12,8 @@ from sympy.parsing.sympy_parser import parse_expr, standard_transformations, imp
 
 # the app's own input clean-up (fix_implicit_mult, clean_ocr_math), taken from app.py without running Streamlit
 src = open(os.path.join(ROOT, "app.py"), encoding="utf-8").read()
-ns = {"re": re, "sp": sp}
+import typed
+ns = {"re": re, "sp": sp, "typed": typed}
 for node in ast.parse(src).body:
     if isinstance(node, ast.FunctionDef) and node.name in ("clean_ocr_math", "fix_implicit_mult"):
         exec(ast.get_source_segment(src, node), ns)

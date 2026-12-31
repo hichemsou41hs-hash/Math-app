@@ -5,6 +5,7 @@ An expression is a small tree: ('i', 12) · ('v',) the letter · ('+', [(sign, n
 Nothing is computed with floats, and a power such as 1945^2023 is never expanded: only its remainder is computed."""
 import math
 import re
+import typed
 from functools import reduce
 
 from integ_tex import MAX, width
@@ -17,11 +18,10 @@ class Bad(ValueError):
 
 
 # ------------------------------------------------------------------ input
-DIG = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 
 
 def clean(t):
-    return re.sub(r"[‎‏⁦-⁩]", "", str(t or "")).translate(DIG).replace("−", "-").replace("–", "-").strip()
+    return typed.chars(t).strip()             # digits, signs and small powers of any keyboard
 
 
 def whole(t, name, lo=None, hi=10 ** 7, empty=False):

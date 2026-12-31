@@ -4,6 +4,8 @@ Arabic text = Amiri (fpdf2) · formulas = outlines of matplotlib's mathtext, so 
 No Streamlit here: make(...) takes the items of the engines (text, ok, math, result, table, tabler, svg, svg2) and gives the bytes."""
 import os
 import re
+
+import typed
 import xml.etree.ElementTree as ET
 from functools import lru_cache
 
@@ -13,6 +15,7 @@ NAME = "الأستاذ سوايسية هشام"
 BLUE, DARK, BLACK, GREEN, GREY, PALE, GOLD = (31, 78, 156), (23, 50, 92), (25, 28, 34), (21, 110, 62), (107, 114, 128), (227, 236, 248), (176, 106, 0)
 X0, X1, TOP, BOT = 16.0, 194.0, 16.0, 279.0
 W = X1 - X0
+SOFT = (244, 248, 254)       # inside the blue frame of a result (teacher 2026-12-31: numbers in black, solutions in a blue frame)
 MISSED = []       # formulas that could not be drawn: the tests want none
 
 
@@ -80,6 +83,7 @@ def _exponents(t):
 
 
 def _clean(t):
+    t = typed.comma(t)
     t = _exponents(re.sub(r"i\\(sin|cos)", r"i\\,\\\1", t)).replace(r"\;;\;", r"\quad;\quad ")
     t = re.sub(r"\\text\{([ ,;:.]+)\}", lambda m: m[1].replace(" ", r"\ "), t)             # before {,}: the decimal comma
     t = t.replace(r"\displaystyle", "").replace(r"\dotsb", r"\cdots").replace("{,}", r",\!").replace(r"\dotsc", r"\ldots").replace(r"\mathrm{card}", r"\mathrm{card}")
@@ -157,6 +161,13 @@ def _split(t):
 
 
 # ------------------------------------------------------------------ the page
+def _ratio(png):
+    """height / width of a PNG, read in its header"""
+    import struct
+    w, h = struct.unpack(">II", png[16:24])
+    return h / w
+
+
 class Paper:
     def __init__(self, dense=1.0):
         self.dense = dense
@@ -414,7 +425,7 @@ class Paper:
     def plate(self, w, h):
         """coloured box under a result of several lines"""
         self.room(h + 3)
-        self.rect((X0 + X1 - w) / 2 - 4, self.y, w + 8, h, PALE, r=1.6)
+        self.rect((X0 + X1 - w) / 2 - 4, self.y, w + 8, h, SOFT, BLUE, .45, 1.6)
         self.y += .6
 
     def display(self, t, size=13.5, c=BLACK, box=False):
@@ -461,7 +472,7 @@ class Paper:
         self.room(u + d + 2 * m)
         x = (X0 + X1 - w) / 2
         if box:
-            self.rect(x - 4, self.y, w + 8, u + d + 2 * m, PALE, r=1.6)
+            self.rect(x - 4, self.y, w + 8, u + d + 2 * m, SOFT, BLUE, .45, 1.6)
         self.math(x, self.y + m + u, one, size, c)
         self.y += u + d + 2 * m + (2.2 if box else 1.2)
 
@@ -494,7 +505,7 @@ class Paper:
             x = x0 if not rtl else x0 + sum(ws)
             for j, (c, w) in enumerate(zip(r, ws)):
                 xx = x if not rtl else x - w
-                self.rect(xx, y, w, h, (253, 240, 222) if not j else (228, 243, 232) if not i else (255, 255, 255), (150, 163, 180), .25)
+                self.rect(xx, y, w, h, PALE if not i or not j else (255, 255, 255), (120, 146, 190), .3)
                 yb = y + (h + c[3] - c[4]) / 2
                 if c[0] == "m":
                     self.math(xx + (w - c[2]) / 2, yb, c[1], size * .92, BLACK)
@@ -535,6 +546,16 @@ class Paper:
         self.room(h * k + 2)
         self.svg(els, (X0 + X1 - w * k) / 2, self.y, k)
         self.y += h * k + 2.5
+
+    def png(self, data, w):
+        """a picture made by the app (graph, table of variations), w millimetres wide"""
+        import io
+        h = _ratio(data) * w
+        if h > BOT - TOP - 14:
+            w, h = w * (BOT - TOP - 14) / h, BOT - TOP - 14
+        self.room(h + 2)
+        self.p.image(io.BytesIO(data), x=(X0 + X1 - w) / 2, y=self.y, w=w, h=h)
+        self.y += h + 3
 
     def svg(self, els, x0, y0, k):
         for e in els:
@@ -578,7 +599,7 @@ class Paper:
         its = list(its)
         need = 52 if len(its) > 1 and its[0][0] == "text" and its[0][1].rstrip().endswith(":") and its[1][0] not in ("text", "ok") else 34
         for k, c in its[:2]:          # never a title, or a sentence that announces a table or a drawing, alone at the foot of a page
-            need = 56 if k in ("table", "tabler") else max(need, 16 + min(150, svg_parts(c)[1] * .36 * .72)) if k == "svg" else max(need, 18 + c[1]) if k == "fig" else need
+            need = 56 if k in ("table", "tabler") else max(need, 16 + min(150, svg_parts(c)[1] * .36 * .72)) if k == "svg" else max(need, 18 + c[1]) if k == "fig" else max(need, 22 + min(230, _ratio(c[0]) * c[1])) if k == "png" else need
         self.y += 1.5
         self.room(need)
         tag = self.shape(tag) if tag else tag
@@ -597,16 +618,20 @@ class Paper:
     def items(self, its, stmt=False):
         its = [x for x in its if not (x[0] == "text" and x[1].startswith("على هذه الفروع"))]      # advice for the screen
         for i, (k, c) in enumerate(its):
+            if k in ("text", "ok") and i + 1 < len(its) and its[i + 1][0] == "png":       # the sentence stays with its picture
+                self.room(min(BOT - TOP - 14, self.para(c, bold=k == "ok", draw=False) + _ratio(its[i + 1][1][0]) * its[i + 1][1][1] + 4))
             if k == "text":
                 if i + 1 < len(its) and c.rstrip().endswith(":") and its[i + 1][0] not in ("text", "ok"):
                     self.room(34)
-                self.para(c, mc=BLACK if stmt else BLUE)
+                self.para(c)
             elif k == "ok":
-                self.para(c, c=GREEN, bold=True)
+                self.para(c, bold=True)
             elif k in ("math", "result"):
-                self.display(c, box=k == "result", c=DARK if k == "result" else BLACK)
+                self.display(c, box=k == "result", c=BLACK)
             elif k in ("table", "tabler"):
                 self.table(c, k == "tabler")
+            elif k == "png":
+                self.png(*c)
             elif k == "fig":
                 self.figure(c, .62 + .38 * self.dense if stmt else 1.0)
             elif k in ("svg", "svg2"):
@@ -720,7 +745,7 @@ def _path(d):
 
 @lru_cache(maxsize=64)
 def svg_parts(s):
-    last = (255, 255, 255)
+    last, number = (255, 255, 255), False
     r = ET.fromstring(s)
     w, h = (float(v) for v in r.get("viewBox").split()[2:])
     out = []
@@ -730,11 +755,16 @@ def svg_parts(s):
         lw = float(g("stroke-width", 1))
         if t == "text":
             ball = g("font-weight") == "800" and (g("fill") in ("#fff", "#0F172A", "#0F1C2E"))
-            out.append(("t", float(g("x")), float(g("y")), "".join(e.itertext()), float(g("font-size")), _col(g("fill"), "chip" if ball else "ink"), g("text-anchor")))
+            s = "".join(e.itertext())
+            number = g("fill") == "#F2C177" and re.search(r"\d", s) is not None       # a value: black on paper
+            out.append(("t", float(g("x")), float(g("y")), s, float(g("font-size")), BLACK if number else _col(g("fill"), "chip" if ball else "ink"), g("text-anchor")))
             continue
         chip = t == "circle" and g("stroke") is None and float(g("r")) > 5 or t == "circle" and g("fill") == "#F2C177" and float(g("fill-opacity", 1)) == 1
         f = _col(g("fill", "none" if t == "path" else "#000000"), "chip" if chip else "fill", float(g("fill-opacity", 1)) * op)
         l = _col(g("stroke"), "stroke", op)
+        if number and t in ("line", "path") and g("stroke") == "#F2C177":       # the bar of its fraction
+            l = BLACK
+        number = False
         if t == "circle" and g("fill") == "#fff":         # light on a ball: mixed with the colour of the ball, not with the paper
             f = tuple(round(255 * op + q * (1 - op)) for q in last)
         last = f or last
@@ -781,5 +811,30 @@ def make(title, stmt, sections=None, sub="تمرين وحلّه المفصّل")
     for (t, its), g in zip(sections, tags + [""] * len(sections)):
         D.heading(g, t, its)
         D.items(its)
+    D.feet()
+    return bytes(D.p.output())
+
+
+def study(title, head, blocks):
+    """the function study of the app, same look as the lessons: blocks = [(number, title, items)]"""
+    D = Paper()
+    D.banner(title, NAME)
+    D.display(head, 15)
+    for g, t, its in blocks:
+        its = [(k, c) for k, c in its if k != "data" and c and not (k == "png" and not c[0])]
+        L = []
+        for k, c in its:            # mathtext has no Arabic letter: such a line is written as a sentence
+            if k in ("math", "result") and re.search("[\u0600-\u06ff]", c):
+                c = re.sub(r"\\mathbf\{\{?(\\text\{[^{}]*\})\}?\}", r"\1", c)
+                m = re.fullmatch(r"(.*?)=?\s*\\text\{\s*(غير موجودة)\s*\}\s*", c, re.S)
+                if m:
+                    L.append(("ok", f"النهاية ${m[1].strip()}$ {m[2]}."))
+                    continue
+                q = re.sub(r"\\text\{([^{}]*[\u0600-\u06ff][^{}]*)\}", r"$ \1 $", c)
+                L.append(("ok" if k == "result" else "text", re.sub(r"\$(?:\s|\\quad|\\;|\\,|\\ )*\$", "", "$" + q + "$")))
+            else:                   # a stretched bracket around a short term comes out too small
+                L.append((k, re.sub(r"\\left\(((?:(?!\\left|\\right|frac|sqrt).)*)\\right\)", r"(\1)", c) if k in ("math", "result") else c))
+        D.heading(g, t, L)
+        D.items(L)
     D.feet()
     return bytes(D.p.output())

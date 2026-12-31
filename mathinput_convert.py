@@ -32,4 +32,5 @@ def ascii_to_app(s):
     s = re.sub(_FUN + r"\s+([A-Za-z0-9]+(?:\^[A-Za-z0-9]+)?)", r"\1(\2)", s)  # ln x -> ln(x)
     s = _abs_bars(s)
     s = re.sub(r"(?<![A-Za-z])" + _FUN, r" \1", s)                            # xln( -> x ln( (implicit product)
+    s = re.sub(r"\^(\d+)\s*(?=[A-Za-z])", r"^\1*", s)                          # e^2 x of the keyboard is a product, never e^(2x)
     return re.sub(r"\s+", " ", s).strip()

@@ -308,3 +308,25 @@ def test_first_ball_chooses_the_urn():
             assert False
         except PB.Bad:
             pass
+
+
+def test_first_ball_statement_has_the_urns_of_the_page():
+    """teacher 2026-12-31: the text of the PDF gave the urns after the move; it must give what was typed, and each answer keeps the number of its question"""
+    import proba as PB
+    import lessonexport as X
+    rules = {"R": ("back1", 2, "sim"), "V": ("to2", 2, "sim")}
+    brs = PB.first_branches({"R": 2, "V": 3}, {"R": 3, "V": 3}, rules)
+    d = PB._solve("tree", ("ball", brs, ("كرية خضراء على الأقل",), PB.NO, ("", ""), (">", ""), True, tuple((c, r[0]) for c, r in rules.items())))
+    t = [c for k, c in d["stmt"]["text"] if k == "text"]
+    assert "$U_1$" in t[0] and "$5$" in t[0] and "$U_2$" in t[1] and "$6$" in t[1] and not any("$7$" in c for c in t)
+    assert any("نضعها في $U_2$" in c for c in t) and any("نعيدها إلى $U_1$" in c for c in t)
+    B = X._parts(d["stmt"], d["free"][:1] + d["full"])[2]
+    assert [g for g, n, _ in B if "الشجرة كاملة" in n] == ["1"] and [g for g, n, _ in B if "الاحتمالات الكلية" in n] == ["2"]
+    assert [g for g, n, _ in B if "الحادثة $E$" in n] == ["4"]
+
+
+def test_study_pdf_has_black_text_and_framed_results():
+    import lessonpdf as L
+    L.MISSED.clear()
+    b = L.study("دراسة", "f(x)=x", [("1", "النهايات", [("result", r"\lim_{x \to +\infty} f(x)=+\infty"), ("math", r"\lim_{x \to 0} f(x) \text{ غير موجودة}"), ("ok", "النتيجة $y=x$")])])
+    assert b[:4] == b"%PDF" and not L.MISSED

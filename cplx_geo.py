@@ -661,8 +661,8 @@ def analyse_arg(A, th=None, full=True, kind=""):
             d = d.replace("$-\\vec", "$\\vec")
             its.append(("ok", f"إذن المجموعة $(E)$ هي المستقيم المار بالنقطة {nm} {d}" + ("." if inc else "، ما عدا النقطة " + ("$A$" if A_ else "$O$") + ".")))
             draw = [("line", complex(A_), u)]
-            c, sn = cis(a0).x, cis(a0).y
-            E = lin_tex(sn, -c, c * A_.y - sn * A_.x)
+            w_ = cis(a0)                                         # an angle such as pi/8: the line is drawn, its equation has no simple form
+            E = "" if w_ is None else lin_tex(w_.y, -w_.x, w_.x * A_.y - w_.y * A_.x)
         else:
             its.append(("ok", f"إذن المجموعة $(E)$ هي نصف المستقيم الذي مبدؤه {nm} {d}، ما عدا النقطة " + ("$A$" if A_ else "$O$") + "."))
             draw = [("ray", complex(A_), u)]

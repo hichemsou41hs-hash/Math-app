@@ -1136,7 +1136,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None, tree=True):
             ps.append(p)
             its.append(("math", chain(f"P(X={num(v)})", "+".join(rf"{num(b.p)}\times {num(q)}" for b, q in z), num(p))))
         full.append(("قانون احتمال $X$: " + tree_var_text(bs[0].u.kind, var), its))
-        com = int(sp.ilcm(*[p.q for p in ps]))
+        com = int(sp.ilcm(1, *[p.q for p in ps]))
         t = law_table(xs, ps, common=com if com < 10000 else None) + [("text", "تحقق: المجموع يساوي $1$ ✓")]
         E, m, tl = moments(xs, ps, common=com, ab=ab, cond=cond)
         full += [("جدول القانون", t), ("الأمل الرياضياتي والتباين", m)]
@@ -1385,7 +1385,7 @@ def analyse_law(xt, pt, ab=None, cond=None, fair=False):
     if any(not 0 <= p <= 1 for p in ps):
         raise Bad("كل احتمال محصور بين $0$ و $1$.")
     sym = any(x.has(AL) for x in xs)
-    com = int(sp.ilcm(*[p.q for p in ps]))
+    com = int(sp.ilcm(1, *[p.q for p in ps]))
     if sym:
         E = sp.expand(sum(x * p for x, p in zip(xs, ps)))
         its = [("math", chain("E(X)", r"\sum x_i\,P(X=x_i)", "+".join((rf"\left({num(x)}\right)" if x.is_Add or num(x).startswith("-") else num(x)) + r"\times " + num(p) for x, p in zip(xs, ps)), num(E))), ("result", f"E(X)={num(E)}")]
@@ -1436,7 +1436,7 @@ def analyse_binom(a, b, n):
     x = sp.Symbol("x")
     e = sp.Poly(sp.expand((a + b) ** n), x) if (a + b).has(x) and (a + b).is_polynomial(x) else None
     tex = lambda v: num(v)
-    br = lambda v: rf"\left({tex(v)}\right)" if v.is_Add or tex(v).startswith("-") or v.is_Mul or (v.is_Rational and v.q != 1) else tex(v)
+    br = lambda v: rf"\left({tex(v)}\right)" if v.is_Add or tex(v).startswith("-") or v.is_Mul or v.is_Pow or (v.is_Rational and v.q != 1) else tex(v)
     rows = [[sp.binomial(i, j) for j in range(i + 1)] for i in range(n + 1)]
     pas = [["$n$"] + [f"${j}$" for j in range(n + 1)]] + [[f"${i}$"] + [f"${c}$" for c in r] + [""] * (n - i) for i, r in enumerate(rows)]
     s = tex(a) + ("+" + tex(b) if not tex(b).startswith("-") else tex(b))

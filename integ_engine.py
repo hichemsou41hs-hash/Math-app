@@ -14,7 +14,7 @@ import sympy as sp
 
 import suites_engine as E
 import suites_pair as P
-from integ_prim import LAM, Bad, fnum, groups, parse, prim, quad, tidy
+from integ_prim import LAM, Bad, agree, fnum, groups, parse, prim, quad, tidy
 from integ_tex import Ctx, L, chain, join, stack, steps, width
 from suites_engine import dec, x
 
@@ -1080,18 +1080,13 @@ def _split(e):
 
 
 def _eqf(a, b, c):
-    A, B, n = fnum(a), fnum(b), 0
+    A, B, uv = fnum(a), fnum(b), []
     l, r = (c[0].v if c[0] else None), (c[1].v if c[1] else None)
     m = middle(c)
     for d in (-.83, -.41, -.07, 0, .29, .57, .81):
         t = m + d * (min(m - l, 2) if l is not None and d < 0 else min(r - m, 2) if r is not None and d > 0 else 2)
-        u, v = A(t), B(t)
-        if u != u or v != v:
-            continue
-        if abs(u - v) > 1e-8 * max(1, abs(v)):
-            return False
-        n += 1
-    return n > 3
+        uv.append((A(t), B(t)))
+    return agree(uv) > 3
 
 
 def _coefs(d):

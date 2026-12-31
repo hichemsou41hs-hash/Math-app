@@ -126,11 +126,27 @@ def urn(u, k, how, E=(), X="", pair=None, ab=None, cond=None, target=None, r=Non
 ORD3 = ["الأول", "الثاني", "الثالث"]
 
 
-def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True):
+def _first_story(bs, story):
+    """a first ball of U1 decides: the two urns as they were typed, then what is done for each colour (teacher 2026-12-31: the text of the PDF
+    gave the urns after the move, so its numbers were not those of the page). story = (U1, U2 or None, {colour: what is done})"""
+    u1, u2, acts = story
+    its = [("text", f"• {holds(u, f'الكيس $U_{i}$')[0]}") for i, u in ((1, u1), (2, u2)) if u]
+    its.append(("svg2", [G.picture(u, title=f"U{i}") for i, u in ((1, u1), (2, u2)) if u]))
+    its.append(("text", "كل الكريات متماثلة لا نفرّق بينها عند اللمس. نسحب عشوائيًا كرية أولى من $U_1$:"))
+    for b in bs:
+        put, urn_ = acts[b.first]
+        its.append(("text", f"• إذا كانت {COLOURS[b.first][2][0]} (الحادثة ${b.name}$): {put}، ثم {draws(b.u, b.k, b.how, f' من {urn_}')}."))
+    its.append(("text", "نهتم بكل الكريات المسحوبة، بما فيها الأولى."))
+    return its
+
+
+def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True, story=None):
     u0, first = bs[0].u, bs[0].first
     ppl = _people(u0)
     nm = [f"${b.name}$" for b in bs]
-    if first:
+    if story:
+        its = _first_story(bs, story)
+    elif first:
         its = [("text", f"{'نختار عشوائيًا' if ppl else 'نسحب عشوائيًا'} {noun(u0.kind, 1)} {'أول' if ppl else 'أولى'}:")]
         for i, b in enumerate(bs):
             w = COLOURS[b.first][2][0]
@@ -143,7 +159,7 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True):
         its = [("text", f"نختار عشوائيًا {box} {_join(nm)}" + ("، ولها نفس الاحتمال" if eq and not two else "، ولهما نفس الاحتمال" if eq else "، حيث " + _join([f"احتمال اختيار {n} هو ${num(b.p)}$" for n, b in zip(nm, bs)])) + ".")]
         for n, b in zip(nm, bs):
             its.append(("text", f"• {holds(b.u, n)[0][:-1]}، و{draws(b.u, b.k, b.how, ' منها' if ppl else ' منه')}."))
-    if not ppl:
+    if not ppl and not story:
         its.append(("svg2", [G.picture(b.u, title=G._bt(b)) for b in bs]))
     O, _ = G.outcomes(bs)
     live = [o for o in O if any(b.d.count([t for t, c in G._comps(b.d, G._col) if o[2](c)]) for b in bs)]
@@ -151,7 +167,7 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True):
     sign = f"نرمز لنتائج {what}{' الثاني' if first else ''} كما يلي:"
     given = [f"احسب الاحتمالات الشرطية علمًا أن ${b.name}$ محققة: " + _join([f"$P_{{{b.name}}}({o[0]})$" for o in live if b.d.count([t for t, c in G._comps(b.d, G._col) if o[2](c)])]) + "." for b in bs]
     q = [(f"أنشئ شجرة الاحتمالات الموافقة، وعلّل الاحتمالات المكتوبة على فروعها. {sign}" if tree else sign,
-          [f"${o[0]}$: «الحصول على {o[1]}»." for o in live] + ([] if tree else given), len(bs) + 1),
+          [f"${o[0]}$: «الحصول على {o[1]}»." for o in live] + ([] if tree else given), len(bs) + (2 if story else 1)),
          ("احسب احتمال كل نتيجة: " + _join([f"$P({o[0]})$" for o in live]) + ".", [], 1),
          ("احسب الاحتمالات الشرطية: " + _join([f"$P_{{{o[0]}}}({b.name})$" for o in live for b in (bs[:1] if len(bs) == 2 else bs)]) + ".", [], 1)]
     if evs:

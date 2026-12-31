@@ -41,7 +41,7 @@ CSS = """<style>
 div[data-testid="stElementContainer"]:has(.app-bar) { margin-bottom: -6px; }
 /* the bar of sections: four equal tiles, an icon over each name, stays on top while the page scrolls */
 .stApp div[data-testid="stLayoutWrapper"]:has(> div.st-key-nav_bar) { position: sticky; top: 0; z-index: 990; }
-.stApp div.st-key-nav_bar { position: sticky; top: 0; z-index: 990; background: rgba(11,22,34,.93); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+.stApp div.st-key-nav_bar { position: sticky; top: 0; z-index: 990; background: rgba(11,22,34,.97);
   border: 1px solid rgba(143,214,232,.22); border-radius: 16px; padding: 6px !important; margin: 0 0 6px 0; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
 .stApp div.st-key-nav_bar > div, .stApp div.st-key-nav_bar [data-testid="stRadio"] { width: 100% !important; }
 .stApp div.st-key-nav_bar div[role="radiogroup"] { direction: rtl; display: grid !important; grid-template-columns: repeat(var(--nav-n,4), 1fr); gap: 5px !important; width: 100%; }

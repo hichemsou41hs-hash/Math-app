@@ -93,7 +93,10 @@ class R:
         return bool(s.t)
 
     def __float__(s):
-        return math.fsum(float(q) * math.sqrt(d) for d, q in s.t.items())
+        try:
+            return math.fsum(float(q) * math.sqrt(d) for d, q in s.t.items())
+        except OverflowError:
+            raise Bad("العدد الناتج كبير جدًا: خذ أسًّا أصغر.")
 
     def sign(s):
         return 0 if not s.t else 1 if float(s) > 0 else -1

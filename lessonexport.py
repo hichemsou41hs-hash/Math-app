@@ -6,6 +6,8 @@ the same statement and solution as lessonpdf.make, written as
 import io
 import re
 
+import typed
+
 from lessonpdf import LET, NAME, BLUE, DARK, GREEN
 
 AR = re.compile(r"[\u0600-\u06ff]")
@@ -56,11 +58,11 @@ PRE = r"""% ============================================================
 \setlength{\parskip}{5pt}
 \newcommand{\ar}[1]{\foreignlanguage{arabic}{#1}}
 \newenvironment{LTR}{\begin{otherlanguage}{english}}{\end{otherlanguage}}
-\newcommand{\bx}[1]{\ensuremath{\colorbox{cPale}{$\displaystyle #1$}}}
+\newcommand{\bx}[1]{\ensuremath{\fcolorbox{cBlue}{cPale}{$\displaystyle #1$}}}
 \newcommand{\Banner}[2]{\par\begin{LTR}\begin{tcolorbox}[colback=cPale,colframe=cBlue,arc=2mm,boxrule=0.6pt,halign=center]
  \ar{{\LARGE\bfseries\color{cDark} #1}\ifx&#2&\else\\[2pt]{\large\color{gray} #2}\fi}\end{tcolorbox}\end{LTR}\par}
 \newcommand{\Head}[2]{\par\Needspace{6\baselineskip}\medskip{\large\bfseries\ifx&#1&\else\foreignlanguage{english}{\tikz[baseline=(t.base)]\node[fill=cBlue,text=white,inner sep=2.5pt,rounded corners=1.5pt,font=\normalsize\bfseries](t){\ar{#1}};}\ \fi{\addfontfeatures{Color=@DARKHEX@}#2}}\par}
-\newcommand{\Ok}[1]{{\bfseries\addfontfeatures{Color=@GREENHEX@}#1}}
+\newcommand{\Ok}[1]{{\bfseries #1}}
 \newcommand{\PageBox}{\begin{LTR}\tikz[baseline=(p.base)]\node[fill=black,text=white,inner sep=2.5pt,minimum width=1.6em](p){\ifnum\value{page}<10 0\fi\arabic{page}};\end{LTR}}
 \pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0.4pt}
 \fancyfoot[C]{\begin{LTR}\parbox{\textwidth}{\PageBox\hfill\ar{\bfseries @NAME@}}\end{LTR}}
@@ -86,6 +88,7 @@ def _tex_text(t):
 
 def _tex_math(m):
     """KaTeX of the app -> LaTeX: Arabic words inside \\text go through \\ar (never reversed)"""
+    m = typed.comma(m)
     m = re.sub(r"\\text\{([^{}]*[\u0600-\u06ff][^{}]*)\}", lambda g: r"\text{\ar{" + g.group(1) + "}}", m)
     return m.replace(r"\R", r"\mathbb{R}") if r"\R " in m or m.endswith(r"\R") else m
 
@@ -308,7 +311,7 @@ def _run(p, s, size=13, bold=False, color=None, font="Amiri", rtl=False):
 def _math(p, tex, display=False):
     from lxml import etree
     from latex_omml import omml
-    p._p.append(etree.fromstring(omml(tex, display)))
+    p._p.append(etree.fromstring(omml(typed.comma(tex), display)))
 
 
 def _rich(p, t, size=13, color=None, bold=False):
@@ -408,7 +411,7 @@ def _docx_items(d, its, stmt=False):
             continue
         if k in ("text", "ok"):
             p = _para(d, keep=c.rstrip().endswith(":"))
-            _rich(p, c, color=GREEN if k == "ok" else None, bold=k == "ok")
+            _rich(p, c, bold=k == "ok")
         elif k in ("math", "result"):
             m = c.strip()
             if "\\\\" in re.sub(r"\\begin\{(\w+\*?)\}.*?\\end\{\1\}", "", m, flags=re.S):
@@ -519,6 +522,9 @@ def study(fmt, title, head_tex, blocks, name="monaqasha"):
         return _re.sub("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]\\s?", "", s)    # screen icons (📐 ✅ …): Amiri has no such glyph
     blocks = [(g, paper(t), [(k, paper(c) if isinstance(c, str) else c) for k, c in its]) for g, t, its in blocks]
     head_tex = paper(head_tex)
+    if fmt == "pdf":
+        import lessonpdf
+        return lessonpdf.study(title, head_tex, blocks)
     if fmt == "docx":
         d = _docx()
         _banner(d, title)

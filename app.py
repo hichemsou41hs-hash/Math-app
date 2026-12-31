@@ -54,7 +54,11 @@ import urllib.request
 import tempfile
 from PIL import Image
 import extras
+import family
+import limsteps
 import mathguard
+import realcalc
+import typed
 import trial
 from sympy.parsing.sympy_parser import parse_expr as _raw_parse_expr, standard_transformations, implicit_multiplication_application
 
@@ -269,7 +273,7 @@ import lessonui as _lui
 
 def _latex(body, *a, **k):
     """st.latex, a formula too wide for a phone written smaller (lessonui.fit)"""
-    return st.latex(_lui.fit(body).replace("\\scriptsize ", "\\footnotesize ") if isinstance(body, str) else body, *a, **k)
+    return st.latex(typed.comma(_lui.fit(body)).replace("\\scriptsize ", "\\footnotesize ") if isinstance(body, str) else body, *a, **k)
 
 
 shell.header()
@@ -410,6 +414,8 @@ def clean_ocr_math(raw_str):
     s = str(raw_str).strip()
     s = re.sub(r'[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]', '', s)
     s = s.replace('`', '').replace('$', '').strip()
+    if '\\' not in s:
+        s = typed.chars(s)          # Arabic digits, ⁻², ×, ÷ ... of any keyboard
     lines = [line.strip() for line in s.splitlines() if line.strip()]
     if lines:
         for line in lines:
@@ -448,6 +454,7 @@ def clean_ocr_math(raw_str):
     s = re.sub(r'sqrt\s*\{([^{}]+)\}', r'sqrt(\1)', s)
     s = re.sub(r'\^\s*\{([^{}]+)\}', r'^(\1)', s)
     s = s.replace('{', '(').replace('}', ')').replace('\\', '')
+    s = typed.tidy(typed.power_e(s), ('x', 'm', 'y'))     # xlnx, (lnx)², x.e^x, cos2x, ln²x, |x|-1| ... as pupils write them
     s = re.sub(r'\|([^|]+)\|', r'abs(\1)', s)
     s = re.sub(r'\bexp\s*\(', 'e^(', s, flags=re.IGNORECASE)
     return s.strip()
@@ -552,7 +559,7 @@ def sanitize_latex(expr):
     if not isinstance(expr, str):
         expr = sp.latex(expr)
     s = str(expr).replace('log', 'ln').replace(r'\left', '').replace(r'\right', '').replace(r'\operatorname', r'\mathrm')
-    return s
+    return typed.ln_power(s)
 
 def _lp(e):
     """LaTeX of e as a factor of a product: in brackets when it is a sum or starts with a minus"""
@@ -821,7 +828,7 @@ def build_parametric_family_info(f_str, ver_tag="v36"):
         if not fm_expr.has(m_sym):
             return info
 
-        dfm_raw = sp.diff(fm_expr, x_sym).replace(sp.sign, lambda a: a / sp.Abs(a))
+        dfm_raw = realcalc.diff(fm_expr, x_sym).replace(sp.sign, lambda a: a / sp.Abs(a))
         dfm_tog = elim_hyperbolic(sp.together(dfm_raw))
         num_dfm, den_dfm = sp.fraction(dfm_tog)
         num_dfm = elim_hyperbolic(sp.expand(num_dfm))
@@ -864,7 +871,7 @@ def build_parametric_family_info(f_str, ver_tag="v36"):
                 B_nm = elim_hyperbolic(sp.simplify(num_dfm.subs(m_sym, 0)))
                 if A_nm != 0 and not A_nm.has(m_sym):
                     m_of_x = elim_hyperbolic(sp.simplify(-B_nm / A_nm))
-                    dm_of_x = sp.diff(m_of_x, x_sym)
+                    dm_of_x = realcalc.diff(m_of_x, x_sym)
                     num_dmx, _ = sp.fraction(sp.together(dm_of_x))
                     for rx in safe_solve_real(num_dmx, x_sym):
                         mv = elim_hyperbolic(sp.simplify(m_of_x.subs(x_sym, rx)))
@@ -882,104 +889,24 @@ def build_parametric_family_info(f_str, ver_tag="v36"):
             except Exception:
                 pass
 
-        crit_m_floats = []
-        for cm in crit_m_syms:
-            fl = safe_float(cm)
-            if np.isfinite(fl) and abs(fl) < 200 and not any(abs(fl - c) < 1e-4 for c in crit_m_floats):
-                crit_m_floats.append(fl)
-        crit_m_floats.sort()
-
-        def describe_extrema_for_m(m_val_test):
-            try:
-                f_sub = elim_hyperbolic(fm_expr.subs(m_sym, m_val_test))
-                df_sub = elim_hyperbolic(sp.together(sp.diff(f_sub, x_sym)))
-                num_s, den_s = sp.fraction(df_sub)
-                if num_s == 0:
-                    return "الدالة ثابتة على مجالات تعريفها (لا توجد قيم حدية)"
-                den_roots = [safe_float(r) for r in safe_solve_real(den_s, x_sym)] if den_s != 1 else []
-                cand_roots = safe_solve_real(num_s, x_sym)
-                df_fn = safe_lambdify(x_sym, df_sub)
-                max_cnt, min_cnt = 0, 0
-                for cr in cand_roots:
-                    xr = safe_float(cr)
-                    if not np.isfinite(xr) or any(abs(xr - dr) < 1e-3 for dr in den_roots):
-                        continue
-                    with np.errstate(all='ignore'):
-                        vl = float(df_fn(xr - 1e-3))
-                        vr = float(df_fn(xr + 1e-3))
-                    if np.isfinite(vl) and np.isfinite(vr):
-                        if vl > 1e-7 and vr < -1e-7:
-                            max_cnt += 1
-                        elif vl < -1e-7 and vr > 1e-7:
-                            min_cnt += 1
-                if max_cnt == 0 and min_cnt == 0:
-                    test_pt = 0.37 if not any(abs(0.37 - dr) < 0.1 for dr in den_roots) else 2.37
-                    with np.errstate(all='ignore'):
-                        v_t = float(df_fn(test_pt))
-                    if np.isfinite(v_t) and v_t > 0:
-                        return "لا توجد قيم حدية (الدالة متزايدة تماماً على كل مجال من مجموعة تعريفها)"
-                    elif np.isfinite(v_t) and v_t < 0:
-                        return "لا توجد قيم حدية (الدالة متناقصة تماماً على كل مجال من مجموعة تعريفها)"
-                    return "لا توجد قيم حدية محلية"
-                parts = []
-                if max_cnt == 1 and min_cnt == 1:
-                    return "تقبل الدالة قيمتين حديتين محليتين (قيمة حدية عظمى وقيمة حدية صغرى)"
-                if max_cnt == 1:
-                    parts.append("قيمة حدية عظمى وحيدة")
-                elif max_cnt > 1:
-                    parts.append(f"{max_cnt} قيم حدية عظمى")
-                if min_cnt == 1:
-                    parts.append("قيمة حدية صغرى وحيدة")
-                elif min_cnt > 1:
-                    parts.append(f"{min_cnt} قيم حدية صغرى")
-                return "تقبل الدالة " + " و ".join(parts)
-            except Exception:
-                return "تتغير رتابة الدالة حسب المجالات"
+        merged_rows, cut_m = family.rows(fm_expr, x_sym, m_sym, [c for c in crit_m_syms if np.isfinite(safe_float(c)) and abs(safe_float(c)) < 200], safe_lambdify, _check_deadline)
+        crit_m_floats = sorted(cut_m)
 
         def fmt_m_sym(val_fl):
-            for s_cm in crit_m_syms:
-                if abs(safe_float(s_cm) - val_fl) < 1e-3:
-                    return sanitize_latex(s_cm)
-            if abs(val_fl - round(val_fl)) < 1e-4:
-                return str(int(round(val_fl)))
-            return str(round(val_fl, 2))
-
-        raw_rows = []
-        if crit_m_floats:
-            raw_rows.append({'L': float('-inf'), 'H': crit_m_floats[0], 'lc': False, 'rc': False, 'desc': describe_extrema_for_m(crit_m_floats[0] - 1.0)})
-            for i_c, mc in enumerate(crit_m_floats):
-                raw_rows.append({'L': mc, 'H': mc, 'lc': True, 'rc': True, 'desc': describe_extrema_for_m(mc)})
-                if i_c < len(crit_m_floats) - 1:
-                    mc_n = crit_m_floats[i_c + 1]
-                    raw_rows.append({'L': mc, 'H': mc_n, 'lc': False, 'rc': False, 'desc': describe_extrema_for_m(0.5 * (mc + mc_n))})
-            raw_rows.append({'L': crit_m_floats[-1], 'H': float('inf'), 'lc': False, 'rc': False, 'desc': describe_extrema_for_m(crit_m_floats[-1] + 1.0)})
-        else:
-            raw_rows.append({'L': float('-inf'), 'H': float('inf'), 'lc': False, 'rc': False, 'desc': describe_extrema_for_m(1.0)})
-
-        merged_rows = []
-        for r_it in raw_rows:
-            if not merged_rows:
-                merged_rows.append(r_it)
-            else:
-                prev = merged_rows[-1]
-                if prev['desc'] == r_it['desc']:
-                    prev['H'] = r_it['H']
-                    prev['rc'] = r_it['rc']
-                else:
-                    merged_rows.append(r_it)
+            e_m = next((e for v, e in cut_m.items() if abs(v - val_fl) < 1e-9), None)
+            return sanitize_latex(e_m) if e_m is not None else str(round(val_fl, 2))
 
         extrema_table = []
-        for it in merged_rows:
-            L, H, d_txt = it['L'], it['H'], it['desc']
+        for L, H, l_c, r_c, d_txt in merged_rows:
             L_s = r"-\infty" if L == float('-inf') else fmt_m_sym(L)
             H_s = r"+\infty" if H == float('inf') else fmt_m_sym(H)
             if L == float('-inf') and H == float('inf'):
                 m_lat = r"m \in \mathbb{R}"
             elif L == H:
-                m_lat = fr"m = {L_s}"
+                m_lat = fr"m = {L_s}" if cut_m.get(L) is not None else fr"m \approx {L_s}"
             else:
-                lb = "[" if (it['lc'] and L != float('-inf')) else "]"
-                rb = "]" if (it['rc'] and H != float('inf')) else "["
+                lb = "[" if (l_c and L != float('-inf')) else "]"
+                rb = "]" if (r_c and H != float('inf')) else "["
                 m_lat = fr"m \in {lb}{L_s} ; {H_s}{rb}"
             extrema_table.append((m_lat, d_txt, L, H))
 
@@ -1002,6 +929,18 @@ def build_parametric_family_info(f_str, ver_tag="v36"):
     except Exception:
         pass
     return info
+
+def black_ink(png):
+    """the tables are drawn with red and green signs for the screen: black in the files (teacher 2026-12-31); the light grey zones stay"""
+    try:
+        from PIL import Image as _Im
+        im = _Im.open(io.BytesIO(png)).convert("L").point([max(0, min(255, round((v - 95) * 255 / 160))) for v in range(256)])
+        b = io.BytesIO()
+        im.save(b, format="PNG")
+        return b.getvalue()
+    except Exception:
+        return png
+
 
 def get_sol_color_pdf(sol_text):
     if "لا توجد" in sol_text or "ليس لها" in sol_text:
@@ -1060,6 +999,8 @@ import streamlit.components.v1 as components
 from mathinput_convert import ascii_to_app
 _mathinput = components.declare_component("mathinput", path=os.path.join(_APP_DIR, "mathinput"))
 
+
+
 def kbd_preview(text):
     """LaTeX of what is typed (to show it in the maths display); None if incomplete."""
     if not text or not text.strip():
@@ -1076,7 +1017,7 @@ def kbd_preview(text):
         return None
 
 shell.step(1, "اكتب الدالة ثم اضغط «رسم الدالة»")
-mi_val = _mathinput(f_latex=kbd_preview(st.session_state.active_f) or "", g_latex=kbd_preview(st.session_state.active_g) or "m",
+mi_val = _mathinput(f_latex=kbd_preview(st.session_state.active_f) or "", g_latex=kbd_preview(st.session_state.active_g) or ("f(m)" if re.fullmatch(r"\s*(y\s*=)?\s*f\s*\(\s*m\s*\)\s*", st.session_state.active_g or "") else "m"),
                     sync=st.session_state.get("mi_sync", 0), key="mathinput", default=None)
 if mi_val and mi_val.get("n") != st.session_state.get("mi_n"):
     st.session_state.mi_n = mi_val.get("n")
@@ -1105,49 +1046,87 @@ current_f = st.session_state.active_f
 current_g = st.session_state.active_g
 # ==================== نهاية الجزء (2/4) ====================
 # ==================== بداية الجزء (3/4) ====================
-def k_rows_to_m_rows(items, g_m, m_sym, m_dom, known=()):
-    """Discussion rows computed for f(x) = k  ->  rows in m, with k = g(m): {m in D_g : g(m) in [L;H]}."""
-    def exact(v):
-        for sm in known:   # exact critical value already found by the analysis (2-2*sqrt(2), e, ...)
+def k_rows_to_m_rows(items, g_m, m_sym, m_dom, known=(), points=()):
+    """Discussion rows computed for f(x) = k  ->  rows in m, with k = g(m).
+    The values of m where g(m) is a bound of a row, or where g is not defined, cut the domain; on each piece g(m) stays in one row,
+    which a value of m inside the piece tells.  points: exact abscissas (extrema of f) that solve f(m) = f(c)"""
+    def exact(v, among):
+        for sm in among:
             try:
-                if abs(float(sm) - v) < 1e-6:
+                if abs(float(sm) - v) < 1e-7 * max(1, abs(v)):
                     return sm
             except Exception:
                 pass
+        return None
+    g_num = safe_lambdify(m_sym, g_m)
+
+    def g_at(v):
         try:
-            return sp.nsimplify(v, [sp.E, sp.pi, sp.sqrt(2), sp.sqrt(3), sp.sqrt(5)], tolerance=1e-9)
+            with np.errstate(all='ignore'):
+                y = complex(g_num(float(v)))
+            return y.real if abs(y.imag) < 1e-12 and np.isfinite(y.real) else None
         except Exception:
-            return sp.Float(v)
-    rows, m_exacts = [], []
-    for it in items:
-        kL, kH = it['L'], it['H']
-        try:
-            if kL == kH:
-                sol = sp.solveset(sp.Eq(g_m, exact(kL)), m_sym, m_dom)
-            else:
-                sol = m_dom
-                if kL != float('-inf'):
-                    sol = sol.intersect(sp.solveset(g_m >= exact(kL) if it['l_closed'] else g_m > exact(kL), m_sym, sp.S.Reals))
-                if kH != float('inf'):
-                    sol = sol.intersect(sp.solveset(g_m <= exact(kH) if it['r_closed'] else g_m < exact(kH), m_sym, sp.S.Reals))
-        except Exception:
-            continue
-        for piece in (sol.args if isinstance(sol, sp.Union) else [sol]):
-            if piece.is_empty:
+            return None
+
+    def row_of(k):
+        for it in items:
+            if it['L'] == it['H'] and abs(k - it['L']) < 1e-7 * max(1, abs(k)):
+                return it
+        for it in items:
+            if it['L'] < k < it['H'] or it['l_closed'] and abs(k - it['L']) < 1e-9 or it['r_closed'] and abs(k - it['H']) < 1e-9:
+                return it
+        return None
+    cuts = {}                       # float -> exact value
+
+    def cut(r):
+        v = safe_float(r)
+        if np.isfinite(v) and not any(abs(v - c) < 1e-6 for c in cuts):
+            cuts[v] = r
+    for k in sorted({v for it in items for v in (it['L'], it['H']) if np.isfinite(v)}):
+        for c in points:            # f(m) = f(c): the abscissas of the extrema first, they are exact
+            y = g_at(safe_float(c)) if np.isfinite(safe_float(c)) else None
+            if y is not None and abs(y - k) < 1e-7 * max(1, abs(k)):
+                cut(c)
+        ks = exact(k, known)
+        eq = g_m - (ks if ks is not None else sp.nsimplify(k, [sp.E, sp.pi, sp.sqrt(2), sp.sqrt(3), sp.sqrt(5)], tolerance=1e-9))
+        for r in safe_solve_real(eq, m_sym):
+            v = safe_float(r)
+            y = g_at(v)
+            if y is None:
                 continue
-            if isinstance(piece, sp.FiniteSet):
-                for v in piece:
-                    if v.is_real:
-                        m_exacts.append(v)
-                        rows.append(dict(it, type='point', L=float(v), H=float(v), l_closed=True, r_closed=True))
-            elif isinstance(piece, sp.Interval):
-                m_exacts += [b for b in (piece.start, piece.end) if b.is_finite]
-                rows.append(dict(it, type='interval',
-                                 L=float('-inf') if piece.start == -sp.oo else float(piece.start),
-                                 H=float('inf') if piece.end == sp.oo else float(piece.end),
-                                 l_closed=not piece.left_open, r_closed=not piece.right_open))
-    rows.sort(key=lambda r: (r['L'], r['H']))
-    crit = sorted({v for r in rows for v in (r['L'], r['H']) if np.isfinite(v)})
+            if abs(y - k) > 1e-7 * max(1, abs(k)) or getattr(r, "is_Rational", False) and r.q > 50:      # a rounded root: finer
+                try:
+                    r = sp.Float(float(sp.nsolve(eq, m_sym, v, prec=25)), 17)
+                except Exception:
+                    r = sp.Float(v, 17)
+            cut(r)
+    for d_p in (m_dom.args if isinstance(m_dom, sp.Union) else [m_dom]):
+        if isinstance(d_p, sp.Interval):
+            for b in (d_p.start, d_p.end):
+                if b.is_finite:
+                    cut(b)
+    xs = sorted(cuts)
+    raw = []
+
+    def put(it, L, H, lc, rc):
+        if it is None:
+            return
+        q = raw[-1] if raw else None
+        touch = q is not None and q['H'] == L and (q['r_closed'] or lc)
+        if touch and q['sol'] == it['sol']:
+            q.update(H=H, r_closed=rc, type='interval' if q['L'] != H else 'point')
+        else:
+            raw.append(dict(it, type='point' if L == H else 'interval', L=L, H=H, l_closed=lc, r_closed=rc))
+    for n in range(len(xs) + 1):
+        a, b = xs[n - 1] if n else float('-inf'), xs[n] if n < len(xs) else float('inf')
+        mid = 0.0 if n == 0 and not xs else b - 1.0 if n == 0 else a + 1.0 if n == len(xs) else a + (b - a) * 0.4871
+        y = g_at(mid)
+        put(row_of(y) if y is not None else None, a, b, False, False)
+        if n < len(xs):
+            y = g_at(xs[n])
+            put(row_of(y) if y is not None else None, xs[n], xs[n], True, True)
+    # a piece followed by its own bound with another description stays open there; joined rows carry the right brackets
+    crit = sorted({v for r in raw for v in (r['L'], r['H']) if np.isfinite(v)})
     lo = (crit[0] - 2.5) if crit else -6.0
     hi = (crit[-1] + 2.5) if crit else 6.0
     try:
@@ -1160,7 +1139,25 @@ def k_rows_to_m_rows(items, g_m, m_sym, m_dom, known=()):
     lo, hi = float(max(-35.0, lo)), float(min(35.0, hi))
     if lo >= hi:
         hi = lo + 6.0
-    return rows, crit, lo, hi, m_exacts
+    return raw, crit, lo, hi, [cuts[v] for v in xs if not isinstance(cuts[v], sp.Float)]
+
+
+def f_of_m(g, f):
+    """«ناقش حسب m حلول f(x) = f(m)»: f(m), f(m)+1, f(e^m) -> f written with m in the place of x"""
+    g, body = str(g or ""), None
+    g = re.sub(r"^\s*y\s*=", "", g)
+    while re.search(r"(?<![A-Za-z])f\s*\(", g):
+        a = re.search(r"(?<![A-Za-z])f\s*\(", g)
+        d, j = 1, a.end()
+        while j < len(g) and d:
+            d += (g[j] == "(") - (g[j] == ")")
+            j += 1
+        body = body or fix_implicit_mult(f).replace("**", "^")
+        if re.search(r"(?<![a-z])m(?![a-z])", body):
+            raise ValueError("f(m): الدالة نفسها تحتوي على m")
+        u = g[a.end():j - 1 if not d else j] or "m"
+        g = g[:a.start()] + "(" + re.sub(r"(?<![a-z])x(?![a-z])", lambda _: "(" + u + ")", body) + ")" + g[j:]
+    return g
 
 
 def interval_latex_dz(dom):
@@ -1197,7 +1194,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         }
         transformations = (standard_transformations + (implicit_multiplication_application,))
         f_processed = fix_implicit_mult(f_str)
-        g_processed = fix_implicit_mult(g_str) or "m"
+        g_processed = fix_implicit_mult(f_of_m(g_str, f_str)) or "m"
         f_expr_raw = elim_hyperbolic(parse_expr(f_processed, local_dict=local_dict, transformations=transformations))
         g_expr = elim_hyperbolic(parse_expr(g_processed, local_dict=local_dict, transformations=transformations))
 
@@ -1219,6 +1216,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         g_k_mode = bool(g_expr.has(m_sym) and not g_expr.has(x_sym) and g_expr != m_sym)
         if g_k_mode:
             g_expr = m_sym
+        f_of_m_asked = bool(re.search(r'(?<![A-Za-z])f\s*\(', str(g_str)))
         is_periodic_f = any(a_t.has(x_sym) for a_t in f_expr.atoms(sp.sin, sp.cos, sp.tan))
         
         candidate_v_asymptotes = []
@@ -1274,11 +1272,11 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             res = None
             try:
                 if val_s == sp.oo:
-                    res = elim_hyperbolic(sp.limit(expr_l, x_sym, sp.oo))
+                    res = elim_hyperbolic(realcalc.limit(expr_l, x_sym, sp.oo))
                 elif val_s == -sp.oo:
-                    res = elim_hyperbolic(sp.limit(expr_l, x_sym, -sp.oo))
+                    res = elim_hyperbolic(realcalc.limit(expr_l, x_sym, -sp.oo))
                 else:
-                    res = elim_hyperbolic(sp.limit(expr_l, x_sym, val_s, dir=dir_s))
+                    res = elim_hyperbolic(realcalc.limit(expr_l, x_sym, val_s, dir_s))
             except Exception:
                 res = None
 
@@ -1338,7 +1336,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     true_v_asymptotes.append(r)
                 else:
                     val_at_r = safe_float(f_expr.subs(x_sym, r))
-                    if np.isfinite(val_at_r):
+                    if np.isfinite(val_at_r) and realcalc.defined_at(f_expr, x_sym, r):      # x/ln x: 0/ln 0 is not 0
                         domain_closed_bounds.add(round(fl_r, 4))
                     else:
                         val_p = safe_float(lim_p) if ok_right else safe_float(lim_m)
@@ -1359,7 +1357,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         except Exception:
             pass
 
-        df_expr = sp.diff(f_expr, x_sym)
+        df_expr = realcalc.diff(f_expr, x_sym)
         df_clean = df_expr.replace(sp.sign, lambda arg: arg / sp.Abs(arg))
         if not df_clean.has(sp.Abs):
             df_simp = elim_hyperbolic(sp.simplify(df_clean))
@@ -1432,7 +1430,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             try:
                 if f_expr.func == sp.Abs and len(f_expr.args) > 0:
                     inner = f_expr.args[0]
-                    d_in = elim_hyperbolic(sp.simplify(sp.diff(inner, x_sym)))
+                    d_in = elim_hyperbolic(sp.simplify(realcalc.diff(inner, x_sym)))
                     steps.append({
                         'label': 'قانون مشتق دالة القيمة المطلقة:',
                         'math_list': [
@@ -1443,7 +1441,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     return steps
                 if f_expr.is_Pow and f_expr.args[1] == sp.Rational(1, 2):
                     inner = f_expr.args[0]
-                    d_in = elim_hyperbolic(sp.simplify(sp.diff(inner, x_sym)))
+                    d_in = elim_hyperbolic(sp.simplify(realcalc.diff(inner, x_sym)))
                     steps.append({
                         'label': 'قانون مشتق الدالة الجذرية:',
                         'math_list': [
@@ -1454,8 +1452,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     return steps
                 num, den = sp.fraction(f_expr)
                 if den != 1 and den.has(x_sym):
-                    du = elim_hyperbolic(sp.simplify(sp.diff(num, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
-                    dv = elim_hyperbolic(sp.simplify(sp.diff(den, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
+                    du = elim_hyperbolic(sp.simplify(realcalc.diff(num, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
+                    dv = elim_hyperbolic(sp.simplify(realcalc.diff(den, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
                     u_l, v_l = sanitize_latex(num), sanitize_latex(den)
                     du_l, dv_l = sanitize_latex(du), sanitize_latex(dv)
                     steps.append({'label': 'قانون مشتق حاصل قسمة:', 'math_list': [r"f'(x) = \frac{u'(x) \cdot v(x) - v'(x) \cdot u(x)}{(v(x))^2}"]})
@@ -1466,13 +1464,13 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     term_derivs, sub_rules = [], []
                     poly = sp.Add(*[a for a in f_expr.args if a.has(x_sym) and a.is_polynomial(x_sym)])
                     if poly != 0:
-                        d_poly = sp.expand(sp.diff(poly, x_sym))
+                        d_poly = sp.expand(realcalc.diff(poly, x_sym))
                         sub_rules.append(fr"\left({sanitize_latex(poly)}\right)' = {sanitize_latex(d_poly)}")
                         term_derivs.append(d_poly)
                     for arg in f_expr.args:
                         if not arg.has(x_sym) or arg.is_polynomial(x_sym):
                             continue
-                        d_arg = elim_hyperbolic(sp.simplify(sp.diff(arg, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
+                        d_arg = elim_hyperbolic(sp.simplify(realcalc.diff(arg, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
                         neg = arg.could_extract_minus_sign()
                         g_a = -arg if neg else arg            # -g: (-g)' = -(g)'
                         xf = [f for f in g_a.as_ordered_factors() if f.has(x_sym)] if g_a.is_Mul else []
@@ -1480,8 +1478,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                         exp_den = all(f.func == sp.exp for f in sp.Mul.make_args(den_a) if f.has(x_sym))   # x e^{-2x}: a product, not a quotient
                         mid = None
                         if den_a.has(x_sym) and not exp_den:     # quotient u/v ; k/v: -k v'/v^2
-                            du_a = elim_hyperbolic(sp.simplify(sp.diff(num_a, x_sym)))
-                            dv_a = elim_hyperbolic(sp.simplify(sp.diff(den_a, x_sym)))
+                            du_a = elim_hyperbolic(sp.simplify(realcalc.diff(num_a, x_sym)))
+                            dv_a = elim_hyperbolic(sp.simplify(realcalc.diff(den_a, x_sym)))
                             if num_a.has(x_sym):
                                 mid = r"\frac{" + _diff2(_prod(du_a, den_a), _prod(dv_a, num_a)) + "}{" + _sq(den_a) + "}"
                                 top = sp.factor(sp.expand(du_a * den_a - dv_a * num_a))
@@ -1492,13 +1490,13 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                             d_g = sp.Mul(top, sp.Pow(sp.Pow(den_a, 2, evaluate=False), -1, evaluate=False), evaluate=False)
                             if top.could_extract_minus_sign():
                                 d_g = -sp.Mul(-top, sp.Pow(sp.Pow(den_a, 2, evaluate=False), -1, evaluate=False), evaluate=False)
-                            if sp.simplify(sp.diff(g_a, x_sym) - d_g) == 0:
+                            if sp.simplify(realcalc.diff(g_a, x_sym) - d_g) == 0:
                                 d_arg = -d_g if neg else d_g
                         elif len(xf) >= 2:      # product u·v: (uv)' = u'v + uv'
                             u_a = xf[0] * sp.Mul(*[f for f in g_a.as_ordered_factors() if not f.has(x_sym)])
                             v_a = sp.Mul(*xf[1:])
-                            du_a = elim_hyperbolic(sp.simplify(sp.diff(u_a, x_sym)))
-                            dv_a = elim_hyperbolic(sp.simplify(sp.diff(v_a, x_sym)))
+                            du_a = elim_hyperbolic(sp.simplify(realcalc.diff(u_a, x_sym)))
+                            dv_a = elim_hyperbolic(sp.simplify(realcalc.diff(v_a, x_sym)))
                             mid = (_prod(du_a, v_a) + " + " + _prod(u_a, dv_a)).replace("+ -", "- ")
                         if mid is None:
                             sub_rules.append(fr"\left({sanitize_latex(arg)}\right)' = {sanitize_latex(d_arg)}")
@@ -1519,8 +1517,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     c_factors = [f for f in f_expr.as_ordered_factors() if not f.has(x_sym)]
                     if len(x_factors) >= 2:
                         u_p, v_p = x_factors[0] * sp.Mul(*c_factors), sp.Mul(*x_factors[1:])
-                        du_p = elim_hyperbolic(sp.simplify(sp.diff(u_p, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
-                        dv_p = elim_hyperbolic(sp.simplify(sp.diff(v_p, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
+                        du_p = elim_hyperbolic(sp.simplify(realcalc.diff(u_p, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
+                        dv_p = elim_hyperbolic(sp.simplify(realcalc.diff(v_p, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))))
                         steps.append({'label': 'قانون مشتق جداء:', 'math_list': [r"f'(x) = u'(x) \cdot v(x) + v'(x) \cdot u(x)"]})
                         steps.append({'label': 'حساب المشتقات الجزئية:', 'math_list': [fr"u(x) = {sanitize_latex(u_p)} \quad ; \quad u'(x) = {sanitize_latex(du_p)}", fr"v(x) = {sanitize_latex(v_p)} \quad ; \quad v'(x) = {sanitize_latex(dv_p)}"]})
                         steps.append({'label': 'بالتعويض في القانون:', 'math_list': [("f'(x) = " + _prod(du_p, v_p) + " + " + _prod(dv_p, u_p)).replace("+ -", "- ")]})
@@ -1566,7 +1564,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 g_k = _nice(f_expr.replace(sp.Abs, _drop_abs))
                 if g_k.has(sp.Abs):
                     return None
-                dg_k = _nice(sp.diff(g_k, x_sym))
+                dg_k = _nice(realcalc.diff(g_k, x_sym))
                 piece_df.append(dg_k)
                 last = (k == len(bounds) - 2)
                 i_f = sp.Interval(a_s, b_s, left_open=True, right_open=last).intersect(dom_f)
@@ -1831,6 +1829,10 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 pass
             return steps_math, step_note
 
+        def remove_indeterminate(val_sym, dir_sympy, target_latex, arrow_latex):
+            """the steps that remove +∞-∞, 0×∞, ∞/∞, 0/0 (2026-12-31: the page only said «بالتزايد المقارن»)"""
+            return limsteps.remove(f_expr, x_sym, val_sym, lambda e_r: cached_limit(e_r, val_sym, dir_sympy), sanitize_latex, fr"x {arrow_latex} {target_latex}") or []
+
         def build_geometric_interpretation(val_sym, lim_sym, target_latex):
             try:
                 lim_sym = elim_hyperbolic(lim_sym)
@@ -1894,11 +1896,14 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 lim_latex = format_lim_val(lim)
                 expr_latex = sanitize_latex(f_expr)
                 steps_list, step_note = build_limit_steps(val_sym, dir_sympy, target_latex, arrow_latex)
+                more = remove_indeterminate(val_sym, dir_sympy, target_latex, arrow_latex)
+                if more:
+                    step_note = None
                 geo_st_txt, geo_mpl_txt, geo_mpl_math = build_geometric_interpretation(val_sym, lim, target_latex)
                 
                 latex_streamlit = fr"\lim_{{x {arrow_latex} {target_latex}}} f(x) = \lim_{{x {arrow_latex} {target_latex}}} \left( {expr_latex} \right) = \mathbf{{\color{{#CBD5E1}}{{{lim_latex}}}}}"
                 limits_data_detailed.append({
-                    'main': latex_streamlit, 'steps': steps_list, 'step_note': step_note, 'geo_txt': geo_st_txt
+                    'main': latex_streamlit, 'steps': steps_list, 'step_note': step_note, 'more': more, 'geo_txt': geo_st_txt
                 })
                 lhs_mpl = fr"\lim_{{x {arrow_latex} {target_latex}}} f(x) = \lim_{{x {arrow_latex} {target_latex}}} \left( {expr_latex} \right) ="
                 limits_mpl_items.append({'type': 'main', 'lhs': lhs_mpl, 'rhs': fr"{lim_latex}"})
@@ -1906,6 +1911,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     limits_mpl_items.append({'type': 'step', 'math': stp})
                 if step_note:
                     limits_mpl_items.append({'type': 'note', 'text': f"({step_note})"})
+                for k_r, c_r in more:
+                    limits_mpl_items.append({'type': 'note', 'text': c_r} if k_r == "text" else {'type': 'step', 'math': c_r})
                 if geo_mpl_txt:
                     limits_mpl_items.append({'type': 'geo', 'text': geo_mpl_txt, 'math': geo_mpl_math})
             except Exception:
@@ -1935,31 +1942,31 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                             return l_str
                 except Exception:
                     pass
-            if abs(val_float - np.e) < 1e-3:
+            if abs(val_float - np.e) < 1e-6:
                 return "e"
-            if abs(val_float + np.e) < 1e-3:
+            if abs(val_float + np.e) < 1e-6:
                 return "-e"
-            if abs(val_float - 1/np.e) < 1e-3:
+            if abs(val_float - 1/np.e) < 1e-6:
                 return r"\frac{1}{e}"
-            if abs(val_float + 1/np.e) < 1e-3:
+            if abs(val_float + 1/np.e) < 1e-6:
                 return r"-\frac{1}{e}"
-            if abs(val_float - (np.e - 2)) < 1e-3:
+            if abs(val_float - (np.e - 2)) < 1e-6:
                 return "e - 2"
-            if abs(val_float - (np.e - 2 - 1/np.e)) < 1e-3:
+            if abs(val_float - (np.e - 2 - 1/np.e)) < 1e-6:
                 return "e - 2 - e^{-1}"
-            if abs(val_float - np.pi) < 1e-3:
+            if abs(val_float - np.pi) < 1e-6:
                 return r"\pi"
-            if abs(val_float + np.pi) < 1e-3:
+            if abs(val_float + np.pi) < 1e-6:
                 return r"-\pi"
-            if abs(val_float - np.e**2) < 1e-3:
+            if abs(val_float - np.e**2) < 1e-6:
                 return "e^2"
-            if abs(val_float + np.e**2) < 1e-3:
+            if abs(val_float + np.e**2) < 1e-6:
                 return "-e^2"
-            if abs(val_float - 2*np.e) < 1e-3:
+            if abs(val_float - 2*np.e) < 1e-6:
                 return "2e"
-            if abs(val_float + 2*np.e) < 1e-3:
+            if abs(val_float + 2*np.e) < 1e-6:
                 return "-2e"
-            if abs(val_float - int(round(val_float))) < 1e-3:
+            if abs(val_float - int(round(val_float))) < 1e-6:
                 return str(int(round(val_float)))
             return str(round(val_float, 2)).rstrip('0').rstrip('.') if '.' in str(round(val_float, 2)) else str(round(val_float, 2))
 
@@ -2105,7 +2112,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 xc_line = get_rp_xc(idx_rp)
                 xc_lbl = get_rp_label_x(idx_rp)
                 try:
-                    ax_rp.text(xc_lbl, y_factors_top + row_h/2, f"${p_rp['latex_x']}$", ha='center', va='center', fontsize=15, fontweight='bold')
+                    ax_rp.text(xc_lbl, y_factors_top + row_h/2, typed.comma(f"${p_rp['latex_x']}$", True), ha='center', va='center', fontsize=15, fontweight='bold')
                 except Exception:
                     ax_rp.text(xc_lbl, y_factors_top + row_h/2, str(p_rp['latex_x']), ha='center', va='center', fontsize=13)
 
@@ -2255,7 +2262,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             except Exception:
                 pass
 
-            dm_raw = sp.diff(m_expr, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))
+            dm_raw = realcalc.diff(m_expr, x_sym).replace(sp.sign, lambda a: a/sp.Abs(a))
             dm_expr = elim_hyperbolic(sp.simplify(dm_raw)) if not dm_raw.has(sp.Abs) else dm_raw
             try:
                 num_dm, _ = sp.fraction(dm_expr)
@@ -2303,7 +2310,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         if is_periodic_f:
             unique_x_splits.append({'val': x_end, 'sym': x_end_sym})
         if is_periodic_f:      # القيم المقروءة من الرسم مقربة إلى 0.01: نأخذ القيمة المضبوطة للحدية (kπ/12 أو جذر المشتقة)
-            dm_t = safe_lambdify(x_sym, sp.diff(m_expr, x_sym))
+            dm_t = safe_lambdify(x_sym, realcalc.diff(m_expr, x_sym))
             def _exact_split(r_s):
                 fl = safe_float(r_s)
                 if not r_s.has(sp.Float) or not np.isfinite(fl):
@@ -2740,7 +2747,8 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
         except Exception:
             m_dom = sp.S.Reals
         if g_k_mode:
-            merged_items, m_critical_num, m_min_val, m_max_val, m_ex = k_rows_to_m_rows(merged_items, g_orig, m_sym, m_dom, list(sym_m_critical))
+            merged_items, m_critical_num, m_min_val, m_max_val, m_ex = k_rows_to_m_rows(merged_items, g_orig, m_sym, m_dom, list(sym_m_critical),
+                                                                                             [p_v['sym'] for p_v in pts_var_exact] if g_orig.has(sp.log, sp.exp) or f_of_m_asked else ())
             sym_m_critical[:0] = m_ex   # so the table shows m exactly (e, (1-2√2)/2 ...)
         elif m_dom != sp.S.Reals:
             clipped = []
@@ -2774,19 +2782,37 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 m_max_val = m_min_val + 6.0
 
         final_table = []
+        m_names, m_said = {}, set()     # a critical value without exact form is called m_0, m_1 ... and its approximation is given once
+
+        def m_written(v):
+            t = get_exact_m(v)
+            if re.fullmatch(r'-?\d+\.\d+', t) and abs(float(t) - v) > 1e-7:
+                k_n = next((k for k in m_names if abs(k - v) < 1e-9), None)
+                if k_n is None:
+                    m_names[v] = f"m_{len(m_names)}"
+                    k_n = v
+                return m_names[k_n]
+            return t
         for it in merged_items:
             L, H, sol_text = it['L'], it['H'], it['sol']
-            L_latex = r"-\infty" if L == float('-inf') else get_exact_m(L)
-            H_latex = r"+\infty" if H == float('inf') else get_exact_m(H)
+            L_latex = r"-\infty" if L == float('-inf') else m_written(L)
+            H_latex = r"+\infty" if H == float('inf') else m_written(H)
             if L == float('-inf') and H == float('inf'):
                 m_latex = r"m \in \mathbb{R}"
             elif L == H:
-                m_latex = fr"m = {L_latex}" + (fr" \approx {L:.2f}" if L_latex.startswith("f(\\") else "")
+                m_latex = fr"m = {L_latex}" + (fr" \approx {L:.2f}" if L_latex.startswith(("f(\\", "m_")) else "")
+                m_said.add(L_latex)
             else:
                 l_br = "[" if (it['l_closed'] and L != float('-inf')) else "]"
                 r_br = "]" if (it['r_closed'] and H != float('inf')) else "["
                 m_latex = fr"m \in {l_br}{L_latex} ; {H_latex}{r_br}"
             final_table.append((m_latex, sol_text, L, H))
+        for v_n, nm_n in m_names.items():       # never the subject of a row «m = m_0»: say its value where it is met first
+            if nm_n not in m_said:
+                k_r = next((k for k, r_f in enumerate(final_table) if nm_n in r_f[0]), None)
+                if k_r is not None:
+                    r_f = final_table[k_r]
+                    final_table[k_r] = (r_f[0] + fr" \ ({nm_n} \approx {v_n:.2f})", *r_f[1:])
 
         N = len(pts_var_exact)
         def generate_variation_table_bytes():
@@ -2839,7 +2865,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 p = pts_var_exact[i]
                 xc_line = get_v_xc(i)
                 xc_lbl = get_v_label_x(i)
-                ax_v.text(xc_lbl, 5.5, f"${p['latex_x']}$", ha='center', va='center', fontsize=16, fontweight='bold')
+                ax_v.text(xc_lbl, 5.5, typed.comma(f"${p['latex_x']}$", True), ha='center', va='center', fontsize=16, fontweight='bold')
                 if p['type'] == 'v_asym':
                     ax_v.plot([xc_line-0.05, xc_line-0.05], [0, 5], 'k-', lw=1.5)
                     ax_v.plot([xc_line+0.05, xc_line+0.05], [0, 5], 'k-', lw=1.5)
@@ -2914,9 +2940,9 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     ys_n = 0.65 if sgn_chain == '+' else 3.15
                     ye_n = 3.15 if sgn_chain == '+' else 0.65
                 if s_info:
-                    ax_v.text(xs_n, ys_n, f"${s_info[1]}$", ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', zorder=5)
+                    ax_v.text(xs_n, ys_n, typed.comma(f"${s_info[1]}$", True), ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', zorder=5)
                 if e_info:
-                    ax_v.text(xe_n, ye_n, f"${e_info[1]}$", ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', zorder=5)
+                    ax_v.text(xe_n, ye_n, typed.comma(f"${e_info[1]}$", True), ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', zorder=5)
                 dx_tot, dy_tot = xe_n - xs_n, ye_n - ys_n
                 dist_tot = np.hypot(dx_tot, dy_tot)
                 if dist_tot > 0.8:
@@ -2927,7 +2953,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                     if m_info and dx_tot != 0:
                         xm_n, lm_n = m_info
                         ym_n = ys_n + ((xm_n - xs_n) / dx_tot) * dy_tot
-                        ax_v.text(xm_n, ym_n, f"${lm_n}$", ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', bbox=dict(facecolor='white', edgecolor='none', pad=4.0), zorder=5)
+                        ax_v.text(xm_n, ym_n, typed.comma(f"${lm_n}$", True), ha='center', va='center', fontsize=15, color='#9B2226', fontweight='bold', bbox=dict(facecolor='white', edgecolor='none', pad=4.0), zorder=5)
                 idx_v = j_end + 1
 
             ax_v.set_xlim(-0.05, x_max + 0.05)
@@ -2993,7 +3019,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                         current_block = []
                     current_block.append(('main', (item['lhs'], item['rhs']), 1.05))
                 elif item['type'] == 'step':
-                    if idx_item == 0 or limits_mpl_items[idx_item - 1]['type'] not in ['step', 'geo']:
+                    if idx_item == 0 or limits_mpl_items[idx_item - 1]['type'] not in ['step', 'geo', 'note']:
                         current_block.append(('step_label', 'التعليل (لأن):', 0.50))
                     current_block.append(('step_math', item['math'], 0.78))
                 elif item['type'] == 'note':
@@ -3056,7 +3082,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
             ax_e.axis('off')
             ax_e.set_xlim(0, 10)
             ax_e.set_ylim(0, 2.0)
-            intro_txt = "حلول المعادلة هي فواصل نقط تقاطع منحنى الدالة f مع المستقيم ذو المعادلة:"
+            intro_txt = "حلول المعادلة هي فواصل نقط تقاطع منحنى الدالة f مع المستقيم ذي المعادلة:"
             ax_e.text(9.7, 1.45, fix_arabic_mpl(intro_txt), fontsize=14.5, ha='right', va='center', color='#0F5E6B', fontweight='bold')
             try:
                 ax_e.text(5.0, 0.55, fr"$f(x) = {g_lat} \quad \Longleftrightarrow \quad y = {g_lat}" + (r" \quad ; \quad x \in [-2\pi ; 2\pi]$" if is_periodic_f else "$"), fontsize=17.5, ha='center', va='center', color='#1F3A5F', fontweight='bold')
@@ -3092,7 +3118,7 @@ def build_math_context(f_str, g_str, version_tag="v36", m_sub_val=None):
                 else:
                     ax_dt.text(3, y_center, fix_arabic_mpl(sol_text), fontsize=14 if len(sol_text) > 35 else 15.5, ha='center', va='center', color=get_sol_color_pdf(sol_text), fontweight='bold')
                 try:
-                    ax_dt.text(8, y_center, f"${m_latex}$", fontsize=15.5, ha='center', va='center', color='#1F3A5F')
+                    ax_dt.text(8, y_center, typed.comma(f"${m_latex}$", True), fontsize=15.5, ha='center', va='center', color='#1F3A5F')
                 except Exception:
                     ax_dt.text(8, y_center, str(m_latex), fontsize=14, ha='center', va='center', color='#1F3A5F')
             return fig_to_bytes(fig_dt)
@@ -3189,7 +3215,7 @@ def build_with_timeout(f_str, g_str, tag, m_sub_val=None, seconds=100):
         store[key] = res
     return res
 
-param_family_info = build_parametric_family_info(current_f, "v37")
+param_family_info = build_parametric_family_info(current_f, "v38")
 is_param_mode = param_family_info.get('is_param', False)
 
 if is_param_mode:
@@ -3342,7 +3368,7 @@ else:
             ax.yaxis.set_major_locator(ticker.MultipleLocator(major_step_y))
             ax.grid(True, which='major', color='#D9DEE5', linestyle='-', linewidth=1.0, zorder=1)
             ax.grid(True, which='minor', color='#EEF1F5', linestyle='-', linewidth=0.6, zorder=1)
-            c_asym, c_cf, c_cg, c_pts, c_text, bg_leg, edge_leg = '#9B2226', '#1F4E79', '#0F5E6B', '#B7791F', '#1F2937', '#FFFFFF', '#B8C0CC'
+            c_asym, c_cf, c_cg, c_pts, c_text, bg_leg, edge_leg = '#475569', '#1F4E9C', '#0F766E', '#191C22', '#191C22', '#FFFFFF', '#B8C0CC'
 
         for asym in ([] if curve_only else cache['unique_asymptotes']):
             try:
@@ -3438,7 +3464,7 @@ else:
 
     with disc_box:
         shell.step(3, "المناقشة البيانية", "go-disc")
-        st.info(fr"🔹 حلول المعادلة $f(x) = {g_latex_disp}$ هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذو المعادلة: $y = {g_latex_disp}$")
+        st.info(fr"🔹 حلول المعادلة $f(x) = {g_latex_disp}$ هي فواصل نقط تقاطع منحنى الدالة $f$ مع المستقيم ذي المعادلة: $y = {g_latex_disp}$")
         if cache.get('m_dom_latex'):
             st.info(fr"🔹 العبارة ${g_latex_disp}$ معرّفة من أجل $m \in {cache['m_dom_latex']}$ ، فالمناقشة على هذا المجال فقط.")
         if cache.get('on_2pi'):
@@ -3471,6 +3497,7 @@ else:
         md = "| عدد و إشارة حلول المعادلة | المجال / القيمة المضبوطة |\n| :---: | :---: |\n"
         active_idx = extras.active_row(cache['final_table'], current_m, 0.026)
         for idx, (m_latex, sol_text, L, H) in enumerate(cache['final_table']):
+            m_latex = typed.comma(m_latex)
             c_text = get_sol_color_html(sol_text)
             if idx == active_idx:
                 text_cell = f"<span style='display:inline-block; width:90%; background-color:#334155; border:2px solid #FFD700; padding:4px; border-radius:6px; color:{c_text}; font-weight:bold; font-size:17px;'>{sol_text_html(sol_text)}</span>"
@@ -3736,12 +3763,13 @@ else:
         try:
             B, its = [], [("math", cache['domain_latex_st'])]
             for li in cache['limits_data_detailed']:
-                its.append(("math", li['main']))
+                its.append(("result", li['main']))
                 if li['steps']:
                     its.append(("text", "التعليل (خطوات الحساب):"))
                     its += [("math", s_l) for s_l in li['steps']]
                     if li.get('step_note'):
                         its.append(("text", "(" + li['step_note'] + ")"))
+                its += li.get('more') or []
                 if li.get('geo_txt'):
                     its.append(("ok", li['geo_txt']))
             B.append(("1", "حساب النهايات واستنتاج المقاربات العمودية والأفقية", its))
@@ -3760,7 +3788,7 @@ else:
                     its.append(("text", "العددان المشتقان على اليسار وعلى اليمين مختلفان، إذن $f$ غير قابلة للاشتقاق عند هذه القيمة (نقطة زاوية):"))
                     its += [("math", l_p) for l_p in pcs['notes']]
             B.append(("2", "حساب الدالة المشتقة", its))
-            its = [("png", (cache['var_table_bytes'], 175))] if cache.get('var_table_bytes') else []
+            its = [("png", (black_ink(cache['var_table_bytes']), 175))] if cache.get('var_table_bytes') else []
             for a_n in cache.get('alpha_notes', []):
                 its.append(("text", a_n['label']))
                 its += [("math", l_a) for l_a in a_n['lines']]
@@ -3781,7 +3809,7 @@ else:
                 for od in cache['rel_pos_tables_info']:
                     its += [("text", "ندرس إشارة الفرق بين عبارة الدالة ومعادلة المستقيم المقارب المائل:"), ("math", fr"f(x) - y = {od['rem_lat']}")]
                     if od.get('rel_pos_bytes'):
-                        its.append(("png", (od['rel_pos_bytes'], 175)))
+                        its.append(("png", (black_ink(od['rel_pos_bytes']), 175)))
                 B.append((str(n_s), r"الوضع النسبي بين المقارب المائل $(\Delta)$ والمنحنى $(C_f)$", its))
                 n_s += 1
             ex_f = None
@@ -3811,7 +3839,7 @@ else:
                     png_k = get_abs_png(sp.srepr(cache['f_expr']), cache['f_expr'], float(min(cache.get('plot_x_bound', 6.0) or 6.0, 12.0)), False,
                                         (cache.get('plot_y_min', -8.0), cache.get('plot_y_max', 8.0)), case_k)
                     if png_k:
-                        its.append(("png", (png_k, 150)))
+                        its.append(("png", (png_k, 132)))
                 B.append((str(n_s), "استنتاج منحنيي الدالتين $|f(x)|$ و $f(|x|)$", its))
             return _lx.study(fmt, "المناقشة البيانية ودراسة تغيرات دالة", "f(x) = " + sanitize_latex(cache['f_expr']), B)
         except Exception:
@@ -3855,6 +3883,11 @@ else:
                         _latex(fr"\color{{#CBD5E1}}{{{stp}}}")
                     if lim_item.get('step_note'):
                         st.markdown(f"<div style='text-align:center; direction:rtl; color:#94A3B8; font-size:14px; font-style:italic;'>({lim_item['step_note']})</div>", unsafe_allow_html=True)
+                for k_r, c_r in lim_item.get('more') or []:
+                    if k_r == "text":
+                        st.markdown(f"<div class='step-box-lim'>{c_r}</div>", unsafe_allow_html=True)
+                    else:
+                        _latex(fr"\color{{#CBD5E1}}{{{c_r}}}")
                 if lim_item.get('geo_txt'):
                     st.success(lim_item['geo_txt'])
                 
@@ -3996,7 +4029,7 @@ else:
         if make_file:
             with st.spinner("جاري إنشاء الملفات..."):
                 x0_p = st.session_state.get("tan_x0")
-                st.session_state.pdf_data = (pdf_key, get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", x0_p))
+                st.session_state.pdf_data = (pdf_key, get_study_file("pdf", current_f, current_g, m_val_param_selected, x0_p) or get_cached_pdf_bytes(current_f, current_g, m_val_param_selected, "v40", x0_p))
                 st.session_state.study_files = (pdf_key, {f_t: get_study_file(f_t, current_f, current_g, m_val_param_selected, x0_p) for f_t in (() if sample else ("docx", "tex"))})
         _pd = st.session_state.get("pdf_data")
         pdf_bytes = _pd[1] if (_pd and _pd[0] == pdf_key) else None
@@ -4019,6 +4052,7 @@ else:
         elif _pd and _pd[0] == pdf_key:
             # فشل التجهيز (خط غير متوفر أو خطأ): رسالة واضحة، ولا نحتفظ بالفشل في الذاكرة كي تنجح المحاولة التالية
             get_cached_pdf_bytes.clear()
+            get_study_file.clear()
             st.session_state.pdf_data = None
             st.error("⚠️ تعذّر تجهيز ملف PDF هذه المرة. أعد الضغط على «حضّر الملف».")
 

@@ -9,6 +9,7 @@ import math
 import re
 
 import sympy as sp
+import typed
 
 import suites_engine as E
 from suites_engine import Bad, L, x
@@ -23,7 +24,8 @@ H = sp.Rational(1, 2)
 # ------------------------------------------------------------------ reading
 def parse(text, letters="", lam=False):
     """the pupil's text (letters: a, b, c allowed) -> SymPy"""
-    s = str(text or "").replace("λ", "lamb").replace("lambda", "lamb").replace("−", "-").replace("×", "*")
+    s = typed.chars(text).replace("λ", "lamb").replace("lambda", "lamb")
+    s = typed.tidy(typed.power_e(s), ("x", "lamb", *letters))
     s = re.sub(r"\b(ln|cos|sin|tan)\s*\^\s*\(?(\d)\)?\s*\(([^()]*)\)", r"(\1(\3))^\2", s)
     s = re.sub(r"(ln|cos|sin|tan)\(([^()]*)\)\^\(?(\d)\)?", r"(\1(\2))^\3", s)
     words = sorted(FUNS + ("lamb", "pi", "e", "x") + tuple(letters), key=len, reverse=True)
@@ -108,16 +110,15 @@ class Node:
 def same(a, b, p, tol=1e-8):
     """a = b near p (numerically, several points)"""
     A, B = fnum(a), fnum(b)
-    ok = 0
     p = float(p)
-    for d in (0, .013, -.017, .031, -.043, .0071):
-        u, v = A(p + d), B(p + d)
-        if math.isnan(u) or math.isnan(v):
-            continue
-        if abs(u - v) > tol * max(1, abs(v)):
-            return False
-        ok += 1
-    return ok >= 3
+    return agree([(A(p + d), B(p + d)) for d in (0, .013, -.017, .031, -.043, .0071)], tol) >= 3
+
+
+def agree(uv, tol=1e-8):
+    """number of points where both are defined, 0 when they differ at one of them.  Small values count too: e^(-x^2) at 5 is not 0"""
+    uv = [(u, v) for u, v in uv if u == u and v == v]
+    m = min(1.0, max([1e-5] + [abs(v) for _, v in uv]))
+    return 0 if any(abs(u - v) > tol * max(m, abs(v)) or abs(u - v) > 1e-3 * abs(v) + 1e-15 * max(1, abs(v)) and abs(v) < 1e-5 for u, v in uv) else len(uv)
 
 
 def _key(t):

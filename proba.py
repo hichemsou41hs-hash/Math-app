@@ -114,7 +114,7 @@ def _solve(mode, a):
         ab, cond = _abc(ab, cond)
         ev = [by[t] for t in ev if t in by]
         r = G.analyse_tree(bs, ev, next((s for s, t in _tvars(kind, bs) if t == var), None), ab, cond, tree)
-        words = lambda: T.branches(bs, ev, var if any(t == var for _, t in _tvars(kind, bs)) else "", ab, cond, r, tree)
+        words = lambda: T.branches(bs, ev, var if any(t == var for _, t in _tvars(kind, bs)) else "", ab, cond, r, tree, _typed(kind, brs, dict(story)) if story else None)
         if story:
             r = dict(r)
             r["free"] = [_story(bs, dict(story))] + list(r.get("free", []))
@@ -148,6 +148,19 @@ def _solve(mode, a):
     except Exception:
         out["stmt"] = None
     return out
+
+
+def _typed(kind, brs, acts):
+    """(U1, U2 or None, {colour: (what is done with the first ball, urn of the next draw)}): the urns as typed, before the first ball is moved"""
+    u1, u2, do = {b[4]: b[0].split("/")[0] for b in brs}, None, {}
+    for _p, f, _k, _h, c in brs:
+        a = acts.get(c, "back1")
+        put, then = ACT[a].split(" ثم نسحب من ")
+        do[c] = (put, then)
+        if a in ("to2", "out2"):
+            u2 = {q: str(int(v) - (a == "to2" and q == c)) for q, v in f}
+    urn = lambda f: G.make_urn(kind, f, False) if any(int(v) for v in f.values()) else None
+    return urn(u1), urn(u2) if u2 else None, do
 
 
 def _story(bs, acts):
@@ -209,7 +222,8 @@ def solve(mode, args):
 @st.cache_data(show_spinner=False, max_entries=60)
 def _pdf(mode, args, fmt="pdf"):
     d = solve(mode, args)
-    b = ui.run(lessonexport.make, (fmt, "الاحتمالات", d["stmt"], d["full"]), 40)
+    first = d["free"][:1] if mode == "tree" and len(args) > 7 and args[7] else []      # the first ball and the urn after it: read before the branches
+    b = ui.run(lessonexport.make, (fmt, "الاحتمالات", d["stmt"], first + d["full"]), 40)
     if not b:
         raise RuntimeError("pdf")       # a failure is not kept in the cache
     return b

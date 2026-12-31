@@ -44,11 +44,11 @@ div.st-key-act_gate { position: absolute; width: 1px; height: 1px; overflow: hid
 .act-card ul { margin: 4px 0; padding-right: 20px; }
 .act-step { direction: rtl; text-align: right; color: #8FD6E8; font-weight: bold; font-size: 16px; margin: 10px 0 2px 0; }
 .act-ok { direction: rtl; display: table; margin: 0 auto; padding: 3px 14px; border-radius: 20px; background: rgba(74,222,128,.10); border: 1px solid rgba(74,222,128,.35); color: #86EFAC; font-size: 13px; font-weight: 700; }
-/* the moving button: a slow beat and a light passing over it */
-@keyframes actBeat { 0%,100% { transform: scale(1); box-shadow: 0 0 10px rgba(232,181,106,.45); } 50% { transform: scale(1.035); box-shadow: 0 0 26px rgba(232,181,106,.95); } }
-@keyframes actShine { 0% { left: -40%; } 45%,100% { left: 130%; } }
+/* the moving button: a slow beat and a light passing over it (transform only: nothing is painted again, light for a phone) */
+@keyframes actBeat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.035); } }
+@keyframes actShine { 0% { transform: translateX(0); } 45%,100% { transform: translateX(608%); } }
 .stApp div.st-key-act_sub button[kind], .stApp div.st-key-act_sub2 button[kind] { position: relative; overflow: hidden; min-height: 58px; border: 0 !important;
-  background: linear-gradient(135deg,#C2410C,#F59E0B 55%,#FCD34D) !important; border-radius: 16px !important; animation: actBeat 1.8s ease-in-out infinite; }
+  background: linear-gradient(135deg,#C2410C,#F59E0B 55%,#FCD34D) !important; border-radius: 16px !important; box-shadow: 0 0 18px rgba(232,181,106,.7) !important; will-change: transform; animation: actBeat 1.8s ease-in-out infinite; }
 .stApp div.st-key-act_sub button::after, .stApp div.st-key-act_sub2 button::after { content: ""; position: absolute; top: 0; bottom: 0; width: 28%; left: -40%;
   background: linear-gradient(100deg, transparent, rgba(255,255,255,.65), transparent); animation: actShine 2.8s ease-in-out infinite; }
 .stApp div.st-key-act_sub button[kind] p, .stApp div.st-key-act_sub2 button[kind] p { color: #1F1300 !important; font-size: 23px !important; font-weight: 900 !important; }
