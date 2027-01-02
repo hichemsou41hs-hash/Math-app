@@ -76,3 +76,14 @@ def test_privacy_policy_is_linked_inside_the_app(params):
         at.query_params[k] = v
     at.run()
     assert not at.exception and sum("Math-app/privacy.html" in m.value for m in at.markdown) == 1
+
+
+@pytest.mark.parametrize("other", ["lessons", "bac", "lib"])
+def test_function_is_kept_after_another_section(other):
+    """the box of text must be sent again when it is drawn anew: it came back empty, and the next touch emptied the study"""
+    at = analyse("x^2-3*x+1")
+    at.radio(key="nav").set_value(other).run()
+    at.radio(key="nav").set_value("study").run()
+    box = at.text_input(key="f_val")
+    assert not at.exception and box.value == "x^2-3*x+1"
+    assert box.proto.set_value and box.proto.value == "x^2-3*x+1"

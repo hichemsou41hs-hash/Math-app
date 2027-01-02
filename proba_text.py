@@ -2,7 +2,7 @@
 """Probability page: the exercise written in words from what the pupil typed, as in a Bac subject.
 statement -> {"text": items (data and drawing), "q": [(question, [sub-questions], sections of the solution it covers)], "pre": sections read before the answers}"""
 import proba_engine as G
-from proba_words import COLOURS, KINDS, NOUN_GROUPS, group, noun, num
+from proba_words import COLOURS, KINDS, NOUN_GROUPS, PEOPLE, committee, group, noun, num
 
 PLACE = {"part": ("صندوق", "الصندوق")}
 HOWQ = {"sim": ("وفي آن واحد", ""), "seq": ("", " على التوالي ودون إرجاع"), "rep": ("", " على التوالي ومع الإرجاع")}
@@ -15,7 +15,7 @@ def _join(L, last=" و"):
 
 
 def _people(u):
-    return u.kind in ("people", "pupils")
+    return u.kind in PEOPLE
 
 
 def _numbers(L, fem=True):
@@ -62,13 +62,15 @@ def holds(u, who=None):
 
 
 def draws(u, k, how, where=None):
-    """«نسحب عشوائيًا وفي آن واحد 3 كريات من الكيس»"""
+    """«نسحب عشوائيًا وفي آن واحد 3 كريات من الكيس» ; people: «نختار عشوائيًا من هذه المجموعة لجنة من 3 أفراد»"""
+    if _people(u):
+        return committee(u.kind, k, how, " من هذه المجموعة" if where is None else where)
     if k == 1:
         how = "sim"
     a, b = HOWQ[how] if k > 1 else ("", "")
     one = G.one_only(u.kind) if k == 1 else ""
-    verb = "نختار" if _people(u) else "نسحب"
-    place = where if where is not None else " من " + ("هذه المجموعة" if _people(u) else PLACE.get(u.kind, ("", "الكيس"))[1])
+    verb = "نسحب"
+    place = where if where is not None else " من " + PLACE.get(u.kind, ("", "الكيس"))[1]
     if place.startswith(" منه"):
         verb, place = verb + place, ""
     return f"{verb} عشوائيًا {a + ' ' if a else ''}{(noun(u.kind, k) + ('ًا واحدًا' if one == ' واحد' else one)) if k == 1 else noun(u.kind, k)}{place}{b}"
@@ -96,11 +98,11 @@ def urn(u, k, how, E=(), X="", pair=None, ab=None, cond=None, target=None, r=Non
     if u.sym:
         n0 = max([0] + [-int(v.subs(G.N, 0)) for v in map(G.sp.sympify, u.atoms.values()) if v.has(G.N)])
         its[0] = ("text", t[:-1] + (rf"، حيث $n$ عدد طبيعي و $n>{n0}$." if n0 else "، حيث $n$ عدد طبيعي غير معدوم."))
-    its += ([] if _people(u) else [("svg", G.picture(u))]) + [("text", draws(u, k, how) + ".")]
+    its += [("svg", G.picture(u, k=k, how=how))] + [("text", draws(u, k, how) + ".")]
     q = []
     if r and r.get("tree"):
         q.append(("أنشئ شجرة الاحتمالات الموافقة لهذه التجربة.", [], 1))
-    q.append(("احسب عدد الحالات الممكنة" + (" بدلالة $n$." if u.sym else "."), [], 1))
+    q.append((("احسب عدد اللجان الممكنة" if _people(u) and k > 1 else "احسب عدد الحالات الممكنة") + (" بدلالة $n$." if u.sym else "."), [], 1))
     by = " بدلالة $n$" if u.sym else ""
     if len(E) == 1:
         q.append((f"احسب{by} احتمال الحادثة {_events(E, 'A')[0]}", [], 1))
@@ -116,7 +118,7 @@ def urn(u, k, how, E=(), X="", pair=None, ab=None, cond=None, target=None, r=Non
         q.append((f"العلاقة بين الحادثتين ${a}$ و ${b}$:", [rf"احسب $P({a}\cap {b})$ ثم $P({a}\cup {b})$."] + (["احسب " + (f"الاحتمالين الشرطيين {c[0]} و {c[1]}." if len(c) > 1 else f"الاحتمال الشرطي {c[0]}.")] if c else [])
                   + [f"هل الحادثتان ${a}$ و ${b}$ مستقلتان؟ علّل."], 2))
     if X:
-        m = _moments(X, "اختيار" if _people(u) else "سحب", ab, cond, 3)
+        m = _moments(X + (" فيها" if _people(u) and k > 1 else ""), ("لجنة" if k > 1 else "اختيار") if _people(u) else "سحب", ab, cond, 3)
         if u.sym:
             m = (m[0], ["عرّف قانون احتمال المتغير العشوائي $X$ بدلالة $n$.", "احسب الأمل الرياضياتي $E(X)$ بدلالة $n$."], 3)
         q.append(m)
@@ -147,11 +149,11 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True, story=None
     if story:
         its = _first_story(bs, story)
     elif first:
-        its = [("text", f"{'نختار عشوائيًا' if ppl else 'نسحب عشوائيًا'} {noun(u0.kind, 1)} {'أول' if ppl else 'أولى'}:")]
+        its = [("text", f"{'نختار عشوائيًا' if ppl else 'نسحب عشوائيًا'} {KINDS[u0.kind][0][3] if ppl else noun(u0.kind, 1)} {'أول' if ppl else 'أولى'}:")]
         for i, b in enumerate(bs):
             w = COLOURS[b.first][2][0]
-            its.append(("text", f"• {nm[i]}: «{'الشخص الأول' if ppl else 'القطعة الأولى' if u0.kind == 'part' else 'الكرية الأولى'} {w}»، واحتمالها ${num(b.p)}$. عندئذ {draws(b.u, b.k, b.how, '')} من {'مجموعة تتكوّن من' if ppl else PLACE.get(b.u.kind, ('كيس', ''))[0] + ' يحتوي على'} {inside(b.u)[0]}."))
-        its.append(("text", f"نهتم بكل {'الأشخاص المختارين' if ppl else 'العناصر المسحوبة'}، بما فيها {'الأول' if ppl else 'الأولى'}."))
+            its.append(("text", f"• {nm[i]}: «{('التلميذ الأول' if u0.kind == 'pupils' else 'الفرد الأول') if ppl else 'القطعة الأولى' if u0.kind == 'part' else 'الكرية الأولى'} {w}»، واحتمالها ${num(b.p)}$. عندئذ {G._then(b) if ppl else draws(b.u, b.k, b.how, '')} من {'مجموعة تتكوّن من' if ppl else PLACE.get(b.u.kind, ('كيس', ''))[0] + ' يحتوي على'} {inside(b.u)[0]}."))
+        its.append(("text", "اللجنة هي كل الأفراد المختارين، بما فيهم الأول." if ppl else "نهتم بكل العناصر المسحوبة، بما فيها الأولى."))
     else:
         two = len(bs) == 2
         box = ("إحدى المجموعتين" if two else "إحدى المجموعات") if ppl else {"صندوق": "أحد الصندوقين" if two else "أحد الصناديق"}.get(PLACE.get(u0.kind, ("",))[0], "أحد الكيسين" if two else "أحد الأكياس")
@@ -159,15 +161,15 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True, story=None
         its = [("text", f"نختار عشوائيًا {box} {_join(nm)}" + ("، ولها نفس الاحتمال" if eq and not two else "، ولهما نفس الاحتمال" if eq else "، حيث " + _join([f"احتمال اختيار {n} هو ${num(b.p)}$" for n, b in zip(nm, bs)])) + ".")]
         for n, b in zip(nm, bs):
             its.append(("text", f"• {holds(b.u, n)[0][:-1]}، و{draws(b.u, b.k, b.how, ' منها' if ppl else ' منه')}."))
-    if not ppl and not story:
-        its.append(("svg2", [G.picture(b.u, title=G._bt(b)) for b in bs]))
+    if not story:
+        its.append(("svg2", G.pictures(bs)))
     O, _ = G.outcomes(bs)
     live = [o for o in O if any(b.d.count([t for t, c in G._comps(b.d, G._col) if o[2](c)]) for b in bs)]
     what = "الاختيار" if ppl else "السحب"
     sign = f"نرمز لنتائج {what}{' الثاني' if first else ''} كما يلي:"
     given = [f"احسب الاحتمالات الشرطية علمًا أن ${b.name}$ محققة: " + _join([f"$P_{{{b.name}}}({o[0]})$" for o in live if b.d.count([t for t, c in G._comps(b.d, G._col) if o[2](c)])]) + "." for b in bs]
     q = [(f"أنشئ شجرة الاحتمالات الموافقة، وعلّل الاحتمالات المكتوبة على فروعها. {sign}" if tree else sign,
-          [f"${o[0]}$: «الحصول على {o[1]}»." for o in live] + ([] if tree else given), len(bs) + (2 if story else 1)),
+          [f"${o[0]}$: «{'اختيار' if ppl else 'الحصول على'} {o[1]}»." for o in live] + ([] if tree else given), len(bs) + (2 if story else 1)),
          ("احسب احتمال كل نتيجة: " + _join([f"$P({o[0]})$" for o in live]) + ".", [], 1),
          ("احسب الاحتمالات الشرطية: " + _join([f"$P_{{{o[0]}}}({b.name})$" for o in live for b in (bs[:1] if len(bs) == 2 else bs)]) + ".", [], 1)]
     if evs:
@@ -182,7 +184,7 @@ def branches(bs, evs=(), X="", ab=None, cond=None, r=None, tree=True, story=None
         else:
             q.append((f"احسب احتمال كل حادثة من الحادثتين التاليتين{then}:", _events(E, names), len(E)))
     if X:
-        q.append(_moments(X, "تجربة", ab, cond, 3))
+        q.append(_moments(X + (" فيها" if ppl else ""), "لجنة" if ppl else "تجربة", ab, cond, 3))
     return {"text": its, "q": q, "pre": []}
 
 

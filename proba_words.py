@@ -29,10 +29,24 @@ LABEL = {"R": "حمراء", "B": "بيضاء", "V": "خضراء", "N": "سودا
 # kind: noun (one, two, many, many after 10), feminine?, groups
 KINDS = {
     "ball": (("كرية", "كريتين", "كريات", "كرية"), True, "RBVNJZ"), "card": (("بطاقة", "بطاقتين", "بطاقات", "بطاقة"), True, "RBVNJZ"),
-    "part": (("قطعة", "قطعتين", "قطع", "قطعة"), True, "SD"), "people": (("شخص", "شخصين", "أشخاص", "شخصًا"), False, "HF"), "pupils": (("تلميذ", "تلميذين", "تلاميذ", "تلميذًا"), False, "GT"),
+    "part": (("قطعة", "قطعتين", "قطع", "قطعة"), True, "SD"), "people": (("فرد", "فردين", "أفراد", "فردًا"), False, "HF"), "pupils": (("تلميذ", "تلميذين", "تلاميذ", "تلميذًا"), False, "GT"),
     "parity": (("كرية", "كريتين", "كريات", "كرية"), True, "PI"),
 }
 NOUN_GROUPS = "HFGT"      # groups that are nouns by themselves
+PEOPLE = ("people", "pupils")
+TASKS = ["رئيس", "نائب", "كاتب", "أمين المال", "مقرر"]
+
+
+def tasks(k):
+    """«رئيس ونائب وكاتب»"""
+    return " و".join(TASKS[:k])
+
+
+def committee(kind, k, how, place=""):
+    """people are chosen, never drawn like balls (teacher 2027-01-02): «نختار عشوائيًا لجنة من 3 أفراد»"""
+    if k == 1:
+        return f"نختار عشوائيًا{place} {KINDS[kind][0][3]} واحدًا"
+    return f"نختار عشوائيًا{place} لجنة من {noun(kind, k)}" + ("" if how == "sim" else f"، لكل عضو فيها مهمة مختلفة: {tasks(k)}" if how == "seq" else f"، فيها المهام: {tasks(k)}، ويمكن للواحد أن يأخذ أكثر من مهمة")
 
 
 def is_int(v):

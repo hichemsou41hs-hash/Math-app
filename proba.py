@@ -14,11 +14,13 @@ import proba_text as T
 import proba_words as W
 from proba_words import Bad
 
-MODES = {"urn": "كيس واحد  \nحوادث و $X$", "tree": "عدة أكياس  \n$P_{U_1}(A)$", "cond": "احتمال شرطي  \n$P_A(B)$", "law": "قانون احتمال  \n$E(X)$، $\\alpha$", "count": "العدّ  \n$C_n^p$، $A_n^p$، $(a+b)^n$"}
-KIND = {"ball": "كريات", "card": "بطاقات", "part": "قطع (سليمة / معيبة)", "people": "رجال ونساء", "pupils": "تلاميذ (ذكور / إناث)"}
-TKIND = {"ball": "كريات ملوّنة", "parity": "أرقام زوجية / فردية", "part": "قطع (سليمة / معيبة)", "people": "رجال ونساء"}
+MODES = {"urn": "كيس أو لجنة  \nحوادث و $X$", "tree": "عدة أكياس  \n$P_{U_1}(A)$", "cond": "احتمال شرطي  \n$P_A(B)$", "law": "قانون احتمال  \n$E(X)$، $\\alpha$", "count": "العدّ  \n$C_n^p$، $A_n^p$، $(a+b)^n$"}
+KIND = {"ball": "كريات", "card": "بطاقات", "part": "قطع (سليمة / معيبة)", "people": "لجنة: رجال ونساء", "pupils": "لجنة: تلاميذ وتلميذات"}
+TKIND = {"ball": "كريات ملوّنة", "parity": "أرقام زوجية / فردية", "part": "قطع (سليمة / معيبة)", "people": "لجنة: رجال ونساء"}
 SHOW = {"c": "الألوان فقط", "cn": "ألوان وأرقام", "n": "أرقام فقط"}
 HOW = {"sim": "في آن واحد", "seq": "على التوالي  \nدون إرجاع", "rep": "على التوالي  \nمع الإرجاع"}
+HOWP = {"sim": "لجنة دون مهام  \nالترتيب غير مهم", "seq": "لجنة بمهام  \nرئيس، نائب…"}      # people are chosen, not drawn
+HOWP1 = {"sim": "لجنة دون مهام", "seq": "لجنة بمهام (رئيس، نائب…)"}
 HOW1 = {"sim": "في آن واحد", "seq": "على التوالي دون إرجاع", "rep": "على التوالي مع الإرجاع"}
 OPS = {">": "X >", "≥": "X ≥", "<": "X <", "≤": "X ≤"}
 OPT = {">": ">", "≥": r"\geqslant", "<": "<", "≤": r"\leqslant"}
@@ -258,7 +260,7 @@ def _load(mode, e):
         S = G.specs(u, e["k"], e["how"])
         for i in range(3):
             s = e["ev"][i] if i < len(e["ev"]) else None
-            _set(**{f"fam{i}": next((G.FAMILY[f] for f, L in S.items() if s in L), NO), f"ev{i}": plain(G.label(u, e["k"], s, e["how"])) if s else NO})
+            _set(**{f"fam{i}": next((G.family(u)[f] for f, L in S.items() if s in L), NO), f"ev{i}": plain(G.label(u, e["k"], s, e["how"])) if s else NO})
         _set(var=next((t for s, t in G.variables(u, e["k"], e["how"]) if s == e["var"]), NO))
     elif mode == "tree":
         _set(tkind=e["kind"], cols=e["cols"], nb=len(e["br"]), first=bool(e.get("first")), tsel="first" if e.get("rules") else "p")
@@ -329,6 +331,8 @@ def _form_urn():
         show = "c"
     num = show != "c"
     tip = "اكتب **الأرقام** وبينها فراغ: $0\\ \\ 1\\ \\ 1\\ \\ 3$. وإذا تكرّر الرقم 2 أربع مرات فاكتب $2{\\times}4$." if num else "اكتب **عدد** العناصر من كل صنف، واترك الباقي فارغًا. العدد المجهول يُكتب n أو n+2."
+    if kind in W.PEOPLE:
+        tip = "اكتب عدد " + ("الرجال وعدد النساء" if kind == "people" else "التلاميذ وعدد التلميذات") + " في المجموعة كلها. العدد المجهول يُكتب n أو n+2."
     ui.items([("text", tip)])
     f = {}
     if show == "n":
@@ -339,12 +343,16 @@ def _form_urn():
             with st.container(key=f"pb_gf{i}"):
                 for c, col in zip(g[i:i + 2], st.columns(2)):
                     f[c] = col.text_input(W.LABEL[c], key=_d("f_" + c, ""), placeholder="1 2 2" if num else "0")
-    st.markdown("<div class='ls-step'>③ السحب</div>", unsafe_allow_html=True)
-    k = st.number_input("عدد العناصر المسحوبة", 1, 5, step=1, key=_d("k", 2))
+    ppl = kind in W.PEOPLE
+    st.markdown(f"<div class='ls-step'>③ {'اللجنة' if ppl else 'السحب'}</div>", unsafe_allow_html=True)
+    k = st.number_input("عدد أعضاء اللجنة" if ppl else "عدد العناصر المسحوبة", 1, 5, step=1, key=_d("k", 2))
     how = "sim"
     if k > 1:
-        with st.container(key="ls_mode_pbhow"):
-            how = st.radio("كيفية السحب", list(HOW), horizontal=True, label_visibility="collapsed", format_func=HOW.get, key=_d("how", "sim"))
+        with st.container(key="ls_mode_k_pbhow" if ppl else "ls_mode_pbhow"):
+            H = HOWP if ppl else HOW
+            if st.session_state[_d("how", "sim")] not in H:
+                st.session_state["pb_how"] = "sim"
+            how = st.radio("نوع اللجنة" if ppl else "كيفية السحب", list(H), horizontal=True, label_visibility="collapsed", format_func=H.get, key="pb_how")
     try:
         u = G.make_urn(kind, f, num)
         G.Draw(u, k, how)
@@ -352,7 +360,7 @@ def _form_urn():
     except Bad as e:
         return None, str(e)
     st.markdown("<div class='ls-step'>④ الحوادث والمتغير العشوائي</div>", unsafe_allow_html=True)
-    fams = {G.FAMILY[q]: [plain(G.label(u, k, s, how)) for s in L] for q, L in S.items() if L}
+    fams = {G.family(u)[q]: [plain(G.label(u, k, s, how)) for s in L] for q, L in S.items() if L}
     ev = []
     for i in range(1 if u.sym else 3):
         with st.container(key=f"pb_xev{i}"):
@@ -472,7 +480,8 @@ def _form_tree():
     if len(g) > 2:
         cols = st.multiselect("الألوان الموجودة", g, key=_d("cols", ["R", "V"]), format_func=W.LABEL.get, max_selections=4)
         g = [c for c in g if c in cols]
-    first = st.toggle("المحتوى يتعلّق بلون الكرية الأولى، وتُحسب مع المسحوبة", key=_d("first", False))
+    ppl = kind in W.PEOPLE
+    first = st.toggle("المجموعة تتعلّق بجنس الفرد الأول، ويُحسب ضمن اللجنة" if ppl else "المحتوى يتعلّق بلون الكرية الأولى، وتُحسب مع المسحوبة", key=_d("first", False))
     if len(g) < 2:
         return None, "اختر لونين على الأقل."
     brs = []
@@ -482,15 +491,16 @@ def _form_tree():
             with st.container(key=f"pb_gb{i}"):
                 c = st.columns(2)
             p = c[0].text_input("احتمال اختياره" if kind != "people" else "احتمال اختيارها", key=_d(f"bp{i}", "1/2" if nb == 2 else "1/3"))
-            k = c[1].number_input("عدد المسحوبة", 1, 4, step=1, key=_d(f"bk{i}", 2))
+            k = c[1].number_input("عدد الباقين" if ppl and first else "عدد أعضاء اللجنة" if ppl else "عدد المسحوبة", 1, 4, step=1, key=_d(f"bk{i}", 2))
             f = {}
             for j in range(0, len(g), 2 if len(g) in (2, 4) else 3):
                 z = g[j:j + (2 if len(g) in (2, 4) else 3)]
                 with st.container(key=f"pb_gc{i}{j}"):
                     for q, col in zip(z, st.columns(len(z))):
                         f[q] = col.text_input(W.LABEL[q], key=_d(f"b_{q}{i}", ""), placeholder="0")
-            how = _select("كيفية السحب", list(HOW1), key=_d(f"bh{i}", "sim"), format_func=HOW1.get) if k > 1 else "sim"
-            fr = _pick("لون الكرية الأولى", g, f"bf{i}", g[min(i, len(g) - 1)], format_func=W.LABEL.get) if first else None
+            H = {"sim": HOWP1["sim"]} if ppl and first else HOWP1 if ppl else HOW1
+            how = _pick("نوع اللجنة" if ppl else "كيفية السحب", list(H), f"bh{i}", "sim", format_func=H.get) if k > 1 else "sim"
+            fr = _pick("الفرد الأول" if ppl else "لون الكرية الأولى", g, f"bf{i}", g[min(i, len(g) - 1)], format_func=W.LABEL.get) if first else None
         brs.append((p, tuple(f.items()), k, how, fr))
     return _tree_tail(kind, tuple(brs))
 
@@ -567,7 +577,7 @@ def _same(mode, a):
 
 def page():
     st.markdown(CSS, unsafe_allow_html=True)
-    st.markdown(f"<div class='ls-hero'>{icons.img('proba', 84)}<b>الاحتمالات</b>سحب من كيس أو عدة أكياس، شجرة الاحتمالات، الاحتمال الشرطي، قانون المتغير العشوائي، والعدّ</div>"
+    st.markdown(f"<div class='ls-hero'>{icons.img('proba', 84)}<b>الاحتمالات</b>سحب من كيس أو عدة أكياس، اختيار لجنة، شجرة الاحتمالات، الاحتمال الشرطي، قانون المتغير العشوائي، والعدّ</div>"
                 "<div class='ls-step'>① ما نوع التمرين؟</div>", unsafe_allow_html=True)
     with st.container(key="ls_mode5_proba"):
         mode = st.radio("نوع التمرين", list(MODES), horizontal=True, label_visibility="collapsed", format_func=MODES.get, key=_d("mode", "urn"))

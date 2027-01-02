@@ -184,3 +184,101 @@ def venn(a, i, b, o, names=("A", "B"), shade=None):
     for x, y, v in ((100, 92, a), (167, 92, i), (234, 92, b), (297, 150, o)):
         s += _val(x, y, v, 14)
     return wrap(330, 180, s, "مخطط الحادثتين")
+
+
+# ------------------------------------------------------------------ men and women, and the committee round its table (teacher 2027-01-02)
+_SKIN = ["#F1C6A3", "#E3AC84", "#F5D2B5"]
+_HAIR = ["#3B2A22", "#5A3A26", "#1F2430"]
+_SUIT = {"H": ["#2B59B8", "#3E74D6", "#24488F"], "F": ["#C2487E", "#D9669A", "#A93A6B"], "G": ["#3E74D6", "#2E8BC0", "#2B59B8"], "T": ["#D9669A", "#C2487E", "#B565B0"]}
+
+
+def _p(x, y, s, d, fill="none", stroke=None, lw=1.0):
+    """path written round (0, 0), put at (x, y) with the size s (absolute commands M L C Q Z only)"""
+    import re
+    i, out = [0], []
+    for w in re.findall(r"[A-Z]|-?[\d.]+", d):
+        if w.isalpha():
+            out.append(w)
+        else:
+            out.append(f"{(y if i[0] % 2 else x) + float(w) * s:.1f} ")
+            i[0] += 1
+    return f'<path d="{"".join(out)}" fill="{fill}"' + (f' stroke="{stroke}" stroke-width="{lw * s:.2f}" stroke-linecap="round"' if stroke else "") + "/>"
+
+
+def person(x, y, s, c, i=0, tag=""):
+    """bust of a man (H), a woman (F), a boy (G) or a girl (T); (x, y) = the middle of the base, 38 wide and 48 high times s"""
+    skin, hair, suit = _SKIN[i % 3], _HAIR[(i // 2) % 3], _SUIT[c][i % 3]
+    P = lambda d, *a: _p(x, y, s, d, *a)
+    scarf = c in "FT"                                    # every woman and girl wears the hijab (teacher 2027-01-02)
+    o = ""
+    o += P("M-19 0C-19 -11 -15 -14 -6 -17L6 -17C15 -14 19 -11 19 0Z", suit)
+    o += P("M-4.5 -23L4.5 -23L4.5 -16C3 -13 -3 -13 -4.5 -16Z", skin)
+    if c == "H":
+        o += P("M-6 -17L0 -4L6 -17L3.5 -18.5L0 -14L-3.5 -18.5Z", "#FDFEFF") + P("M-1.8 -14L1.8 -14L2.4 -5L0 -2L-2.4 -5Z", "#B3303A")
+        o += P("M-6.5 -17.2L-9 -11L-5.5 -9.5L0 0", "none", "#173469", 1.1) + P("M6.5 -17.2L9 -11L5.5 -9.5L0 0", "none", "#173469", 1.1)
+    elif c == "G":
+        o += P("M-6 -17.4L0 -10L6 -17.4L3.5 -19L0 -15L-3.5 -19Z", "#FDFEFF")
+    if scarf:                                            # the head scarf goes round the face and down on the shoulders
+        q = ["#F3E3EA", "#D9C2F0", "#FBE6C8", "#BFE3DC"][i % 4]
+        o += P("M0 -48C-13 -48 -13.5 -34 -12 -26C-11.5 -20 -14 -15 -13 -11C-6 -5 6 -5 13 -11C14 -15 11.5 -20 12 -26C13.5 -34 13 -48 0 -48Z", q)
+        o += P("M0 -43.5C-8.5 -43.5 -9 -35 -8.4 -30C-7.6 -24 -4 -20.5 0 -20.5C4 -20.5 7.6 -24 8.4 -30C9 -35 8.5 -43.5 0 -43.5Z", skin)
+        o += P("M-9 -18C-4 -13 5 -13 11 -17", "none", "#C59BB0", 1)
+    else:
+        o += P("M-10.4 -33C-12.4 -33 -12 -27.5 -9.4 -27.5L9.4 -27.5C12 -27.5 12.4 -33 10.4 -33Z", skin)
+        o += P("M0 -45C-9.5 -45 -10 -36 -9.4 -31C-8.6 -24 -4.5 -20 0 -20C4.5 -20 8.6 -24 9.4 -31C10 -36 9.5 -45 0 -45Z", skin)
+        o += P("M-10 -33C-12 -45 -6 -48.5 1 -48C9 -48 12 -42 10 -33C9 -36 8 -38.5 6.5 -39.5C2 -38.5 -4 -38.5 -7 -40.5C-8.5 -38.5 -9.3 -36 -10 -33Z", hair)
+    for dx in (-3.6, 3.6):
+        o += f'<circle cx="{x + dx * s:.1f}" cy="{y - 31.5 * s:.1f}" r="{1.15 * s:.2f}" fill="#2A2320"/>'
+    o += P("M-3 -25.8C-1.5 -24 1.5 -24 3 -25.8", "none", "#9A4B3C", 1.1)
+    if tag:
+        w = max(20, _w(tag, 12) + 8)
+        o += f'<rect x="{x - w / 2:.1f}" y="{y - 11:.1f}" width="{w:.1f}" height="17" rx="5" fill="#14293F" stroke="{SKY}" stroke-width="1.2"/>' + _t(x, y + 2, tag, 12)
+    return o
+
+
+def _example(cols, k):
+    """k members, both sexes when possible, never more than there are"""
+    left = {c: cols.count(c) for c in dict.fromkeys(cols)}
+    out = []
+    while len(out) < k and any(left.values()):
+        for c in left:
+            if left[c] and len(out) < k:
+                out.append(c)
+                left[c] -= 1
+    return out
+
+
+def people(group, k=0, roles=None, title="", head="", foot="", label="المجموعة واللجنة"):
+    """group = [(H F G or T, number in letters or '')]; then, for k > 1, an example of the committee behind its table, with the task of each member"""
+    n = len(group)
+    per, s = (min(n, 6), 1.0) if n <= 12 else (7, .88) if n <= 21 else (10, .66) if n <= 40 else (12, .56)
+    cw, ch = 42 * s, 54 * s
+    rows = -(-n // per)
+    per = -(-n // rows)                                  # rows of the same length: nobody alone on the last one
+    slot = 54
+    w = max(per * cw + 28, k * slot + 44 if k > 1 else 0, _w(head, 13) + 30, _w(foot, 13) + 30, 150)
+    y = 20
+    o = _t(w / 2, 15, f"{title}" if title else head, 14, SKY, "middle", 800)
+    H = rows * ch + 14
+    o += f'<rect x="4" y="{y + 3}" width="{w - 8:.1f}" height="{H:.1f}" rx="14" fill="{SKY}" fill-opacity=".09" stroke="{SKY}" stroke-width="1.6"/>'
+    for i, (c, tag) in enumerate(group):
+        r = i // per
+        m = min(per, n - r * per)
+        o += person(w / 2 - (i % per - (m - 1) / 2) * cw, y + 3 + (r + 1) * ch + 3, s, c, i, tag)       # from the right, as one reads
+    y += H + 6
+    if k > 1:
+        o += f'<path d="M{w / 2:.1f} {y + 3:.1f}L{w / 2:.1f} {y + 15:.1f}" stroke="{GOLD}" stroke-width="2.4" stroke-linecap="round"/>' + f'<path d="M{w / 2 - 6:.1f} {y + 13:.1f}L{w / 2 + 6:.1f} {y + 13:.1f}L{w / 2:.1f} {y + 21:.1f}Z" fill="{GOLD}"/>'
+        y += 38
+        o += _t(w / 2, y, foot, 13, GOLD, "middle", 800)
+        who = _example([c for c, _ in group for _ in range(1 if not _ else k)], k)
+        y += 62
+        for i, c in enumerate(who):
+            o += person(w / 2 - (i - (len(who) - 1) / 2) * slot, y, 1.08, c, i)
+        tw = k * slot + 26
+        o += f'<rect x="{(w - tw) / 2:.1f}" y="{y - 3:.1f}" width="{tw:.1f}" height="9" rx="4.5" fill="#B9814A"/>'
+        o += f'<rect x="{(w - tw) / 2 + 8:.1f}" y="{y + 6:.1f}" width="{tw - 16:.1f}" height="25" rx="4" fill="#8A5A30"/>'
+        for i in range(k):
+            x = w / 2 - (i - (k - 1) / 2) * slot
+            o += f'<rect x="{x - 25:.1f}" y="{y + 10:.1f}" width="50" height="16" rx="3" fill="#FFFDF7" stroke="#D9B98F" stroke-width="1"/>' + _t(x, y + 22, (roles or ["عضو"] * k)[i], 10.5, "#0F172A", "middle", 800)
+        y += 36
+    return wrap(w, y, o, label)

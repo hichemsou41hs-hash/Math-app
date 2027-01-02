@@ -289,6 +289,7 @@ import bac
 
 _tab = shell.nav()   # four sections; every one but the study ends here (st.stop)
 if _tab != "study":
+    st.session_state.fn_back = True
     {"lib": library.render, "lessons": lessons.render, "bac": bac.render}[_tab]()
     library.footer()
     st.stop()
@@ -1035,6 +1036,8 @@ with st.container(key="fn_ex"):       # always open in full, for everybody (tria
     for c_e, (name_e, f_e, g_e) in zip(st.columns(len(trial.FUNCTIONS)), trial.FUNCTIONS):
         c_e.button("مثال  \n" + name_e, key="fn_ex_" + name_e, width="stretch", on_click=open_example, args=(f_e, g_e))
 
+if st.session_state.pop("fn_back", False):      # back from another section: the text boxes came back empty and the first touch then emptied the study (2027-01-01)
+    st.session_state.f_val, st.session_state.g_val = st.session_state.active_f, st.session_state.active_g
 shell.step("أو", "اكتبها نصًّا")
 with st.expander("⌨ الكتابة النصية", expanded=False):
     st.text_input("أدخل عبارة الدالة f(x) أو الدالة الوسيطية f_m(x):", key="f_val", max_chars=200, placeholder="مثال: (x^2+m*x+1)/(x-1)", on_change=apply_current_inputs)

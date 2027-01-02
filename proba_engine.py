@@ -16,7 +16,7 @@ from math import comb, factorial
 import sympy as sp
 
 import proba_draw as D
-from proba_words import AL, COLOURS, KINDS, LABEL, NOUN_GROUPS, N, Bad, adj, approx, balls, chain, count, dec, group, is_int, noun, num, one_only, par, prob, value, width
+from proba_words import AL, COLOURS, KINDS, LABEL, NOUN_GROUPS, PEOPLE, TASKS, N, Bad, adj, approx, balls, chain, committee, count, dec, group, is_int, noun, num, one_only, par, prob, value, width
 
 ORD = ["الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة"]
 ORDM = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس"]
@@ -115,6 +115,8 @@ class Draw:
     def __init__(self, urn, k, how):
         self.u, self.k, self.how = urn, k, how
         if not urn.sym and how != "rep" and k > urn.total:
+            if urn.kind in PEOPLE:
+                raise Bad(f"لا يمكن اختيار {noun(urn.kind, k)} من بين {noun(urn.kind, urn.total)}.")
             raise Bad(f"لا يمكن سحب ${k}$ من بين ${urn.total}$ {'' if how == 'sim' else 'دون إرجاع'}.")
         self.card = self.val(((frozenset(urn.atoms), k),))
 
@@ -239,6 +241,40 @@ def _cnt(u, c_words, k, r, op, only):
 
 def event(u, k, spec, how="sim"):
     """spec = tuple made by specs(); -> Event"""
+    e = _event(u, k, spec, how)
+    if u.kind in PEOPLE:
+        e.text = _member(u, k, spec)
+    return e
+
+
+_TASK_OF = ["رئيس اللجنة", "نائب الرئيس", "كاتب اللجنة", "أمين المال", "مقرر اللجنة"]
+
+
+def _member(u, k, spec):
+    """the event said of a committee: «اللجنة تضم رجلًا على الأقل»"""
+    f, kind, two = spec[0], u.kind, k == 2
+    if f == "same":
+        return ("عضوا" if two else "أعضاء") + " اللجنة من نفس الجنس"
+    if f == "notsame":
+        return "عضوا اللجنة من جنسين مختلفين" if two else "أعضاء اللجنة ليسوا كلهم من نفس الجنس"
+    if f == "most":
+        return f"اللجنة تضم {noun(kind, k - 1)} بالضبط من نفس الجنس"
+    if f == "pos":
+        return f"{_TASK_OF[spec[1]]} {COLOURS[spec[2]][2][0]}"
+    _, c, op, r = spec
+    word = COLOURS[c][2]
+    if k == 1:
+        return "اختيار " + word[0]
+    if r == 0:
+        return f"اللجنة لا تضم أي {word[0]}"
+    if op == "eq" and r == k:
+        return f"عضوا اللجنة {({'H': 'رجلان', 'F': 'امرأتان', 'G': 'تلميذان', 'T': 'تلميذتان'})[c]}" if two else f"أعضاء اللجنة كلهم {word[2] if c != 'G' else 'ذكور'}"
+    male = c in "HG"
+    who = word[0] + ("ًا" if male else "") if r == 1 else group(kind, c, r)
+    return f"اللجنة تضم {who} " + (_OPW[op] if op != "eq" else ("واحدًا" if male else "واحدة") + " فقط" if r == 1 else "بالضبط")
+
+
+def _event(u, k, spec, how="sim"):
     f = spec[0]
     kind = u.kind
     on = one_only(kind)
@@ -369,6 +405,11 @@ def _never(u, k, s, how):
     return s[3] > n
 
 
+def family(u):
+    """names of the families of events, for these things"""
+    return dict(FAMILY, c="أعضاء اللجنة", o="مهام اللجنة (الرئيس، النائب…)") if u.kind in PEOPLE else FAMILY
+
+
 def label(u, k, spec, how="sim"):
     """text of an event for a list: «كرية حمراء على الأقل»"""
     return event(u, k, spec, how).text
@@ -435,14 +476,14 @@ def prob_of(d, e, name):
         its.append(("math", _pchain(nm, d, C)))
         return 1 - q, its + [("result", chain(f"P({name})", f"1-P({nm})", f"1-{num(q)}", num(1 - q)))]
     if mult:
-        its.append(("text", f"ال{KINDS[u.kind][0][2]} تُسحب الواحدة بعد الأخرى، فنضرب في عدد الترتيبات الممكنة للأصناف." if KINDS[u.kind][1] else "الاختيار مرتّب، فنضرب في عدد الترتيبات الممكنة للأصناف."))
+        its.append(("text", f"ال{KINDS[u.kind][0][2]} تُسحب الواحدة بعد الأخرى، فنضرب في عدد الترتيبات الممكنة للأصناف." if KINDS[u.kind][1] else f"المهام مختلفة، فنضرب في عدد طرق توزيعها بين {_sexes(u)}."))
     its += _lines(d, T, e.hint)
     its.append(("result", _pchain(name, d, T)))
     return d.p(T), its
 
 
 def _got(t):
-    return t if t.startswith(("عدم", "ال")) or "الأرقام" in t else "الحصول على " + t
+    return t if t.startswith(("عدم", "ال", "عضوا", "أعضاء", "اختيار", "رئيس", "نائب", "كاتب", "أمين", "مقرر")) or "الأرقام" in t else "الحصول على " + t
 
 
 def _ordered(d, evs, name):
@@ -466,13 +507,14 @@ def _ordered(d, evs, name):
     its = []
     if d.how == "rep" and len(evs) == 1:
         n = sum(u.n(v) for k, v in cl.items() if k[0] is True)
-        return P, [("text", "السحب بالإرجاع، فالاحتمالات هي نفسها عند كل سحب:"), ("result", chain(f"P({name})", frac(n, u.total), num(P)))]
+        return P, [("text", "يمكن للواحد أن يأخذ أكثر من مهمة، فالاحتمال هو نفسه لكل مهمة:" if u.kind in PEOPLE else "السحب بالإرجاع، فالاحتمالات هي نفسها عند كل سحب:"), ("result", chain(f"P({name})", frac(n, u.total), num(P)))]
     if not S:
         return sp.Integer(0), [("text", "لا توجد أي حالة ملائمة:"), ("result", f"P({name})=0")]
-    its.append(("text", f"نجمع احتمالات الحالات الملائمة (بعد كل سحب ينقص عدد ال{KINDS[u.kind][0][2]} بواحد):" if d.how == "seq" else "نجمع احتمالات الحالات الملائمة:"))
+    ppl = u.kind in PEOPLE
+    its.append(("text", f"نعيّن أصحاب المهام واحدًا بعد الآخر، ونجمع احتمالات الحالات الملائمة (بعد كل تعيين ينقص عدد ال{KINDS[u.kind][0][2]} بواحد):" if ppl and d.how == "seq" else f"نجمع احتمالات الحالات الملائمة (بعد كل سحب ينقص عدد ال{KINDS[u.kind][0][2]} بواحد):" if d.how == "seq" else "نجمع احتمالات الحالات الملائمة:"))
     if len(S) <= 9:
         for s, fr, q in S:
-            its.append(("text", "• " + " ثم ".join(u.words(cl[c], 1, hint=hint) for c in s) + ": $" + r"\times ".join(rf"\frac{{{a}}}{{{b}}}" for a, b in fr) + f"={num(q)}$"))
+            its.append(("text", "• " + ("، ".join(f"{TASKS[i]}: {u.words(cl[c], 1, hint=hint)}" for i, c in enumerate(s)) if ppl else " ثم ".join(u.words(cl[c], 1, hint=hint) for c in s)) + ": $" + r"\times ".join(rf"\frac{{{a}}}{{{b}}}" for a, b in fr) + (f"={num(q)}" if len(fr) > 1 or rf"\frac{{{fr[0][0]}}}{{{fr[0][1]}}}" != num(q) else "") + "$"))
     its.append(("result", chain(f"P({name})", "+".join(num(q) for *_, q in S) if 1 < len(S) <= 6 else "", num(P))))
     return P, its
 
@@ -512,7 +554,7 @@ def variables(u, k, how):
         for c in u.cols:
             out.append((("cnt", c), ("عدد " + {"H": "الرجال", "F": "النساء", "G": "الذكور", "T": "الإناث"}[c]) if c in NOUN_GROUPS else f"عدد {_the(many)} {_adjmany(c)} المسحوبة"))
         if k > 1:
-            out.append((("ncol",), "عدد الألوان المتحصل عليها" if u.kind in ("ball", "card") else "عدد الأصناف المتحصل عليها"))
+            out.append((("ncol",), tree_var_text(u.kind, ("ncol",)) if u.kind in PEOPLE else "عدد الألوان المتحصل عليها" if u.kind in ("ball", "card") else "عدد الأصناف المتحصل عليها"))
         if how != "rep":
             out += [(("rest", c), f"عدد {_the(many)} {_adjmany(c)} المتبقية") for c in u.cols if c not in NOUN_GROUPS]
     if len(u.nums) > 1:
@@ -659,13 +701,24 @@ def make_urn(kind, fields, numbered):
                 atoms[(c, None)] = n
     u = Urn(kind, atoms)
     if not u.atoms:
-        raise Bad("اكتب محتوى الكيس أولًا.")
+        raise Bad(f"اكتب عدد {_sexes(u)} أولًا." if kind in PEOPLE else "اكتب محتوى الكيس أولًا.")
     if not u.sym and u.total > 60:
         raise Bad("عدد العناصر كبير: 60 على الأكثر.")
     return u
 
 
-def picture(u, title="", lab="محتوى الكيس"):
+def _sexes(u):
+    return "الرجال والنساء" if u.kind == "people" else "الذكور والإناث"
+
+
+def picture(u, title="", lab="محتوى الكيس", k=0, how="sim"):
+    """the urn with its balls ; men and women: the group, then an example of the committee of k members"""
+    if u.kind in PEOPLE:
+        g = []
+        for c in u.cols:
+            n = u.n([a for a in u.atoms if a[0] == c])
+            g += [(c, "")] * n if is_int(n) else [(c, str(n).replace(" ", ""))]
+        return D.people(g, k, TASKS[:k] if how != "sim" else None, title, "المجموعة" if u.sym or title else "المجموعة: " + noun(u.kind, u.total).replace("$", ""), f"مثال عن لجنة من {noun(u.kind, k)}".replace("$", "") if k > 1 else "")
     b = []
     if u.sym:
         for c in u.cols:
@@ -695,8 +748,10 @@ def cases(d):
     T = num(u.total)
     one = KINDS[u.kind][0][0]
     what = noun(u.kind, k)
+    ppl = u.kind in PEOPLE
+    many = KINDS[u.kind][0]
     if d.how == "sim" or k == 1:
-        its = [("text", f"السحب في آن واحد: الترتيب غير مهم ولا تكرار، فكل نتيجة **توفيقة** من {_els(k)} من بين ${T}$." if k > 1 else f"نسحب {what}{one_only(u.kind)} من بين ${T}$، والنتائج متساوية الاحتمال.")]
+        its = [("text", f"أعضاء اللجنة لهم نفس الدور: الترتيب غير مهم ولا تكرار، فكل لجنة **توفيقة** من {what} من بين ${T}$." if ppl and k > 1 else f"نختار {many[3]} واحدًا من بين ${T}$، والنتائج متساوية الاحتمال." if ppl else f"السحب في آن واحد: الترتيب غير مهم ولا تكرار، فكل نتيجة **توفيقة** من {_els(k)} من بين ${T}$." if k > 1 else f"نسحب {what}{one_only(u.kind)} من بين ${T}$، والنتائج متساوية الاحتمال.")]
         if u.sym:
             its.append(("math", chain(r"\mathrm{card}\,\Omega", f"C_{{{T}}}^{{{k}}}", num(d.card))))
         elif k > 1:
@@ -704,10 +759,10 @@ def cases(d):
         else:
             its.append(("math", rf"\mathrm{{card}}\,\Omega={T}"))
     elif d.how == "seq":
-        its = [("text", f"السحب على التوالي دون إرجاع: الترتيب مهم ولا تكرار، فكل نتيجة **ترتيبة** من {_els(k)} من بين ${T}$."),
+        its = [("text", f"لكل عضو مهمة مختلفة ({'، '.join(TASKS[:k])}): الترتيب مهم، ولا يأخذ الواحد أكثر من مهمة، فكل لجنة **ترتيبة** من {what} من بين ${T}$." if ppl else f"السحب على التوالي دون إرجاع: الترتيب مهم ولا تكرار، فكل نتيجة **ترتيبة** من {_els(k)} من بين ${T}$."),
                ("math", chain(r"\mathrm{card}\,\Omega", f"A_{{{T}}}^{{{k}}}", r"\times ".join(str(u.total - i) for i in range(k)) if not u.sym else "", num(d.card)))]
     else:
-        its = [("text", f"السحب على التوالي مع الإرجاع: الترتيب مهم والتكرار ممكن، فكل نتيجة **قائمة** من ${k}$ عناصر مأخوذة من ${T}$."),
+        its = [("text", f"يمكن للواحد أن يأخذ أكثر من مهمة: الترتيب مهم والتكرار ممكن، فكل توزيع للمهام **قائمة** من ${k}$ عناصر مأخوذة من ${T}$." if ppl else f"السحب على التوالي مع الإرجاع: الترتيب مهم والتكرار ممكن، فكل نتيجة **قائمة** من ${k}$ عناصر مأخوذة من ${T}$."),
                ("math", chain(r"\mathrm{card}\,\Omega", f"{par(u.total)}^{{{k}}}", num(d.card)))]
     return its
 
@@ -717,8 +772,9 @@ def analyse_urn(u, k, how, evs=(), var=None, pair=None, ab=None, cond=None, targ
     if k == 1:
         how = "sim"
     d = Draw(u, k, how)
-    free = [("التجربة", [("svg", picture(u)), ("tabler", content(u)), ("text", f"نسحب عشوائيًا {noun(u.kind, k)}{'' if k == 1 else ' ' + HOW[how]}. العناصر متماثلة، فالنتائج متساوية الاحتمال.")])]
-    full, tiles, P = [("عدد الحالات الممكنة", cases(d))], [], []
+    ppl = u.kind in PEOPLE
+    free = [("المجموعة واللجنة" if ppl and k > 1 else "التجربة", [("svg", picture(u, k=k, how=how)), ("tabler", content(u)), ("text", committee(u.kind, k, how) + (". كل اللجان لها نفس الاحتمال." if k > 1 else ". كل الأفراد لهم نفس الاحتمال.") if ppl else f"نسحب عشوائيًا {noun(u.kind, k)}{'' if k == 1 else ' ' + HOW[how]}. العناصر متماثلة، فالنتائج متساوية الاحتمال.")])]
+    full, tiles, P = [("عدد اللجان الممكنة" if ppl and k > 1 else "عدد الحالات الممكنة", cases(d))], [], []
     E = [event(u, k, s, how) for s in evs]
     tr = seq_tree(d, E, var, tree)
     if tr:
@@ -784,7 +840,7 @@ def tree_options(u, k, how):
     ball = u.kind in ("ball", "card")
     out = []
     if len(u.cols) > 1:
-        out.append((("col",), "الألوان" if ball else "الأصناف"))
+        out.append((("col",), "الألوان" if ball else " / ".join(COLOURS[c][2][0] for c in u.cols) if u.kind in PEOPLE else "الأصناف"))
         if len(u.cols) > 2:
             out += [(("one", c), f"{COLOURS[c][2][0]} / غير {COLOURS[c][2][0]}") for c in u.cols]
     if len(u.nums) > 1:
@@ -889,12 +945,12 @@ def seq_tree(d, E=(), var=None, spec=None):
     marks = [("".join(NAMES[i] for i, f in enumerate(fs) if f and f(q)), _plain(fx(q)) if fx else None) for q, _ in paths]
     its = []
     if d.how == "sim":
-        its.append(("text", "السحب في آن واحد لا يهتم بالترتيب، واحتمالات الحوادث هي نفسها لو سُحبت العناصر **واحدًا بعد الآخر دون إرجاع**. لذلك نرسم الشجرة على هذا الأساس."))
+        its.append(("text", "الترتيب غير مهم في اللجنة، واحتمالات الحوادث هي نفسها لو اخترنا الأعضاء **واحدًا بعد الآخر**. لذلك نرسم الشجرة على هذا الأساس." if u.kind in PEOPLE else "السحب في آن واحد لا يهتم بالترتيب، واحتمالات الحوادث هي نفسها لو سُحبت العناصر **واحدًا بعد الآخر دون إرجاع**. لذلك نرسم الشجرة على هذا الأساس."))
     its.append(("svg", D.tree(nodes, colours=cmap, marks=marks)))
     end = [q for q, on in (("الحوادث التي يحققها" if sum(1 for f in fs if f) > 1 else "الحادثة إن حققها", any(fs)), ("قيمة $X$", fx)) if on]
     its.append(("text", "أمام كل مسار: احتماله" + "".join("، و" + q for q in end) + "."))
     its.append(("text", "، ".join(f"${n.replace('~', '') if '~' not in n else chr(92) + 'overline{' + n[1:] + '}'}$: {w}" for n, w in names.values()) + "."))
-    its.append(("text", "السحب بالإرجاع: الاحتمالات نفسها عند كل سحب." if rep else "بعد كل سحب ينقص العدد الكلي بواحد، وينقص عدد الصنف المسحوب بواحد."))
+    its.append(("text", ("الاحتمالات نفسها عند كل مهمة، لأن الواحد يمكن أن يأخذ أكثر من مهمة." if rep else "بعد كل اختيار ينقص العدد الكلي بواحد، وينقص عدد الجنس المختار بواحد.") if u.kind in PEOPLE else "السحب بالإرجاع: الاحتمالات نفسها عند كل سحب." if rep else "بعد كل سحب ينقص العدد الكلي بواحد، وينقص عدد الصنف المسحوب بواحد."))
     its.append(("text", "احتمال المسار هو **جداء** الاحتمالات المكتوبة على فروعه، واحتمال الحادثة هو **مجموع** احتمالات مساراتها:"))
     P, miss = {}, []
     for i, f in enumerate(fs):
@@ -1027,7 +1083,7 @@ def outcomes(bs):
         if any(b.u.n([a for a in b.u.atoms if a[0] == c]) >= b.k or b.how == "rep" and c in b.u.cols for b in bs):
             out.append((lambda q, c=c: set(only(q)) == {c}, f"{KINDS[bs[0].u.kind][0][2]} {COLOURS[c][2][2] if c not in NOUN_GROUPS else ''} فقط".replace("  ", " ") if c not in NOUN_GROUPS else COLOURS[c][2][2] + " فقط"))
     if any(b.k > 1 and len(b.u.cols) > 1 for b in bs):
-        out.append((lambda q: len(only(q)) > 1, f"{KINDS[bs[0].u.kind][0][2]} ليست كلها من نفس اللون" if bs[0].u.kind in ("ball", "card") else "أصناف مختلفة"))
+        out.append((lambda q: len(only(q)) > 1, f"{KINDS[bs[0].u.kind][0][2]} ليست كلها من نفس اللون" if bs[0].u.kind in ("ball", "card") else {"people": "رجال ونساء معًا", "pupils": "ذكور وإناث معًا"}.get(bs[0].u.kind, "أصناف مختلفة")))
     return [(NAMES[i], t, f) for i, (f, t) in enumerate(out)], False
 
 
@@ -1045,7 +1101,7 @@ def tree_specs(bs):
 def analyse_tree(bs, evs=(), var=None, ab=None, cond=None, tree=True):
     """tree=False: the same solution written without any tree"""
     if len(bs) < 2:
-        raise Bad("اكتب محتوى كيسين على الأقل.")
+        raise Bad("اكتب محتوى كيسين أو مجموعتين على الأقل.")
     s = sum(b.p for b in bs)
     if s != 1:
         raise Bad(f"مجموع الاحتمالات ${"+".join(f"P({b.name})" for b in bs)}$ يجب أن يساوي $1$، وهو هنا ${num(s)}$.")
@@ -1060,7 +1116,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None, tree=True):
     hexs = {c: COLOURS[c][1] for c in cols}
     nodes = lambda blank: [(b.name, F(b.p), [(o[0], None if blank else F(data[b.name, o[0]][0]), []) for o in O if data[b.name, o[0]][0] != 0]) for b in bs]
     cmap = {COLOURS[c][0]: (COLOURS[c][1] if c != "N" else "#7C8B9A") for c in cols}
-    free = [("التجربة", [("svg2", [picture(b.u, title=_bt(b)) for b in bs])] + [("text", f"• {_bl(b)}: الاحتمال ${num(b.p)}$، ثم نسحب {noun(b.u.kind, b.k)}" + (f" {HOW[b.how]}" if b.k > 1 else "") + ".") for b in bs])]
+    free = [("التجربة", [("svg2", pictures(bs))] + [("text", f"• {_bl(b)}: الاحتمال ${num(b.p)}$، ثم " + _then(b) + "." if b.u.kind in PEOPLE else f"• {_bl(b)}: الاحتمال ${num(b.p)}$، ثم نسحب {noun(b.u.kind, b.k)}" + (f" {HOW[b.how]}" if b.k > 1 else "") + ".") for b in bs])]
     lock = [("شجرة الاحتمالات", [("svg", D.tree(nodes(True), blank=True, colours=cmap)), ("text", "تُكتب الاحتمالات على كل الفروع والنتائج في آخرها في الحل الكامل.")])] if tree else []
     full = []
     for b in bs:
@@ -1074,7 +1130,7 @@ def analyse_tree(bs, evs=(), var=None, ab=None, cond=None, tree=True):
             ct = b.d.tex(((frozenset(b.u.atoms), b.k),))
             its.append(("math", chain(f"P_{{{b.name}}}({o[0]})", frac(up, ct) if b.k > 1 and width(up) < 22 else "", frac(num(c), num(b.d.card)), num(p))))
         full.append((f"الاحتمالات على فروع ${b.name}$" if tree else f"الاحتمالات الشرطية علمًا أن ${b.name}$ محققة", its))
-    leg = [("text", f"• ${o[0]}$: {o[1]}") for o in O]
+    leg = [("text", f"• ${o[0]}$: {'اختيار ' if bs[0].u.kind in PEOPLE else ''}{o[1]}") for o in O]
     ti = len(full)
     if not tree:
         full.insert(0, ("رموز النتائج", leg))
@@ -1175,10 +1231,24 @@ def _key(e, c):
 
 
 def tree_var_text(kind, var):
+    if var[0] == "ncol" and kind in PEOPLE:
+        return "عدد الأصناف الممثّلة"
     if var[0] == "ncol":
         return "عدد الألوان المتحصل عليها" if kind in ("ball", "card") else "عدد الأصناف المتحصل عليها"
     c = var[1]
     return "عدد " + ({"H": "الرجال", "F": "النساء", "G": "الذكور", "T": "الإناث"}[c] if c in NOUN_GROUPS else f"{_the(KINDS[kind][0][2])} {_adjmany(c)}")
+
+
+def pictures(bs):
+    """the urns side by side ; for people: each group with an example of its committee"""
+    return [picture(b.u, title=_bt(b), k=0 if b.first else b.k, how=b.how) for b in bs]
+
+
+def _then(b):
+    """what is done in the group of this branch"""
+    if b.first:
+        return "نختار عشوائيًا " + (f"{KINDS[b.u.kind][0][3]} آخر" if b.k == 1 else f"{noun(b.u.kind, b.k)} آخرين")
+    return committee(b.u.kind, b.k, b.how, " منها")
 
 
 def _bt(b):
@@ -1186,7 +1256,7 @@ def _bt(b):
 
 
 def _bl(b):
-    return f"{'المجموعة' if b.u.kind == 'people' else 'الكيس'} ${b.name}$" if not b.first else f"السحب الأول {COLOURS[b.first][2][0]} (${b.name}$)"
+    return f"{'المجموعة' if b.u.kind == 'people' else 'الكيس'} ${b.name}$" if not b.first else f"{'الفرد الأول' if b.u.kind in PEOPLE else 'السحب الأول'} {COLOURS[b.first][2][0]} (${b.name}$)"
 
 
 def _card_line(b):
